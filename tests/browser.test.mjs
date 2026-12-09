@@ -12,7 +12,16 @@ import { chromium } from 'playwright';
 import { AUDIO_SPY, AUDIO_BLOCKED, DEFAULT_RUN, STOP_WHILE_SCHEDULED, playRing } from './support.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.json': 'application/json', '.md': 'text/plain' };
+const TYPES = {
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.md': 'text/plain',
+};
 let server, browser, base;
 
 before(async () => {
@@ -20,18 +29,29 @@ before(async () => {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p.endsWith('/')) p += 'index.html';
     const file = normalize(join(ROOT, p));
-    if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
-    try { const body = await readFile(file); res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body); }
-    catch { res.writeHead(404).end(); }
+    if (!file.startsWith(ROOT)) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
   });
   await new Promise(r => server.listen(0, 'localhost', r));
   base = `http://localhost:${server.address().port}/`;
   browser = await chromium.launch();
 });
-after(async () => { await browser?.close(); server?.close(); });
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
 
 async function openPage(ctx) {
-  const page = await ctx.newPage(); const errors = [];
+  const page = await ctx.newPage();
+  const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.addInitScript(AUDIO_SPY);
   await page.goto(base);
@@ -39,20 +59,25 @@ async function openPage(ctx) {
 }
 
 test('every view renders in English and French with no raw text keys', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   for (const lang of ['en', 'fr']) {
     await page.click(`#lang button[data-v=${lang}]`);
     for (const v of ['map', 'run', 'one', 'pos', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
-      const text = await page.evaluate(() => document.body.innerText + '\n' +
-        [...document.querySelectorAll('[data-tip]')].map(e => e.dataset.tip).join('\n'));
+      const text = await page.evaluate(
+        () =>
+          document.body.innerText +
+          '\n' +
+          [...document.querySelectorAll('[data-tip]')].map(e => e.dataset.tip).join('\n'),
+      );
       const keys = text.match(/\b(?:h|t|e|sc|scl|scs|lab|st|aria|b3|v)_[A-Za-z0-9_]+\b/g) || [];
       assert.deepEqual(keys, [], `${lang}/${v}: untranslated keys ${keys.join(', ')}`);
-      assert.ok(await page.locator('#neck g[data-s]').count() > 20, `${lang}/${v}: neck has notes`);
+      assert.ok((await page.locator('#neck g[data-s]').count()) > 20, `${lang}/${v}: neck has notes`);
     }
   }
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'fr');
-  await page.click('#nn button[data-v=solf]');            // solfège note names
+  await page.click('#nn button[data-v=solf]'); // solfège note names
   assert.match(await page.innerText('#now'), /^La /);
   assert.match(await page.innerText('#noteline'), /Do♯/);
   await page.click('#nn button[data-v=abc]');
@@ -62,18 +87,25 @@ test('every view renders in English and French with no raw text keys', async () 
 });
 
 test('there is one Scale button for each scale in SC, in the same order', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   const keys = await page.evaluate(() => Object.keys(window.__fn.SC));
   const buttons = await page.$$eval('#scale button', bs => bs.map(b => b.dataset.v));
   assert.deepEqual(buttons, keys);
-  assert.deepEqual(await page.$$eval('#scale button', bs => bs.map(b => b.textContent)),
-    ['Major', 'Natural minor', 'Harmonic minor', 'Major pent.', 'Minor pent.']);
+  assert.deepEqual(await page.$$eval('#scale button', bs => bs.map(b => b.textContent)), [
+    'Major',
+    'Natural minor',
+    'Harmonic minor',
+    'Major pent.',
+    'Minor pent.',
+  ]);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('tooltips show on hover', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');
   await page.hover('#tip-rstyle');
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tipbox')).display), 'block');
@@ -83,51 +115,60 @@ test('tooltips show on hover', async () => {
 });
 
 test('chain of an up run and a down run loops without repeating the joining notes', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');
   await page.click('#scale button[data-v=mpent]');
   await page.click('#rdir button[data-v=up]');
   await page.selectOption('#start', '0');
   await page.click('#b3 button[data-v=next]');
   await page.click('#cadd');
-  await page.click('#rdir button[data-v=down]');      // starts where the up run ended
+  await page.click('#rdir button[data-v=down]'); // starts where the up run ended
   await page.click('#cadd');
   assert.equal(await page.locator('#chain .chip').count(), 2);
-  await page.fill('#bpm', '200'); await page.dispatchEvent('#bpm', 'input');
+  await page.fill('#bpm', '200');
+  await page.dispatchEvent('#bpm', 'input');
   await page.check('#loop');
   await page.click('#cplay');
   await page.waitForFunction(() => window.__notes.length >= 36, null, { timeout: 15000 });
   await page.click('#cplay');
   const n = await page.evaluate(() => window.__notes.slice(0, 36));
   // A2 up to A5 (16 notes), down to A2 (15 more, top A not repeated), then up again from C3 (A2 not repeated)
-  assert.deepEqual(n.slice(0, 16), [45,48,50,52,55,57,60,62,64,67,69,72,74,76,79,81]);
-  assert.deepEqual(n.slice(16, 31), [79,76,74,72,69,67,64,62,60,57,55,52,50,48,45]);
+  assert.deepEqual(n.slice(0, 16), [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81]);
+  assert.deepEqual(n.slice(16, 31), [79, 76, 74, 72, 69, 67, 64, 62, 60, 57, 55, 52, 50, 48, 45]);
   assert.equal(n[31], 48);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('run notes are evenly spaced on the audio clock, even when the page is busy, and the neck follows them', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');
-  await page.fill('#bpm', '200'); await page.dispatchEvent('#bpm', 'input');
+  await page.fill('#bpm', '200');
+  await page.dispatchEvent('#bpm', 'input');
   const expected = await page.evaluate(DEFAULT_RUN);
   await page.click('#play');
   await page.waitForFunction(() => window.__notes.length >= 4);
-  await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 90); });  // the page is busy for 90 ms
+  await page.evaluate(() => {
+    const t = performance.now();
+    while (performance.now() - t < 90);
+  }); // the page is busy for 90 ms
   assert.equal(await page.locator(`#neck ${playRing}`).count(), 1, 'ring on the note now playing');
   await page.waitForFunction(() => document.getElementById('play').textContent === 'Play', null, { timeout: 15000 });
   assert.equal(await page.locator(`#neck ${playRing}`).count(), 0, 'ring gone after the run ends');
   const { notes, times } = await page.evaluate(() => ({ notes: window.__notes, times: window.__times }));
   assert.deepEqual(notes, expected, 'plays the whole run once, then stops');
   const gaps = times.slice(1).map((t, i) => t - times[i]);
-  for (const g of gaps) assert.ok(Math.abs(g - 0.15) < 0.001, `eighth notes at 200 bpm are 150 ms apart, got ${(g * 1000).toFixed(1)} ms`);
+  for (const g of gaps)
+    assert.ok(Math.abs(g - 0.15) < 0.001, `eighth notes at 200 bpm are 150 ms apart, got ${(g * 1000).toFixed(1)} ms`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('Stop ends a run at once, silencing notes already scheduled', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');
   await page.click('#play');
   await page.waitForFunction(() => window.__notes.length >= 3);
@@ -144,18 +185,23 @@ test('Stop ends a run at once, silencing notes already scheduled', async () => {
 });
 
 test('progression clicks are evenly spaced, and Stop silences sounds already scheduled', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
   await page.fill('#chart', 'A | E');
-  await page.fill('#pbpm', '200'); await page.dispatchEvent('#pbpm', 'input');
+  await page.fill('#pbpm', '200');
+  await page.dispatchEvent('#pbpm', 'input');
   await page.click('#pplay');
-  await page.waitForFunction(() => window.__osc.filter(x => x.type === 'square').length >= 8);   // count-in and the first bar
+  await page.waitForFunction(() => window.__osc.filter(x => x.type === 'square').length >= 8); // count-in and the first bar
   const r = await page.evaluate(STOP_WHILE_SCHEDULED, ['square', 'pplay']);
   assert.ok(r.late > 0, 'a click was scheduled but not yet heard when Stop was pressed');
   assert.equal(r.silenced, r.late, 'every sound not yet heard is silenced');
   const clicks = await page.evaluate(() => window.__osc.filter(x => x.type === 'square').map(x => x.t));
   for (let i = 1; i < clicks.length; i++)
-    assert.ok(Math.abs(clicks[i] - clicks[i - 1] - 0.3) < 0.001, `beats at 200 bpm are 300 ms apart, got ${((clicks[i] - clicks[i - 1]) * 1000).toFixed(1)} ms`);
+    assert.ok(
+      Math.abs(clicks[i] - clicks[i - 1] - 0.3) < 0.001,
+      `beats at 200 bpm are 300 ms apart, got ${((clicks[i] - clicks[i - 1]) * 1000).toFixed(1)} ms`,
+    );
   assert.equal(await page.innerText('#pplay'), 'Play');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -179,15 +225,21 @@ test('when the browser keeps audio blocked, playback stops and says why', async 
 });
 
 test('during chain playback the neck shows the key of the run being played, then returns to the chosen key', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   // pitch classes of the red root dots on the neck
-  const roots = () => page.evaluate(() => [...new Set([...document.querySelectorAll('#neck g[data-s]')]
-    .filter(g => g.querySelector('circle[fill="#e5484d"]'))
-    .map(g => ([64, 59, 55, 50, 45, 40][+g.dataset.s] + +g.dataset.f) % 12))]);
+  const roots = () =>
+    page.evaluate(() => [
+      ...new Set(
+        [...document.querySelectorAll('#neck g[data-s]')]
+          .filter(g => g.querySelector('circle[fill="#e5484d"]'))
+          .map(g => ([64, 59, 55, 50, 45, 40][+g.dataset.s] + +g.dataset.f) % 12),
+      ),
+    ]);
   await page.click('#view button[data-v=run]');
-  await page.click('#tonic button[data-v="9"]');          // A
+  await page.click('#tonic button[data-v="9"]'); // A
   await page.click('#cadd');
-  await page.click('#tonic button[data-v="0"]');          // then switch the app to C
+  await page.click('#tonic button[data-v="0"]'); // then switch the app to C
   assert.deepEqual(await roots(), [0]);
   await page.click('#cplay');
   await page.waitForFunction(() => window.__notes.length >= 3);
@@ -200,22 +252,27 @@ test('during chain playback the neck shows the key of the run being played, then
 });
 
 test('progression view counts in and follows the chords', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
   assert.equal(await page.locator('#bars .card').count(), 8);
   await page.fill('#chart', 'A | Hm');
   assert.match(await page.innerText('#perr'), /Hm/);
   await page.fill('#chart', 'A | E | F#m | C#m | D | A | D | E');
-  await page.fill('#pbpm', '220'); await page.dispatchEvent('#pbpm', 'input');
+  await page.fill('#pbpm', '220');
+  await page.dispatchEvent('#pbpm', 'input');
   await page.click('#pplay');
-  await page.waitForFunction(() => /Bar|Mesure/.test(document.getElementById('pstat').textContent), null, { timeout: 5000 });
+  await page.waitForFunction(() => /Bar|Mesure/.test(document.getElementById('pstat').textContent), null, {
+    timeout: 5000,
+  });
   await page.click('#pplay');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
 test('installable and works offline after the first visit', async () => {
-  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
   const man = await page.evaluate(() => fetch('manifest.webmanifest').then(r => r.json()));
   assert.equal(man.display, 'standalone');
   assert.ok(man.icons.some(i => i.sizes === '512x512') && man.icons.some(i => i.sizes === '192x192'));
@@ -224,8 +281,12 @@ test('installable and works offline after the first visit', async () => {
   assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller));
   await ctx.setOffline(true);
   await page.reload();
-  assert.ok(await page.locator('#neck g[data-s]').count() > 20, 'page loads offline');
-  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('play')).minHeight), '44px', 'style.css loads offline');
+  assert.ok((await page.locator('#neck g[data-s]').count()) > 20, 'page loads offline');
+  assert.equal(
+    await page.evaluate(() => getComputedStyle(document.getElementById('play')).minHeight),
+    '44px',
+    'style.css loads offline',
+  );
   assert.deepEqual(errors, []);
   await ctx.close();
 });

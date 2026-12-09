@@ -6,33 +6,47 @@ import assert from 'node:assert/strict';
 import * as F from '../js/music.js';
 import { STR } from '../js/strings.js';
 
-const plain = x => JSON.parse(JSON.stringify(x));   // plain arrays and objects, for deepEqual
+const plain = x => JSON.parse(JSON.stringify(x)); // plain arrays and objects, for deepEqual
 
-const OPEN = [64, 59, 55, 50, 45, 40];                 // string index 0 = high e ... 5 = low E
-const NM = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-const SN = ['e','B','G','D','A','E'];
+const OPEN = [64, 59, 55, 50, 45, 40]; // string index 0 = high e ... 5 = low E
+const NM = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SN = ['e', 'B', 'G', 'D', 'A', 'E'];
 const fmt = p => p.map(n => SN[n[0]] + n[1]).join(' ');
-const st = o => Object.assign({ t: 9, sc: 'maj', start: 0, rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', add: true, view: 'run' }, o);
-const run = o => { const s = st(o); return F.runPath(s, F.model(s)); };
+const st = o =>
+  Object.assign(
+    { t: 9, sc: 'maj', start: 0, rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', add: true, view: 'run' },
+    o,
+  );
+const run = o => {
+  const s = st(o);
+  return F.runPath(s, F.model(s));
+};
 
 test('spelling: A major and keys that need flats or sharps', () => {
-  assert.deepEqual(plain(F.spell(9, 'maj')), ['A','B','C#','D','E','F#','G#']);
-  assert.deepEqual(plain(F.spell(8, 'maj')), ['Ab','Bb','C','Db','Eb','F','G']);
-  assert.deepEqual(plain(F.spell(8, 'min')), ['G#','A#','B','C#','D#','E','F#']);
+  assert.deepEqual(plain(F.spell(9, 'maj')), ['A', 'B', 'C#', 'D', 'E', 'F#', 'G#']);
+  assert.deepEqual(plain(F.spell(8, 'maj')), ['Ab', 'Bb', 'C', 'Db', 'Eb', 'F', 'G']);
+  assert.deepEqual(plain(F.spell(8, 'min')), ['G#', 'A#', 'B', 'C#', 'D#', 'E', 'F#']);
 });
 
 test('chords in A major', () => {
   const names = F.model(st({})).chords.map(c => c.name);
-  assert.deepEqual(plain(names), ['A','Bm','C♯m','D','E','F♯m','G♯°']);
+  assert.deepEqual(plain(names), ['A', 'Bm', 'C♯m', 'D', 'E', 'F♯m', 'G♯°']);
 });
 
 test('chord parser and chart parser', () => {
-  assert.deepEqual(plain(F.parseChord('D/F#').notes), ['D','F♯','A']);
+  assert.deepEqual(plain(F.parseChord('D/F#').notes), ['D', 'F♯', 'A']);
   assert.equal(F.parseChord('Xyz'), null);
   const p = F.parseChart('A | E | F#m | C#m | D | A | D | E', 4);
-  assert.equal(p.events.length, 8); assert.equal(p.total, 32);
+  assert.equal(p.events.length, 8);
+  assert.equal(p.total, 32);
   const q = F.parseChart('A E | F#m . . C#m | D', 4);
-  assert.deepEqual(plain(q.events.map(e => [e.c.sym, e.start, e.beats])), [['A',0,2],['E',2,2],['F♯m',4,3],['C♯m',7,1],['D',8,4]]);
+  assert.deepEqual(plain(q.events.map(e => [e.c.sym, e.start, e.beats])), [
+    ['A', 0, 2],
+    ['E', 2, 2],
+    ['F♯m', 4, 3],
+    ['C♯m', 7, 1],
+    ['D', 8, 4],
+  ]);
   assert.equal(F.parseChart('', 4).err, 'e_empty');
   assert.equal(F.parseChart('. A', 4).err, 'e_hold');
   assert.equal(F.parseChart('A | Hm', 4).err, 'e_bad');
@@ -47,8 +61,11 @@ test('octave diagonal up, A minor pentatonic, "next string" option (Maciej\'s fi
   assert.equal(fmt(run({ sc: 'mpent', b3: 'next' })), 'E5 E8 A5 A7 D5 D7 G5 G7 G9 B8 B10 e8 e10 e12 e15 e17');
 });
 
-test('octave diagonal down, A minor pentatonic, root + 1 note (Maciej\'s descending run)', () => {
-  assert.equal(fmt(run({ sc: 'mpent', b3: 'next', rdir: 'down' })), 'e17 e15 e12 B15 B13 G14 G12 D14 D12 D10 A12 A10 E12 E10 E8 E5');
+test("octave diagonal down, A minor pentatonic, root + 1 note (Maciej's descending run)", () => {
+  assert.equal(
+    fmt(run({ sc: 'mpent', b3: 'next', rdir: 'down' })),
+    'e17 e15 e12 B15 B13 G14 G12 D14 D12 D10 A12 A10 E12 E10 E8 E5',
+  );
 });
 
 // Every scale the app defines (SC in index.html), so a new scale is checked without editing this file.
@@ -58,22 +75,25 @@ test('every run goes from tonic to tonic: all scales, keys, directions, styles, 
   assert.ok(SCALES.length >= 5, 'scale table SC not exported by index.html');
   for (const sc of SCALES)
     for (let t = 0; t < 12; t++)
-      for (const rdir of ['up','down']) {
+      for (const rdir of ['up', 'down']) {
         const starts = F.startOpts(st({ t, sc, rdir })).length;
         assert.ok(starts > 0, `${NM[t]} ${sc} ${rdir}: no start position`);
-        for (const rstyle of ['oct','free'])
+        for (const rstyle of ['oct', 'free'])
           for (let start = 0; start < starts; start++)
-            for (const b3 of ['root','next'])
-              for (const nps of ['auto','3','4']) {
+            for (const b3 of ['root', 'next'])
+              for (const nps of ['auto', '3', '4']) {
                 const what = `${NM[t]} ${sc} ${rdir} ${rstyle}, start ${start}, b3 ${b3}, nps ${nps}`;
-                const s = st({ t, sc, rdir, rstyle, start, b3, nps }), mo = F.model(s), p = F.runPath(s, mo);
+                const s = st({ t, sc, rdir, rstyle, start, b3, nps }),
+                  mo = F.model(s),
+                  p = F.runPath(s, mo);
                 assert.ok(p.length > 1, `${what}: run is empty or a single note`);
                 const pcs = p.map(n => (OPEN[n[0]] + n[1]) % 12);
                 assert.equal(pcs[0], t, `${what}: starts on tonic`);
                 assert.equal(pcs[pcs.length - 1], t, `${what}: ends on tonic`);
                 for (const pc of pcs) assert.ok(pc in mo.deg, `${what}: note ${NM[pc]} not in scale`);
                 for (let i = 1; i < p.length; i++) {
-                  const a = OPEN[p[i-1][0]] + p[i-1][1], b = OPEN[p[i][0]] + p[i][1];
+                  const a = OPEN[p[i - 1][0]] + p[i - 1][1],
+                    b = OPEN[p[i][0]] + p[i][1];
                   assert.ok(rdir === 'up' ? b > a : b < a, `${what}: pitch moves the wrong way at note ${i + 1}`);
                 }
               }
@@ -81,11 +101,19 @@ test('every run goes from tonic to tonic: all scales, keys, directions, styles, 
 });
 
 test('English and French text tables have the same keys, and every scale has its names', () => {
-  const en = Object.keys(STR.en), fr = Object.keys(STR.fr);
-  assert.deepEqual(en.filter(k => !(k in STR.fr)), [], 'keys missing in French');
-  assert.deepEqual(fr.filter(k => !(k in STR.en)), [], 'keys missing in English');
+  const en = Object.keys(STR.en),
+    fr = Object.keys(STR.fr);
+  assert.deepEqual(
+    en.filter(k => !(k in STR.fr)),
+    [],
+    'keys missing in French',
+  );
+  assert.deepEqual(
+    fr.filter(k => !(k in STR.en)),
+    [],
+    'keys missing in English',
+  );
   for (const sc of SCALES)
     for (const pre of ['sc_', 'scl_', 'scs_'])
-      for (const lang of ['en', 'fr'])
-        assert.ok(STR[lang][pre + sc], `${lang}: no ${pre + sc} for scale ${sc}`);
+      for (const lang of ['en', 'fr']) assert.ok(STR[lang][pre + sc], `${lang}: no ${pre + sc} for scale ${sc}`);
 });

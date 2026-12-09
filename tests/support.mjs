@@ -15,9 +15,16 @@ window.AudioContext=Spy;`;
 // the button, and reports the sounds that were still in the future at that moment and how many
 // of them were silenced.
 export const STOP_WHILE_SCHEDULED = async ([type, button]) => {
-  await new Promise(res => { const f = () => __osc.some(x => x.type === type && x.t > __ac.currentTime + 0.01) ? res() : setTimeout(f, 2); f(); });
+  await new Promise(res => {
+    const f = () => (__osc.some(x => x.type === type && x.t > __ac.currentTime + 0.01) ? res() : setTimeout(f, 2));
+    f();
+  });
   document.getElementById(button).click();
-  const now = __ac.currentTime, silenced = n => { for (let x = n; x; x = x.__to) if (x.__cut) return true; return false; };
+  const now = __ac.currentTime,
+    silenced = n => {
+      for (let x = n; x; x = x.__to) if (x.__cut) return true;
+      return false;
+    };
   const late = __osc.filter(x => x.t > now + 0.001);
   return { late: late.length, silenced: late.filter(x => silenced(x.o)).length };
 };
@@ -33,4 +40,4 @@ export const DEFAULT_RUN = () => {
   const OPEN = [64, 59, 55, 50, 45, 40];
   return window.__fn.runPath(s, window.__fn.model(s)).map(n => OPEN[n[0]] + n[1]);
 };
-export const playRing = 'circle[r="18"]';   // the white ring on the note now playing
+export const playRing = 'circle[r="18"]'; // the white ring on the note now playing

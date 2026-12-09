@@ -19,14 +19,21 @@ before(async () => {
   url = pathToFileURL(join(dir, SINGLE)).href;
   browser = await chromium.launch();
 });
-after(async () => { await browser?.close(); if (dir) rmSync(dir, { recursive: true, force: true }); });
+after(async () => {
+  await browser?.close();
+  if (dir) rmSync(dir, { recursive: true, force: true });
+});
 
 async function openFile() {
   const ctx = await browser.newContext();
-  await ctx.route(/^https?:/, r => r.abort());          // offline: Google Fonts and everything else fail
-  const page = await ctx.newPage(), errors = [], failedFiles = [];
+  await ctx.route(/^https?:/, r => r.abort()); // offline: Google Fonts and everything else fail
+  const page = await ctx.newPage(),
+    errors = [],
+    failedFiles = [];
   page.on('pageerror', e => errors.push(String(e)));
-  page.on('requestfailed', r => { if (r.url().startsWith('file:')) failedFiles.push(r.url()); });
+  page.on('requestfailed', r => {
+    if (r.url().startsWith('file:')) failedFiles.push(r.url());
+  });
   await page.addInitScript(AUDIO_SPY);
   await page.goto(url);
   return { ctx, page, errors, failedFiles };
@@ -44,27 +51,35 @@ test('opened from disk with no network, every view works in both languages', asy
     await page.click(`#lang button[data-v=${lang}]`);
     for (const v of ['map', 'run', 'one', 'pos', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
-      assert.ok(await page.locator('#neck g[data-s]').count() > 20, `${lang}/${v}: neck has notes`);
+      assert.ok((await page.locator('#neck g[data-s]').count()) > 20, `${lang}/${v}: neck has notes`);
     }
   }
-  assert.equal(await page.locator('#scale button').count(), await page.evaluate(() => Object.keys(window.__fn.SC).length));
-  assert.deepEqual(errors, []); assert.deepEqual(failedFiles, []);
+  assert.equal(
+    await page.locator('#scale button').count(),
+    await page.evaluate(() => Object.keys(window.__fn.SC).length),
+  );
+  assert.deepEqual(errors, []);
+  assert.deepEqual(failedFiles, []);
   await ctx.close();
 });
 
 test('opened from disk, a run plays in time and the progression counts in', async () => {
   const { ctx, page, errors } = await openFile();
   await page.click('#view button[data-v=run]');
-  await page.fill('#bpm', '200'); await page.dispatchEvent('#bpm', 'input');
+  await page.fill('#bpm', '200');
+  await page.dispatchEvent('#bpm', 'input');
   const expected = await page.evaluate(DEFAULT_RUN);
   await page.click('#play');
   await page.waitForFunction(() => document.getElementById('play').textContent === 'Play', null, { timeout: 15000 });
   const { notes, times } = await page.evaluate(() => ({ notes: window.__notes, times: window.__times }));
   assert.deepEqual(notes, expected);
-  for (let i = 1; i < times.length; i++) assert.ok(Math.abs(times[i] - times[i - 1] - 0.15) < 0.001, 'eighth notes 150 ms apart');
+  for (let i = 1; i < times.length; i++)
+    assert.ok(Math.abs(times[i] - times[i - 1] - 0.15) < 0.001, 'eighth notes 150 ms apart');
   await page.click('#view button[data-v=prog]');
   await page.click('#pplay');
-  await page.waitForFunction(() => /Bar|Mesure/.test(document.getElementById('pstat').textContent), null, { timeout: 8000 });
+  await page.waitForFunction(() => /Bar|Mesure/.test(document.getElementById('pstat').textContent), null, {
+    timeout: 8000,
+  });
   await page.click('#pplay');
   assert.deepEqual(errors, []);
   await ctx.close();
