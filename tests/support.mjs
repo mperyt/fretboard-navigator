@@ -34,6 +34,11 @@ export const AUDIO_BLOCKED = `{const P=window.AudioContext.prototype,close=P.clo
 Object.defineProperty(P,'state',{get(){return this.__closed?'closed':'suspended';}});
 P.resume=function(){return Promise.resolve();};P.close=function(){this.__closed=true;return close.call(this);};}`;
 
+// A browser whose resume() never settles and whose context stays suspended (seen in Safari).
+export const AUDIO_HANGS = `{const P=window.AudioContext.prototype,close=P.close;
+Object.defineProperty(P,'state',{get(){return this.__closed?'closed':'suspended';}});
+P.resume=function(){return new Promise(()=>{});};P.close=function(){this.__closed=true;return close.call(this);};}`;
+
 // The default run: A major, octave diagonal, up, first start.
 export const DEFAULT_RUN = () => {
   const s = { t: 9, sc: 'maj', view: 'run', rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', start: 0, add: true };

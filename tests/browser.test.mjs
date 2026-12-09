@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { AUDIO_SPY, AUDIO_BLOCKED, DEFAULT_RUN, STOP_WHILE_SCHEDULED, playRing } from './support.mjs';
+import { AUDIO_SPY, AUDIO_BLOCKED, AUDIO_HANGS, DEFAULT_RUN, STOP_WHILE_SCHEDULED, playRing } from './support.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = {
@@ -207,6 +207,62 @@ test('progression clicks are evenly spaced, and Stop silences sounds already sch
   await ctx.close();
 });
 
+test('in a hidden tab, playback is planned seconds ahead, so slow timers do not slow it down', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.fill('#chart', 'A | E');
+  await page.fill('#pbpm', '120');
+  await page.dispatchEvent('#pbpm', 'input');
+  await page.click('#pplay');
+  const ahead = () => Math.max(...window.__osc.map(x => x.t)) - window.__ac.currentTime;
+  assert.ok((await page.evaluate(ahead)) < 0.7, 'a visible tab plans only a short time ahead');
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  assert.ok((await page.evaluate(ahead)) > 2.4, 'hiding the tab plans the next seconds at once');
+  const clicks = await page.evaluate(() => window.__osc.filter(x => x.type === 'square').map(x => x.t));
+  for (let i = 1; i < clicks.length; i++)
+    assert.ok(Math.abs(clicks[i] - clicks[i - 1] - 0.5) < 0.001, 'beats at 120 bpm stay 500 ms apart');
+  await page.click('#pplay');
+  assert.equal(await page.innerText('#pplay'), 'Play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('playback started just before the tab is hidden keeps its tempo when timers run once a second', async () => {
+  const ctx = await browser.newContext();
+  // Like Safari in a hidden tab: repeating timers run at most once a second.
+  await ctx.addInitScript(() => {
+    const si = window.setInterval;
+    window.setInterval = (f, d, ...a) => si(f, window.__slow ? Math.max(d, 1000) : d, ...a);
+  });
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.fill('#chart', 'A | E | D | E');
+  await page.fill('#pbpm', '120');
+  await page.dispatchEvent('#pbpm', 'input');
+  await page.evaluate(() => {
+    window.__slow = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+  });
+  await page.click('#pplay');
+  const t0 = await page.evaluate(() => window.__ac.currentTime);
+  await page.waitForFunction(t => window.__ac.currentTime > t + 6, t0, { timeout: 15000 });
+  const r = await page.evaluate(() => ({
+    now: window.__ac.currentTime,
+    clicks: window.__osc.filter(x => x.type === 'square').map(x => x.t),
+  }));
+  assert.ok(r.clicks.length >= 12, `6 s at 120 bpm is at least 12 beats, got ${r.clicks.length}`);
+  for (let i = 1; i < r.clicks.length; i++)
+    assert.ok(Math.abs(r.clicks[i] - r.clicks[i - 1] - 0.5) < 0.001, 'beats stay 500 ms apart, with no gap');
+  assert.ok(r.clicks.at(-1) > r.now + 1.5, 'the plan still reaches well ahead of now');
+  await page.click('#pplay');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('when the browser keeps audio blocked, playback stops and says why', async () => {
   const ctx = await browser.newContext();
   await ctx.addInitScript(AUDIO_BLOCKED);
@@ -220,6 +276,19 @@ test('when the browser keeps audio blocked, playback stops and says why', async 
   await page.click('#play');
   await page.waitForTimeout(800);
   assert.equal(await page.innerText('#play'), 'Play', 'run stopped');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('when the browser never answers the request to start audio, playback stops and says why', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(AUDIO_HANGS);
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#pplay');
+  await page.waitForFunction(() => !document.getElementById('sndmsg').hidden, null, { timeout: 4000 });
+  await page.waitForTimeout(300);
+  assert.equal(await page.innerText('#pplay'), 'Play', 'progression stopped');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

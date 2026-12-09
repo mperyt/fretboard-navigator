@@ -4,13 +4,20 @@
 // the events due in the next 120 ms and schedules their sounds at exact audio times; on each
 // animation frame it calls show() with the latest event whose time has come. Timing therefore never
 // depends on timers or on how long drawing takes (a browser test checks note spacing to 1 ms).
+// In a hidden tab browsers run timers only about once a second, so there it plans 3 s ahead.
 
 const LOOKAHEAD = 0.12,
+  HIDDEN_LOOKAHEAD = 3,
   TICK_MS = 25;
+const ahead = () => (document.hidden ? HIDDEN_LOOKAHEAD : LOOKAHEAD);
 let ac = null,
   onBlocked = () => {},
   owner = null;
 const running = new Set();
+// The last timer tick before a tab is hidden can come late: plan ahead at once.
+document.addEventListener('visibilitychange', () => {
+  for (const s of running) s.tick();
+});
 
 // fn(true) when the browser refuses to play sound, fn(false) when sound works.
 export function setOnBlocked(fn) {
@@ -18,10 +25,13 @@ export function setOnBlocked(fn) {
 }
 
 // Resumes or creates the AudioContext (it can be suspended after sleep). If the browser still
-// refuses after 400 ms, the context is closed and every running scheduler ends (its done() is called).
+// refuses 400 ms after resume() settles, or 2 s after asking (Safari's resume() can stay pending for
+// good), the context is closed and every running scheduler ends (its done() is called).
 export function ensureAC() {
   try {
-    if (navigator.audioSession) {
+    // On iPhone and iPad, 'playback' keeps sound on with the silent switch on. Only there: on a Mac,
+    // Safari tabs that had set it could stay silent after another app used sound.
+    if (navigator.audioSession && navigator.maxTouchPoints > 0) {
       try {
         navigator.audioSession.type = 'playback';
       } catch (e) {}
@@ -29,21 +39,25 @@ export function ensureAC() {
     if (ac && ac.state === 'closed') ac = null;
     if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
     if (ac.state !== 'running') {
-      const chk = () =>
-        setTimeout(() => {
-          if (!ac) return;
-          if (ac.state !== 'running') {
-            onBlocked(true);
-            try {
-              ac.close();
-            } catch (e) {}
-            ac = null;
-            for (const s of [...running]) s.finish();
-          } else onBlocked(false);
-        }, 400);
-      const p = ac.resume();
-      if (p && p.then) p.then(chk, chk);
-      else chk();
+      const c = ac;
+      let done = false;
+      const chk = () => {
+        if (done || ac !== c) return;
+        done = true;
+        if (c.state !== 'running') {
+          onBlocked(true);
+          try {
+            c.close();
+          } catch (e) {}
+          ac = null;
+          for (const s of [...running]) s.finish();
+        } else onBlocked(false);
+      };
+      const later = () => setTimeout(chk, 400);
+      const p = c.resume();
+      if (p && p.then) p.then(later, later);
+      else later();
+      setTimeout(chk, 2000);
     } else onBlocked(false);
     return true;
   } catch (e) {
@@ -146,9 +160,14 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
       return;
     }
     const now = ac.currentTime;
+    // the sequence ended (checked here too, as a hidden tab gets no animation frames)
+    if (s.end != null && now >= s.end) {
+      s.finish();
+      return;
+    }
     // after a long stall (tab asleep), carry on from now instead of playing the missed events at once
     if (s.time < now) s.time = now + 0.02;
-    while (s.end == null && s.time < now + LOOKAHEAD) {
+    while (s.end == null && s.time < now + ahead()) {
       owner = s;
       let r;
       try {
@@ -163,7 +182,9 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
       s.marks.push({ t: s.time, mark: r.mark });
       s.time += r.dur;
     }
-    if (s.marks.length > 64) s.marks.splice(0, s.marks.length - 64);
+    // keep the latest event that has started and every one still to come
+    const past = s.marks.findLastIndex(m => m.t <= now);
+    if (past > 0) s.marks.splice(0, past);
     s.sounds = s.sounds.filter(x => x.t > now);
   };
   const frame = () => {
@@ -185,6 +206,7 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
     if (mk) show(mk.mark, now, mk.t);
     s.raf = requestAnimationFrame(frame);
   };
+  s.tick = tick;
   running.add(s);
   s.timer = setInterval(tick, TICK_MS);
   tick();
