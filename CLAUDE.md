@@ -55,10 +55,10 @@ Add an entry to `SC` (its order is the order of the Scale buttons). If it has a 
 
 ### Playback
 
-- Runs, One string, Box: `startSteps()` with `setTimeout`, eighth notes at `st.bpm`. `st.loop` repeats; when a sequence ends on the note it started on, the loop restarts after the first note (no doubled note).
+- Runs, One string, Box: `startSteps()`, eighth notes at `st.bpm`, scheduled on the audio clock like the progression: `runTick` (every 25 ms) schedules the notes due in the next 120 ms with `pluck(midi, time)`, and `runFrame` (requestAnimationFrame) moves the neck display to the note now sounding. `stop()` silences notes already scheduled. Do not go back to `setTimeout` per note: it drifts and is uneven (a browser test checks the spacing to 1 ms). `st.loop` repeats; when a sequence ends on the note it started on, the loop restarts after the first note (no doubled note).
 - Chain (`st.chain`): items store key, scale, direction, style, options and start position (`ss`, `sf`). Joining notes with the same pitch are played once. During chain playback `chainOv` overrides the state for drawing; the next run's start shows as a dashed ring on the last 3 notes.
 - Progression: Web Audio lookahead scheduler (`tick` every 25 ms, `frame` with requestAnimationFrame), one bar of count-in, click and backing switchable.
-- Audio: `ensureAC()` resumes or recreates the AudioContext (it can be suspended after sleep) and shows `#sndmsg` if the browser still refuses. Sound only starts from a user click.
+- Audio: `ensureAC()` resumes or recreates the AudioContext (it can be suspended after sleep) and shows `#sndmsg` if the browser still refuses; it then also stops any playback, since the context is gone. Sound only starts from a user click.
 
 ### Colours and meaning
 

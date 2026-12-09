@@ -29,11 +29,16 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.close(); });
 
-// Counts notes played: the run sound uses a sawtooth oscillator.
-const AUDIO_SPY = `window.__notes=[];const AC=window.AudioContext;
+// Records the notes played (MIDI) and the audio time each is scheduled at: the run sound uses a sawtooth oscillator.
+const AUDIO_SPY = `window.__notes=[];window.__times=[];const AC=window.AudioContext;
 class Spy extends AC{createOscillator(){const o=super.createOscillator();const s=o.start.bind(o);
-o.start=t=>{if(o.type==='sawtooth')__notes.push(Math.round(12*Math.log2(o.frequency.value/440)+69));return s(t);};return o;}}
+o.start=t=>{if(o.type==='sawtooth'){__notes.push(Math.round(12*Math.log2(o.frequency.value/440)+69));__times.push(t);}return s(t);};return o;}}
 window.AudioContext=Spy;`;
+
+// A browser that never lets audio start: resume() succeeds but the context stays suspended.
+const AUDIO_BLOCKED = `{const P=window.AudioContext.prototype,close=P.close;
+Object.defineProperty(P,'state',{get(){return this.__closed?'closed':'suspended';}});
+P.resume=function(){return Promise.resolve();};P.close=function(){this.__closed=true;return close.call(this);};}`;
 
 async function openPage(ctx) {
   const page = await ctx.newPage(); const errors = [];
@@ -103,6 +108,65 @@ test('chain of an up run and a down run loops without repeating the joining note
   assert.deepEqual(n.slice(0, 16), [45,48,50,52,55,57,60,62,64,67,69,72,74,76,79,81]);
   assert.deepEqual(n.slice(16, 31), [79,76,74,72,69,67,64,62,60,57,55,52,50,48,45]);
   assert.equal(n[31], 48);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// The default run: A major, octave diagonal, up, first start.
+const DEFAULT_RUN = () => {
+  const s = { t: 9, sc: 'maj', view: 'run', rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', start: 0, add: true };
+  const OPEN = [64, 59, 55, 50, 45, 40];
+  return window.__fn.runPath(s, window.__fn.model(s)).map(n => OPEN[n[0]] + n[1]);
+};
+const playRing = 'circle[r="18"]';   // the white ring on the note now playing
+
+test('run notes are evenly spaced on the audio clock, even when the page is busy, and the neck follows them', async () => {
+  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=run]');
+  await page.fill('#bpm', '200'); await page.dispatchEvent('#bpm', 'input');
+  const expected = await page.evaluate(DEFAULT_RUN);
+  await page.click('#play');
+  await page.waitForFunction(() => window.__notes.length >= 4);
+  await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 90); });  // the page is busy for 90 ms
+  assert.equal(await page.locator(`#neck ${playRing}`).count(), 1, 'ring on the note now playing');
+  await page.waitForFunction(() => document.getElementById('play').textContent === 'Play', null, { timeout: 15000 });
+  assert.equal(await page.locator(`#neck ${playRing}`).count(), 0, 'ring gone after the run ends');
+  const { notes, times } = await page.evaluate(() => ({ notes: window.__notes, times: window.__times }));
+  assert.deepEqual(notes, expected, 'plays the whole run once, then stops');
+  const gaps = times.slice(1).map((t, i) => t - times[i]);
+  for (const g of gaps) assert.ok(Math.abs(g - 0.15) < 0.001, `eighth notes at 200 bpm are 150 ms apart, got ${(g * 1000).toFixed(1)} ms`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Stop ends a run at once', async () => {
+  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=run]');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__notes.length >= 3);
+  await page.click('#play');
+  const n = await page.evaluate(() => window.__notes.length);
+  await page.waitForTimeout(600);
+  assert.equal(await page.evaluate(() => window.__notes.length), n, 'no notes after Stop');
+  assert.equal(await page.innerText('#play'), 'Play');
+  assert.equal(await page.locator(`#neck ${playRing}`).count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('when the browser keeps audio blocked, playback stops and says why', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(AUDIO_BLOCKED);
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#pplay');
+  await page.waitForFunction(() => !document.getElementById('sndmsg').hidden, null, { timeout: 3000 });
+  await page.waitForTimeout(300);
+  assert.equal(await page.innerText('#pplay'), 'Play', 'progression stopped');
+  await page.click('#view button[data-v=run]');
+  await page.click('#play');
+  await page.waitForTimeout(800);
+  assert.equal(await page.innerText('#play'), 'Play', 'run stopped');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -464,7 +464,7 @@ function applyStatic(){
 }
 const LUP='#ff6b4a',LDN='#5ec8ff';
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let playing=false,timer=null,cur=null,ac=null,PROG=null,P=null,schedT=null,rafId=0,progSel=0;
+let playing=false,R=null,runT=null,runRaf=0,cur=null,ac=null,PROG=null,P=null,schedT=null,rafId=0,progSel=0;
 function seg(id,items,curv,on){const el=$(id);el.innerHTML=items.map(([v,l,t])=>`<button type="button" data-v="${v}" aria-pressed="${String(v)===String(curv)}"${t?` data-tip="${esc(t)}"`:''}>${l}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(b)on(b.dataset.v);};}
 function set(p){Object.assign(st,p);save();stop();if(P)progStop();ui();}
 function sndMsg(on){const el=$('sndmsg');if(el)el.hidden=!on;}
@@ -474,7 +474,7 @@ function ensureAC(){
     if(ac&&ac.state==='closed')ac=null;
     if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();
     if(ac.state!=='running'){
-      const chk=()=>setTimeout(()=>{if(!ac)return;if(ac.state!=='running'){sndMsg(true);try{ac.close();}catch(e){}ac=null;}else sndMsg(false);},400);
+      const chk=()=>setTimeout(()=>{if(!ac)return;if(ac.state!=='running'){sndMsg(true);try{ac.close();}catch(e){}ac=null;if(P)progStop();if(playing){stop();draw();}}else sndMsg(false);},400);
       const p=ac.resume();if(p&&p.then)p.then(chk,chk);else chk();
     }else sndMsg(false);
     return true;
@@ -533,29 +533,52 @@ function frame(){
   rafId=requestAnimationFrame(frame);
 }
 function progStop(){clearInterval(schedT);cancelAnimationFrame(rafId);P=null;$('pplay').textContent=L('play');$('pstat').textContent=L('pstat_idle');markStrip();draw();}
-function pluck(m){
-  if(!ensureAC())return;
-  const t=ac.currentTime,f=440*Math.pow(2,(m-69)/12);
+// Plays note m (MIDI) now, or at audio time t when it is scheduled ahead. Returns its gain node.
+function pluck(m,t){
+  if(t==null){if(!ensureAC())return null;t=ac.currentTime;}
+  const f=440*Math.pow(2,(m-69)/12);
   const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;
   const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(f*6,t);lp.frequency.exponentialRampToValueAtTime(f*1.5,t+0.4);
   const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.22,t+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t+0.9);
-  o.connect(lp);lp.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+1);
+  o.connect(lp);lp.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+1);return g;
 }
 let chainOv=null,hint=null,mode='',curCi=-1,clearArmed=null;
 const pitch=n=>OPEN[n[0]]+n[1];
-function stop(){playing=false;clearTimeout(timer);cur=null;chainOv=null;hint=null;mode='';curCi=-1;$('play').textContent=L('play');$('cplay').textContent=L('playchain');markChain();}
+function stop(){
+  if(R){clearInterval(runT);cancelAnimationFrame(runRaf);
+    // silence notes already scheduled but not started yet
+    if(ac)R.marks.forEach(k=>{if(k.time>ac.currentTime&&k.g)try{k.g.disconnect();}catch(e){}});
+    R=null;}
+  playing=false;cur=null;chainOv=null;hint=null;mode='';curCi=-1;$('play').textContent=L('play');$('cplay').textContent=L('playchain');markChain();
+}
+// Runs, one string, box and chain: eighth notes at st.bpm, scheduled on the audio clock like the
+// progression (runTick every 25 ms schedules the notes due in the next 120 ms); runFrame moves the
+// neck display to the note now sounding.
 function startSteps(steps,md){
+  if(!ensureAC())return;
   // a loop restarts after the first note when the sequence ends on the note it started on
   const loopFrom=steps.length>1&&pitch(steps[0].n)===pitch(steps[steps.length-1].n)?1:0;
-  playing=true;mode=md;$(md==='chain'?'cplay':'play').textContent=L('stop');let i=0;
-  const step=()=>{
-    if(!playing)return;
-    if(i>=steps.length){if(st.loop&&steps.length>1)i=loopFrom;else{stop();draw();return;}}
-    const x=steps[i];cur=x.n;chainOv=x.ov||null;hint=x.hint||null;
-    if(md==='chain'&&x.ci!==curCi){curCi=x.ci;markChain();}
-    pluck(pitch(cur));draw();i++;timer=setTimeout(step,30000/st.bpm);
-  };
-  step();
+  playing=true;mode=md;$(md==='chain'?'cplay':'play').textContent=L('stop');
+  R={steps,loopFrom,i:0,time:ac.currentTime+0.05,end:null,marks:[],shown:null};
+  runT=setInterval(runTick,25);runTick();runRaf=requestAnimationFrame(runFrame);
+}
+function runTick(){
+  if(!R)return;if(!ac){stop();draw();return;}
+  // after a long stall (tab asleep), carry on from now instead of playing the missed notes at once
+  if(R.time<ac.currentTime)R.time=ac.currentTime+0.02;
+  while(R.end==null&&R.time<ac.currentTime+0.12){
+    if(R.i>=R.steps.length){if(st.loop&&R.steps.length>1)R.i=R.loopFrom;else{R.end=R.time;break;}}
+    const x=R.steps[R.i];R.marks.push({x,time:R.time,g:pluck(pitch(x.n),R.time)});R.i++;R.time+=30/st.bpm;
+  }
+  if(R.marks.length>64)R.marks.splice(0,R.marks.length-64);
+}
+function runFrame(){
+  if(!R||!ac)return;const now=ac.currentTime;
+  if(R.end!=null&&now>=R.end){stop();draw();return;}
+  let mk=null;for(const k of R.marks){if(k.time<=now)mk=k;else break;}
+  if(mk&&mk!==R.shown){R.shown=mk;const x=mk.x;cur=x.n;chainOv=x.ov||null;hint=x.hint||null;
+    if(mode==='chain'&&x.ci!==curCi){curCi=x.ci;markChain();}draw();}
+  runRaf=requestAnimationFrame(runFrame);
 }
 function play(){
   if(playing){stop();draw();return;}
