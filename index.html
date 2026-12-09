@@ -265,7 +265,9 @@ function runFree(st,m,s0){
 // on the new root's string, just behind it, and slides into the root.
 function runOct(st,m,s0){
   const ivs=m.s.idx.map(i=>m.par[i]),n=ivs.length,lowN=Math.ceil((n-1)/2),R0=OPEN[s0[0]]+s0[1],out=[];
-  const put=(s,x)=>{const f=x-OPEN[s];if(f<0||f>FMAX)return false;const p=out[out.length-1];out.push([s,f,!!p&&p[0]===s&&(OPEN[s]+f)%12===st.t&&f-p[1]<=3]);return true;};
+  // a note that would fall below the nut (or past the last fret) moves to the neighbouring string
+  const put=(s,x)=>{let f=x-OPEN[s];if(f<0&&s<5&&x-OPEN[s+1]<=FMAX){s++;f=x-OPEN[s];}else if(f>FMAX&&s>0&&x-OPEN[s-1]>=0){s--;f=x-OPEN[s];}
+    if(f<0||f>FMAX)return false;const p=out[out.length-1];out.push([s,f,!!p&&p[0]===s&&(OPEN[s]+f)%12===st.t&&f-p[1]<=3]);return true;};
   for(let k=0;;k++){
     const sk=s0[0]-2*k,root=R0+12*k;if(sk<0)break;
     if(sk-1<0){put(sk,root);break;}
@@ -283,7 +285,7 @@ function runOct(st,m,s0){
 // (3+2 pentatonic, 4+3 seven-note); with the 'next string' option the later pentatonic octaves use 2+3.
 function runOctDn(st,m,s0){
   const ivs=m.s.idx.map(i=>m.par[i]),n=ivs.length,dn=[0].concat(ivs.slice(1).reverse().map(v=>v-12)),R0=OPEN[s0[0]]+s0[1],out=[];
-  const put=(s,x)=>{if(s>5)return false;const f=x-OPEN[s];if(f<0||f>FMAX)return false;out.push([s,f,false]);return true;};
+  const put=(s,x)=>{if(s>5)return false;let f=x-OPEN[s];if(f>FMAX&&s>0&&x-OPEN[s-1]>=0){s--;f=x-OPEN[s];}else if(f<0&&s<5){s++;f=x-OPEN[s];}if(f<0||f>FMAX)return false;out.push([s,f,false]);return true;};
   for(let k=0;;k++){
     const sk=s0[0]+2*k,root=R0-12*k;
     if(sk+1>5){put(sk,root);break;}

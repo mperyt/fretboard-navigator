@@ -1,0 +1,15 @@
+{
+  "name": "fretboard-navigator",
+  "private": true,
+  "description": "Guitar fretboard trainer: scales, diagonal runs and chord progressions (EN/FR). Single-page web app, hosted on GitHub Pages.",
+  "type": "module",
+  "scripts": {
+    "serve": "npx --yes serve -l 8080 .",
+    "test": "node --test tests/logic.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs",
+    "test:all": "node --test tests/"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

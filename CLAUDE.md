@@ -1,0 +1,90 @@
+# Fretboard navigator
+
+Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Scales, diagonal runs, run chains and chord progressions on a 22-fret neck. English and French UI, letter (A B C) or solfège (Do Ré Mi) note names. Static single-page app, installable (PWA), hosted on GitHub Pages: https://mperyt.github.io/fretboard-navigator/
+
+## Files
+
+- `index.html`: the whole app (HTML, CSS and JS in one file).
+- `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
+- `tests/logic.test.mjs`: pure music-model tests (Node only).
+- `tests/browser.test.mjs`: end-to-end tests in headless Chromium (Playwright).
+- `.nojekyll`: serve files as they are on GitHub Pages.
+
+Deploy = push to `main`. GitHub Pages serves the repository root; there is no build step.
+
+## Commands
+
+```
+npm install                      # once: installs Playwright
+npx playwright install chromium  # once: browser for the browser tests
+npm test                         # logic tests (fast, no browser)
+npm run test:browser             # end-to-end tests (starts its own local server)
+npm run serve                    # local preview on http://localhost:8080
+```
+
+Run both test suites before every push. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
+
+## Structure of index.html
+
+- `<head>`: shared tokens (`--bg`, `--ink`, `--mute`, `--line`, `--panel`, `--sel`) with light/dark versions via `light-dark()`, and a `data-theme` override. Each body section has its own small `<style>`.
+- Main `<script>`, wrapped in `{ }`:
+  1. **Pure music model** (no DOM): scales (`SC`, `PAR`, `DEGN`), spelling (`spell` picks the enharmonic spelling with the fewest accidentals), `model()` (degrees, roles root/core/add, diatonic chords), `parseChord`, `parseChart`, start options and run generators. Exported for tests as `globalThis.__fn`. Keep this part free of DOM access.
+  2. **Page part**, behind `if(typeof document!=='undefined')`: state, i18n, audio, drawing, `ui()`, event handlers, tooltips.
+- A second small script registers the service worker (skipped inside claude.ai).
+
+### State
+
+One object `st`, merged over `DEF` and saved to `localStorage` key `fretnav.v1` on each change. New settings must get a default in `DEF` so older saved states still load. `set(patch)` saves, stops playback and re-renders with `ui()`. `ui()` rebuilds controls and calls `draw()`; `draw()` only redraws the SVG neck.
+
+### Strings and neck geometry
+
+String index 0 = high e … 5 = low E (`OPEN=[64,59,55,50,45,40]`, MIDI). Users see string numbers 1–6 (index + 1). Frets 0–22 (`FMAX`).
+
+### Run generation (Diagonal run view)
+
+- Direction `st.rdir`: `up` starts on a root on string 6 or 5 (frets 0–12); `down` starts on a root on string 1 or 2 (highest first). Switching direction picks the start equal to the previous run's last note (same position, else same pitch, else nearest).
+- **Octave diagonal** (`runOct`, `runOctDn`), after Breakthrough Guitar's guide to guitar diagonals: roots step two strings at a time in octave shapes (±2 frets, ±3 across the G–B pair). Each octave sits on two strings. Going up, the note before each new root is played on the new root's string just behind it and slides into the root (dashed line). Going down, each new root starts its string, no slides.
+- `st.b3` (pentatonics only): `root` = layout as in the guide; `next` = the note after each new root moves to the next string (up: 3 notes there, no pinky slide; down: root + 1 note, then 3). These are Maciej's preferred fingerings.
+- **Free** (`runFree`, `runFreeDn`): greedy, up to `nps` notes per string within a 5-fret span, then the next string.
+- A note that would fall below the nut or past fret 22 moves to the neighbouring string. Runs are trimmed to end on the tonic.
+- Path entries are `[string, fret, slideFlag]`.
+
+### Playback
+
+- Runs, One string, Box: `startSteps()` with `setTimeout`, eighth notes at `st.bpm`. `st.loop` repeats; when a sequence ends on the note it started on, the loop restarts after the first note (no doubled note).
+- Chain (`st.chain`): items store key, scale, direction, style, options and start position (`ss`, `sf`). Joining notes with the same pitch are played once. During chain playback `chainOv` overrides the state for drawing; the next run's start shows as a dashed ring on the last 3 notes.
+- Progression: Web Audio lookahead scheduler (`tick` every 25 ms, `frame` with requestAnimationFrame), one bar of count-in, click and backing switchable.
+- Audio: `ensureAC()` resumes or recreates the AudioContext (it can be suspended after sleep) and shows `#sndmsg` if the browser still refuses. Sound only starts from a user click.
+
+### Colours and meaning
+
+Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds blue `#4f8ff7`. Run lines: up warm `#ff6b4a`, down cold `#5ec8ff`. The neck is always dark rosewood `#3a2217`, in both themes.
+
+### i18n
+
+- `STR.en` and `STR.fr` hold every visible string; both tables must always have the same keys. `L(key, {vars})` fills `{placeholders}`; `H(k)` = `L('h_'+k)` for the longer help texts.
+- Static HTML text uses `data-i="key"`, `data-i-aria`, `data-i-ph`; `applyStatic()` fills them on each `ui()`. **Never use a `data-i` attribute for anything else** (chips and chord cards use `data-ci`), or its text will be overwritten.
+- Note names go through `pretty()`, which follows the global `NN` (`abc` or `solf`). String labels use `strLab()`. Chord charts are always typed with letters.
+- French style used so far: run = *trait*, box = *position*, progression = *grille*, chain = *enchaînement*, root = *fondamentale*; typographic apostrophe ’ and « » quotes.
+
+### Tooltips
+
+An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one shared `#tipbox`). Group labels get a small circled `i` button (`.tip`, id `tip-<name>`) whose text is set in `ui()` (object `TT`).
+
+### Service worker
+
+`sw.js`: network first for the app's own files (so updates arrive on the next online visit), cache fallback offline; Google Fonts cached on first use. If you change icons or the manifest, bump `CACHE` (`fretnav-v1` → `fretnav-v2`).
+
+## Conventions
+
+- Keep the app dependency-free and self-contained; no build step unless clearly needed.
+- Plain, short UI text; sentence case; no emoji. Every new string goes into both language tables.
+- Controls at least 44 px tall; the layout must work at 400 px wide and beside a chat at about 700 px.
+- Escape any user-typed text (`esc()`) before it goes into HTML (preset names, chord symbols).
+
+## Ideas not done yet
+
+- Named, saved chains (like progression presets).
+- Box view types: CAGED shapes (C A G E D) and strict three-notes-per-string patterns 1–7; a 3-notes-per-string run style.
+- Follow the browser language on first visit (French for French browsers).
+- Split `index.html` into `app.js`, `style.css` and one JSON file per language.
