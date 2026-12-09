@@ -1,12 +1,11 @@
 // Logic tests: run with `npm test` (Node only, no browser needed).
-// They import the music model (js/music.js) and check scales, chords and run paths.
+// They import the music model (js/music.js) and the text tables (js/strings.js) and check
+// scales, chords, run paths and that both languages have every text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
 import * as F from '../js/music.js';
+import { STR } from '../js/strings.js';
 
-const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const plain = x => JSON.parse(JSON.stringify(x));   // plain arrays and objects, for deepEqual
 
 const OPEN = [64, 59, 55, 50, 45, 40];                 // string index 0 = high e ... 5 = low E
@@ -81,12 +80,7 @@ test('every run goes from tonic to tonic: all scales, keys, directions, styles, 
       }
 });
 
-// The text tables live in the page part of the script, so they are read from the source.
-const strSrc = html.match(/\nconst STR=(\{[\s\S]*?\n\}\});\n/);
-const STR = strSrc && vm.runInNewContext('(' + strSrc[1] + ')');
-
 test('English and French text tables have the same keys, and every scale has its names', () => {
-  assert.ok(STR, 'const STR={...}; not found in index.html');
   const en = Object.keys(STR.en), fr = Object.keys(STR.fr);
   assert.deepEqual(en.filter(k => !(k in STR.fr)), [], 'keys missing in French');
   assert.deepEqual(fr.filter(k => !(k in STR.en)), [], 'keys missing in English');

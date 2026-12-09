@@ -6,7 +6,7 @@ export const TON=[['C'],['C#','Db'],['D'],['Eb','D#'],['E'],['F'],['F#','Gb'],['
 export const PAR={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],hmin:[0,2,3,5,7,8,11]};
 export const DEGN={maj:['1','2','3','4','5','6','7'],min:['1','2','b3','4','5','b6','b7'],hmin:['1','2','b3','4','5','b6','7']};
 // Every scale the app offers, in the order of the Scale buttons. A new scale also needs
-// sc_, scl_ and scs_ names in both text tables (STR.en, STR.fr); the tests check this.
+// sc_, scl_ and scs_ names in both text tables (js/strings.js); the tests check this.
 export const SC={
   maj:{name:'major',par:'maj',idx:[0,1,2,3,4,5,6],core:[0,1,2,4,5]},
   min:{name:'natural minor',par:'min',idx:[0,1,2,3,4,5,6],core:[0,2,3,4,6]},

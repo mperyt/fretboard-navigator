@@ -7,6 +7,7 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `index.html`: the page: markup, and the page script (an inline `<script type="module">`).
 - `style.css`: all styles, in the order of the page.
 - `js/music.js`: the music model (ES module, no DOM).
+- `js/strings.js`: every visible text, English and French (`STR`).
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
 - `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/fretboard-navigator.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, service worker). The list of site files is `SITE` in the script.
 - `tests/logic.test.mjs`: pure music-model tests (Node only).
@@ -76,7 +77,7 @@ Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds b
 
 ### i18n
 
-- `STR.en` and `STR.fr` hold every visible string; both tables must always have the same keys. `L(key, {vars})` fills `{placeholders}`; `H(k)` = `L('h_'+k)` for the longer help texts.
+- `STR.en` and `STR.fr` in `js/strings.js` hold every visible string; both tables must always have the same keys. `L(key, {vars})` fills `{placeholders}`; `H(k)` = `L('h_'+k)` for the longer help texts.
 - Static HTML text uses `data-i="key"`, `data-i-aria`, `data-i-ph`; `applyStatic()` fills them on each `ui()`. **Never use a `data-i` attribute for anything else** (chips and chord cards use `data-ci`), or its text will be overwritten.
 - Note names go through `pretty()`, which follows the global `NN` (`abc` or `solf`). String labels use `strLab()`. Chord charts are always typed with letters.
 - French style used so far: run = *trait*, box = *position*, progression = *grille*, chain = *enchaînement*, root = *fondamentale*; typographic apostrophe ’ and « » quotes.
@@ -101,4 +102,4 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 - Named, saved chains (like progression presets).
 - Box view types: CAGED shapes (C A G E D) and strict three-notes-per-string patterns 1–7; a 3-notes-per-string run style.
 - Follow the browser language on first visit (French for French browsers).
-- Finish splitting `index.html` (step 1, `style.css` and `js/music.js`, is done). Next: 2) text tables to `js/strings.js`, imported by the language test; 3) `js/audio.js` with one lookahead scheduler shared by runs and the progression (now `runTick`/`runFrame` and `tick`/`frame`); 4) the rest to `js/app.js`, with `draw(s)` taking the state as an argument instead of swapping `st` during chain playback. Each new file goes into `SITE` (build) and `CORE` (sw.js, bump `CACHE`).
+- Finish splitting `index.html`. Done: 1) `style.css` and `js/music.js`; 2) `js/strings.js`. Next: 3) `js/audio.js` with one lookahead scheduler shared by runs and the progression (now `runTick`/`runFrame` and `tick`/`frame`); 4) the rest to `js/app.js`, with `draw(s)` taking the state as an argument instead of swapping `st` during chain playback. Each new file goes into `SITE` (build) and `CORE` (sw.js, bump `CACHE`).
