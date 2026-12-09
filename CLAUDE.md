@@ -16,7 +16,7 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `tests/browser.test.mjs`: end-to-end tests in headless Chromium (Playwright).
 - `tests/single-file.test.mjs`: opens the single file from disk with no network.
 - `tests/support.mjs`: helpers shared by the browser tests.
-- `.github/workflows/deploy.yml`: on every push, runs all tests and builds; on `main` it then deploys `dist/` to GitHub Pages.
+- `.github/workflows/deploy.yml`: on every push, checks formatting, runs all tests and builds; on `main` it then deploys `dist/` to GitHub Pages.
 
 Deploy = push to `main`. GitHub Actions deploys only if every test passes (Pages source: GitHub Actions). The live site serves the source files as they are; the single file is at https://mperyt.github.io/fretboard-navigator/fretboard-navigator.html.
 
@@ -31,12 +31,13 @@ npm test                         # logic tests (fast, no browser)
 npm run test:browser             # end-to-end tests, including the single file
 npm run test:all                 # both
 npm run build                    # dist/: the site and dist/fretboard-navigator.html
+npm run format                   # format the code with Prettier (CI fails if it is not formatted)
 npm run serve                    # local preview on http://localhost:8080
 ```
 
 `index.html` no longer works opened straight from disk (browsers do not load modules from `file://`): use `npm run serve`, or open `dist/fretboard-navigator.html` after `npm run build`.
 
-Run both test suites before every push. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
+Run `npm run format` and both test suites before every push. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
 
 ## Structure of the code
 
@@ -95,7 +96,8 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 
 ## Conventions
 
-- Keep the app dependency-free: no runtime libraries. The hosted site serves the source files as they are; only the single file is built (esbuild, a development dependency like Playwright).
+- Code is formatted with Prettier (`.prettierrc.json`: 120 columns, single quotes). `index.html` and Markdown files are not formatted; keep them tidy by hand.
+- Keep the app dependency-free: no runtime libraries. The hosted site serves the source files as they are; only the single file is built (esbuild; development dependencies: esbuild, Playwright, Prettier).
 - Plain, short UI text; sentence case; no emoji. Every new string goes into both language tables.
 - Controls at least 44 px tall; the layout must work at 400 px wide and beside a chat at about 700 px.
 - Escape any user-typed text (`esc()`) before it goes into HTML (preset names, chord symbols).
