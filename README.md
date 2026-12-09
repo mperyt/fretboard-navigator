@@ -6,19 +6,24 @@ Scales, diagonal runs, run chains and chord progressions on the guitar neck. Eng
 
 | File | Purpose |
 |---|---|
-| `index.html` | The whole app (same page as the Claude artifact) |
+| `index.html` | The whole app |
 | `manifest.webmanifest` | Name, colours and icons used when the app is installed |
 | `sw.js` | Service worker: offline use and updates |
 | `icons/` | App icons (192 and 512 px, maskable version, Apple touch icon) |
-| `.nojekyll` | Tells GitHub Pages to serve the files as they are |
+| `scripts/build.mjs` | Builds `dist/`: the site, and the app as one file |
+| `tests/` | Automatic tests |
+| `.github/workflows/deploy.yml` | Tests, builds and publishes the app on every push to `main` |
 
-## Publish on GitHub Pages (about 5 minutes)
+## Publish on GitHub Pages
 
-1. On GitHub, create a new **public** repository, for example `fretboard-navigator`. GitHub Pages on a free account needs a public repository.
-2. In the new repository, choose **Add file → Upload files** and drag in everything from this folder, including the `icons` folder and the hidden `.nojekyll` file. Then **Commit changes**.
-   - With git instead: `git init`, `git add .`, `git commit -m "Fretboard navigator"`, `git branch -M main`, `git remote add origin https://github.com/<you>/fretboard-navigator.git`, `git push -u origin main`.
-3. Go to **Settings → Pages**. Under **Build and deployment**, set **Source** to **Deploy from a branch**, choose branch **main** and folder **/ (root)**, then **Save**.
-4. After a minute or two, the app is live at `https://<your-github-username>.github.io/fretboard-navigator/`. The address also appears at the top of the Pages settings.
+1. Put this folder in a **public** GitHub repository, for example `fretboard-navigator`. GitHub Pages on a free account needs a public repository.
+2. Go to **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Push to `main`. The workflow runs the tests, builds the site and publishes it. It publishes nothing if a test fails: see the **Actions** tab.
+4. The app is live at `https://<your-github-username>.github.io/fretboard-navigator/`.
+
+## One file, without installing
+
+`https://<your-github-username>.github.io/fretboard-navigator/fretboard-navigator.html` is the whole app in a single file. Save it and open it from disk (double-click), send it to someone, or paste it into a Claude artifact. It does not install as an app, and with no internet it uses the system font instead of Barlow. To build it yourself: `npm run build`, then open `dist/fretboard-navigator.html`.
 
 ## Install it
 
@@ -31,8 +36,8 @@ Firefox on desktop has no install option, but the page works normally in a tab.
 
 ## Update the app
 
-1. Change the artifact in Claude, then export it as HTML.
-2. Rename the exported file to `index.html` and upload it to the repository, replacing the old one.
+1. Change the files in the repository and run the tests (`npm run test:all`; see `CLAUDE.md` for the first-time setup).
+2. Push to `main`. The new version is live a minute or two later, if every test passed.
 3. Users get the new version the next time they open the app while online. The page is always fetched from the network first, and the saved copy is used only when offline.
 
 If you ever change the icons or `manifest.webmanifest`, also change `CACHE = 'fretnav-v1'` in `sw.js` to `fretnav-v2` (and so on), so the old cached files are cleared.
@@ -49,3 +54,5 @@ Settings, presets and run chains are stored in each browser. They are not shared
 - **Android (Chrome) :** menu **⋮ → Installer l’application**.
 
 L’application fonctionne ensuite hors ligne. Pour l’interface en français, cliquez sur **Français**, et sur **Do Ré Mi** pour les noms de notes en solfège : le navigateur s’en souvient.
+
+Pour utiliser l’application sans l’installer, enregistrez le fichier `fretboard-navigator.html`, publié à la même adresse, puis ouvrez-le depuis le disque.

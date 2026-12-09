@@ -6,11 +6,16 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 
 - `index.html`: the whole app (HTML, CSS and JS in one file).
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
+- `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/fretboard-navigator.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, service worker). The list of site files is `SITE` in the script.
 - `tests/logic.test.mjs`: pure music-model tests (Node only).
 - `tests/browser.test.mjs`: end-to-end tests in headless Chromium (Playwright).
-- `.nojekyll`: serve files as they are on GitHub Pages.
+- `tests/single-file.test.mjs`: opens the single file from disk with no network.
+- `tests/support.mjs`: helpers shared by the browser tests.
+- `.github/workflows/deploy.yml`: on every push, runs all tests and builds; on `main` it then deploys `dist/` to GitHub Pages.
 
-Deploy = push to `main`. GitHub Pages serves the repository root; there is no build step.
+Deploy = push to `main`. GitHub Actions deploys only if every test passes (Pages source: GitHub Actions). The live site serves the source files as they are; the single file is at https://mperyt.github.io/fretboard-navigator/fretboard-navigator.html.
+
+A new file the site needs must be added to `SITE` in `scripts/build.mjs` and to `CORE` in `sw.js`; the build stops with an error if a page refers to a local file missing from `dist/`.
 
 ## Commands
 
@@ -18,7 +23,9 @@ Deploy = push to `main`. GitHub Pages serves the repository root; there is no bu
 npm install                      # once: installs Playwright
 npx playwright install chromium  # once: browser for the browser tests
 npm test                         # logic tests (fast, no browser)
-npm run test:browser             # end-to-end tests (starts its own local server)
+npm run test:browser             # end-to-end tests, including the single file
+npm run test:all                 # both
+npm run build                    # dist/: the site and dist/fretboard-navigator.html
 npm run serve                    # local preview on http://localhost:8080
 ```
 

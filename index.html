@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fretboard navigator</title>
-<link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#3a2217">
+<!-- web-app: install and offline support; scripts/build.mjs removes this part from the single-file build -->
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fretboard">
+<!-- /web-app -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -790,9 +792,11 @@ ui();
 }
 }
 </script>
+<!-- web-app -->
 <script>
 // Offline support when hosted as a web app (GitHub Pages). Ignored where service workers are not allowed.
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{});}}catch(e){}
 </script>
+<!-- /web-app -->
 </body>
 </html>

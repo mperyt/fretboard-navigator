@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "serve": "npx --yes serve -l 8080 .",
+    "build": "node scripts/build.mjs",
     "test": "node --test tests/logic.test.mjs",
-    "test:browser": "node --test tests/browser.test.mjs",
-    "test:all": "node --test tests/"
+    "test:browser": "node --test tests/browser.test.mjs tests/single-file.test.mjs",
+    "test:all": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.63.0"
