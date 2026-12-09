@@ -68,6 +68,53 @@ test("octave diagonal down, A minor pentatonic, root + 1 note (Maciej's descendi
   );
 });
 
+// Slides: where the note is marked ~ (dashed line on the neck).
+const slides = p => p.map(n => SN[n[0]] + n[1] + (n[2] ? '~' : '')).join(' ');
+
+test('slides: the layout slides into each root, and a shift along one string is a slide', () => {
+  // the top string of the last octave holds 5 notes: F to G# (3 frets) needs a shift
+  assert.equal(
+    slides(run({ sc: 'hmin' })),
+    'E5 E7 E8 A5 A7 A8 D6 D7~ D9 D10 G7 G9 G10 B9 B10~ B12 B13 e10 e12 e13 e16~ e17~',
+  );
+  assert.equal(slides(run({ t: 7, sc: 'mpent' })), 'E3 E6 A3 A5 D3 D5~ D8 G5 G7 B6 B8~ B11 e8 e10 e13~ e15~');
+  assert.equal(
+    slides(run({ sc: 'mpent', b3: 'next', rdir: 'down' })),
+    'e17 e15 e12~ B15 B13 G14 G12 D14 D12 D10~ A12 A10 E12 E10 E8 E5~',
+  );
+  // three notes a string within 5 frets: no slide
+  assert.equal(
+    slides(run({ sc: 'maj' }))
+      .split(' ')
+      .slice(0, 6)
+      .join(' '),
+    'E5 E7 E9 A5 A7 A9',
+  );
+});
+
+test('slides: every run, a slide stays on one string and no hand span is wider than 5 frets', () => {
+  for (const sc of SCALES)
+    for (let t = 0; t < 12; t++)
+      for (const rdir of ['up', 'down'])
+        for (const rstyle of ['oct', 'free'])
+          for (const b3 of ['root', 'next']) {
+            const s = st({ t, sc, rdir, rstyle, b3 }),
+              p = F.runPath(s, F.model(s)),
+              what = `${NM[t]} ${sc} ${rdir} ${rstyle} ${b3}: ${slides(p)}`;
+            let lo = Infinity,
+              hi = -Infinity;
+            p.forEach((n, i) => {
+              if (n[2]) assert.ok(i > 0 && p[i - 1][0] === n[0], `slide across strings, ${what}`);
+              if (n[1] === 0) return;
+              if (n[2] || (i > 0 && p[i - 1][0] !== n[0] && Math.max(hi, n[1]) - Math.min(lo, n[1]) > F.HAND))
+                lo = hi = n[1];
+              lo = Math.min(lo, n[1]);
+              hi = Math.max(hi, n[1]);
+              assert.ok(hi - lo <= F.HAND, `hand span over 5 frets without a slide at ${SN[n[0]]}${n[1]}, ${what}`);
+            });
+          }
+});
+
 // Every scale the app defines (SC in index.html), so a new scale is checked without editing this file.
 const SCALES = Object.keys(F.SC);
 

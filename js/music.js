@@ -204,6 +204,28 @@ export function trimTonic(st, out) {
   while (last > 0 && (OPEN[out[last][0]] + out[last][1]) % 12 !== st.t) last--;
   return last > 0 ? out.slice(0, last + 1) : out;
 }
+// Where the hand must shift. The hand covers HAND + 1 frets (one finger per fret and a one-fret
+// stretch); the fretted notes since the last shift must fit in that span. When the next note does
+// not fit, the hand shifts: by sliding into it when it is on the same string as the note before
+// (slide flag set), else by moving as it crosses to the new string. A slide already set by the
+// layout (into a root, going up) is a shift too. Open strings need no finger.
+export const HAND = 4;
+export function markSlides(path) {
+  let lo = Infinity,
+    hi = -Infinity;
+  return path.map((n, i) => {
+    const [s, f] = n;
+    if (f === 0) return [s, f, false];
+    const over = Math.max(hi, f) - Math.min(lo, f) > HAND,
+      slide = !!n[2] || (over && i > 0 && path[i - 1][0] === s);
+    if (slide || over) lo = hi = f;
+    else {
+      lo = Math.min(lo, f);
+      hi = Math.max(hi, f);
+    }
+    return [s, f, slide];
+  });
+}
 export function runFree(st, m, s0) {
   const maxN = st.nps === 'auto' ? (m.s.idx.length === 7 ? 4 : 3) : +st.nps;
   const pcs = Object.keys(m.deg).map(Number),
@@ -236,13 +258,7 @@ export function runFree(st, m, s0) {
     first = f2;
     cnt = 1;
   }
-  const r = trimTonic(st, out),
-    cnt2 = {};
-  r.forEach(n => (cnt2[n[0]] = (cnt2[n[0]] || 0) + 1));
-  return r.map((n, i) => {
-    const lastOn = r.filter(x => x[0] === n[0]).slice(-1)[0];
-    return [n[0], n[1], i > 0 && r[i - 1][0] === n[0] && cnt2[n[0]] >= 4 && lastOn === n];
-  });
+  return markSlides(trimTonic(st, out));
 }
 // Octave diagonal: each octave of the root on two strings; octaves step up two strings
 // (+2 frets, +3 when landing on B or high e); the note before each new root is played
@@ -289,7 +305,7 @@ export function runOct(st, m, s0) {
       break;
     }
   }
-  return trimTonic(st, out);
+  return markSlides(trimTonic(st, out));
 }
 // Octave diagonal, going down: start on a root on the high e (or B) string; the roots step down
 // two strings at a time (octave shapes). Each octave: the root string takes the root and the next
@@ -336,7 +352,7 @@ export function runOctDn(st, m, s0) {
       break;
     }
   }
-  return trimTonic(st, out);
+  return markSlides(trimTonic(st, out));
 }
 // Free, going down: mirror of runFree.
 export function runFreeDn(st, m, s0) {
@@ -371,13 +387,7 @@ export function runFreeDn(st, m, s0) {
     first = f2;
     cnt = 1;
   }
-  const r = trimTonic(st, out),
-    cnt2 = {};
-  r.forEach(x => (cnt2[x[0]] = (cnt2[x[0]] || 0) + 1));
-  return r.map((x, i) => {
-    const lastOn = r.filter(y => y[0] === x[0]).slice(-1)[0];
-    return [x[0], x[1], i > 0 && r[i - 1][0] === x[0] && cnt2[x[0]] >= 4 && lastOn === x];
-  });
+  return markSlides(trimTonic(st, out));
 }
 export function runPath(st, m) {
   const opts = startOpts(st),

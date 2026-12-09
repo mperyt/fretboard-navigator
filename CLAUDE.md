@@ -57,10 +57,11 @@ String index 0 = high e … 5 = low E (`OPEN=[64,59,55,50,45,40]`, MIDI). Users 
 ### Run generation (Diagonal run view)
 
 - Direction `st.rdir`: `up` starts on a root on string 6 or 5 (frets 0–12); `down` starts on a root on string 1 or 2 (highest first). Switching direction picks the start equal to the previous run's last note (same position, else same pitch, else nearest).
-- **Octave diagonal** (`runOct`, `runOctDn`), after Breakthrough Guitar's guide to guitar diagonals: roots step two strings at a time in octave shapes (±2 frets, ±3 across the G–B pair). Each octave sits on two strings. Going up, the note before each new root is played on the new root's string just behind it and slides into the root (dashed line). Going down, each new root starts its string, no slides.
+- **Octave diagonal** (`runOct`, `runOctDn`), after Breakthrough Guitar's guide to guitar diagonals: roots step two strings at a time in octave shapes (±2 frets, ±3 across the G–B pair). Each octave sits on two strings. Going up, the note before each new root is played on the new root's string just behind it and slides into the root (dashed line). Going down, each new root starts its string.
 - `st.b3` (pentatonics only): `root` = layout as in the guide; `next` = the note after each new root moves to the next string (up: 3 notes there, no pinky slide; down: root + 1 note, then 3). These are Maciej's preferred fingerings.
 - **Free** (`runFree`, `runFreeDn`): greedy, up to `nps` notes per string within a 5-fret span, then the next string.
 - A note that would fall below the nut or past fret 22 moves to the neighbouring string. Runs are trimmed to end on the tonic.
+- **Slides** (`markSlides`, applied to every run): the hand covers 5 frets (`HAND` = 4: one finger per fret and a one-fret stretch). When the next note does not fit with the notes played since the last shift, the hand shifts: a slide (dashed line) if the note is on the same string as the one before, else a move while crossing strings. The layout's slides into a root (going up) count as shifts.
 - Path entries are `[string, fret, slideFlag]`.
 
 ### Adding a scale
