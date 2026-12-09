@@ -59,20 +59,46 @@ test('octave diagonal down, A minor pentatonic, root + 1 note (Maciej\'s descend
   assert.equal(fmt(run({ sc: 'mpent', b3: 'next', rdir: 'down' })), 'e17 e15 e12 B15 B13 G14 G12 D14 D12 D10 A12 A10 E12 E10 E8 E5');
 });
 
-test('runs start and end on the tonic and every note is in the scale', () => {
-  for (const sc of ['maj','min','hmin','Mpent','mpent'])
-    for (const t of [0, 4, 7, 9])
-      for (const rdir of ['up','down'])
-        for (const rstyle of ['oct','free']) {
-          const s = st({ t, sc, rdir, rstyle }), mo = F.model(s), p = F.runPath(s, mo);
-          if (!p.length) continue;
-          const pcs = p.map(n => (OPEN[n[0]] + n[1]) % 12);
-          assert.equal(pcs[0], t, `${NM[t]} ${sc} ${rdir} ${rstyle}: starts on tonic`);
-          assert.equal(pcs[pcs.length - 1], t, `${NM[t]} ${sc} ${rdir} ${rstyle}: ends on tonic`);
-          for (const pc of pcs) assert.ok(pc in mo.deg, `${NM[t]} ${sc}: note ${NM[pc]} not in scale`);
-          for (let i = 1; i < p.length; i++) {
-            const a = OPEN[p[i-1][0]] + p[i-1][1], b = OPEN[p[i][0]] + p[i][1];
-            assert.ok(rdir === 'up' ? b > a : b < a, `${NM[t]} ${sc} ${rdir} ${rstyle}: pitch moves the wrong way at ${i}`);
-          }
-        }
+// Every scale the app defines (SC in index.html), so a new scale is checked without editing this file.
+const SCALES = Object.keys(F.SC);
+
+test('every run goes from tonic to tonic: all scales, keys, directions, styles, starts and options', () => {
+  assert.ok(SCALES.length >= 5, 'scale table SC not exported by index.html');
+  for (const sc of SCALES)
+    for (let t = 0; t < 12; t++)
+      for (const rdir of ['up','down']) {
+        const starts = F.startOpts(st({ t, sc, rdir })).length;
+        assert.ok(starts > 0, `${NM[t]} ${sc} ${rdir}: no start position`);
+        for (const rstyle of ['oct','free'])
+          for (let start = 0; start < starts; start++)
+            for (const b3 of ['root','next'])
+              for (const nps of ['auto','3','4']) {
+                const what = `${NM[t]} ${sc} ${rdir} ${rstyle}, start ${start}, b3 ${b3}, nps ${nps}`;
+                const s = st({ t, sc, rdir, rstyle, start, b3, nps }), mo = F.model(s), p = F.runPath(s, mo);
+                assert.ok(p.length > 1, `${what}: run is empty or a single note`);
+                const pcs = p.map(n => (OPEN[n[0]] + n[1]) % 12);
+                assert.equal(pcs[0], t, `${what}: starts on tonic`);
+                assert.equal(pcs[pcs.length - 1], t, `${what}: ends on tonic`);
+                for (const pc of pcs) assert.ok(pc in mo.deg, `${what}: note ${NM[pc]} not in scale`);
+                for (let i = 1; i < p.length; i++) {
+                  const a = OPEN[p[i-1][0]] + p[i-1][1], b = OPEN[p[i][0]] + p[i][1];
+                  assert.ok(rdir === 'up' ? b > a : b < a, `${what}: pitch moves the wrong way at note ${i + 1}`);
+                }
+              }
+      }
+});
+
+// The text tables live in the page part of the script, so they are read from the source.
+const strSrc = html.match(/\nconst STR=(\{[\s\S]*?\n\}\});\n/);
+const STR = strSrc && vm.runInNewContext('(' + strSrc[1] + ')');
+
+test('English and French text tables have the same keys, and every scale has its names', () => {
+  assert.ok(STR, 'const STR={...}; not found in index.html');
+  const en = Object.keys(STR.en), fr = Object.keys(STR.fr);
+  assert.deepEqual(en.filter(k => !(k in STR.fr)), [], 'keys missing in French');
+  assert.deepEqual(fr.filter(k => !(k in STR.en)), [], 'keys missing in English');
+  for (const sc of SCALES)
+    for (const pre of ['sc_', 'scl_', 'scs_'])
+      for (const lang of ['en', 'fr'])
+        assert.ok(STR[lang][pre + sc], `${lang}: no ${pre + sc} for scale ${sc}`);
 });
