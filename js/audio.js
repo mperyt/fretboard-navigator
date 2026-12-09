@@ -17,7 +17,20 @@ const running = new Set();
 // The last timer tick before a tab is hidden can come late: plan ahead at once.
 document.addEventListener('visibilitychange', () => {
   for (const s of running) s.tick();
+  if (!document.hidden) fresh();
 });
+window.addEventListener('focus', fresh);
+// After the user has been in another tab or app, Safari can leave the AudioContext saying 'running'
+// while it stays silent; a new one plays. So when the page comes back with nothing playing, the
+// next sound starts a new context.
+function fresh() {
+  if (!ac || running.size) return;
+  const c = ac;
+  ac = null;
+  try {
+    c.close().catch(() => {});
+  } catch (e) {}
+}
 
 // fn(true) when the browser refuses to play sound, fn(false) when sound works.
 export function setOnBlocked(fn) {
@@ -64,6 +77,13 @@ export function ensureAC() {
     onBlocked(true);
     return false;
   }
+}
+
+// Audio time of the sound reaching the ears now: the output can be well behind currentTime
+// (Bluetooth headphones), and the page follows what is heard. outputLatency: Safari 18.4+.
+function heardNow() {
+  const l = (ac.outputLatency || 0) + (ac.baseLatency || 0);
+  return ac.currentTime - (l > 0 && l < 2 ? l : 0);
 }
 
 const mf = x => 440 * Math.pow(2, (x - 69) / 12);
@@ -128,7 +148,8 @@ export function pluck(m, t) {
 //   lead:  seconds before the first event
 //   step(time): schedule the sounds of the next event at audio time `time` and return
 //               { dur, mark } (seconds to the following event, anything to pass to show), or null to end
-//   show(mark, now, time): called on every animation frame with the latest event that has started
+//   show(mark, now, time): called on every animation frame with the latest event that has been heard
+//               (now: the audio time being heard, behind currentTime by the output latency)
 //   done(): called once when the sequence has ended (after its last event) or sound was lost;
 //           not called after stop()
 export function startScheduler({ lead = 0.05, step, show, done }) {
@@ -161,7 +182,7 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
     }
     const now = ac.currentTime;
     // the sequence ended (checked here too, as a hidden tab gets no animation frames)
-    if (s.end != null && now >= s.end) {
+    if (s.end != null && heardNow() >= s.end) {
       s.finish();
       return;
     }
@@ -182,8 +203,9 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
       s.marks.push({ t: s.time, mark: r.mark });
       s.time += r.dur;
     }
-    // keep the latest event that has started and every one still to come
-    const past = s.marks.findLastIndex(m => m.t <= now);
+    // keep the latest event that has been heard and every one still to come
+    const heard = heardNow(),
+      past = s.marks.findLastIndex(m => m.t <= heard);
     if (past > 0) s.marks.splice(0, past);
     s.sounds = s.sounds.filter(x => x.t > now);
   };
@@ -193,7 +215,7 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
       s.finish();
       return;
     }
-    const now = ac.currentTime;
+    const now = heardNow();
     if (s.end != null && now >= s.end) {
       s.finish();
       return;

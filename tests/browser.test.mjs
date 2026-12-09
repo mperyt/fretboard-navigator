@@ -263,6 +263,47 @@ test('playback started just before the tab is hidden keeps its tempo when timers
   await ctx.close();
 });
 
+test('back on the page with nothing playing, the next sound uses a new audio context', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#play');
+  await page.waitForFunction(() => window.__notes.length > 0);
+  const back = () => document.dispatchEvent(new Event('visibilitychange'));
+  await page.evaluate(() => (window.__first = window.__ac));
+  await page.evaluate(back);
+  assert.ok(await page.evaluate(() => window.__ac === window.__first), 'while playing, the context is kept');
+  await page.click('#play');
+  await page.evaluate(back);
+  await page.waitForFunction(() => window.__first.state === 'closed');
+  const n = await page.evaluate(() => window.__notes.length);
+  await page.click('#play');
+  await page.waitForFunction(k => window.__notes.length > k, n);
+  assert.ok(await page.evaluate(() => window.__ac !== window.__first), 'a new context plays the next run');
+  await page.click('#play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('with a slow audio output, the page shows what is heard, not what is sent', async () => {
+  const ctx = await browser.newContext();
+  // Like Bluetooth headphones: sound reaches the ears 0.8 s after it is played.
+  await ctx.addInitScript(() =>
+    Object.defineProperty(AudioContext.prototype, 'outputLatency', { configurable: true, get: () => 0.8 }),
+  );
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  const idle = await page.innerText('#pstat');
+  await page.click('#pplay');
+  await page.waitForFunction(() => window.__osc.length > 0 && window.__ac.currentTime > window.__osc[0].t + 0.3);
+  assert.equal(await page.innerText('#pstat'), idle, 'the first count-in click is not heard yet');
+  await page.waitForFunction(() => /1/.test(document.getElementById('pstat').textContent), null, { timeout: 3000 });
+  const lag = await page.evaluate(() => window.__ac.currentTime - window.__osc[0].t);
+  assert.ok(lag > 0.75, `the count-in shows when the first click is heard, ${lag.toFixed(2)} s after it was played`);
+  await page.click('#pplay');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('when the browser keeps audio blocked, playback stops and says why', async () => {
   const ctx = await browser.newContext();
   await ctx.addInitScript(AUDIO_BLOCKED);
