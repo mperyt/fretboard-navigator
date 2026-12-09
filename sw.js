@@ -1,8 +1,8 @@
 // Fretboard navigator: offline support.
 // The page is fetched from the network first, so a new version is picked up as soon as you are online;
 // the cached copy is used when offline. Fonts are cached the first time they load.
-const CACHE = 'fretnav-v4';
-const CORE = ['./', './index.html', './style.css', './js/music.js', './js/strings.js', './js/audio.js', './manifest.webmanifest',
+const CACHE = 'fretnav-v5';
+const CORE = ['./', './index.html', './style.css', './js/music.js', './js/strings.js', './js/audio.js', './js/app.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

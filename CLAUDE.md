@@ -4,11 +4,12 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 
 ## Files
 
-- `index.html`: the page: markup, and the page script (an inline `<script type="module">`).
+- `index.html`: the page markup; it loads `style.css` and `js/app.js`.
 - `style.css`: all styles, in the order of the page.
 - `js/music.js`: the music model (ES module, no DOM).
 - `js/strings.js`: every visible text, English and French (`STR`).
 - `js/audio.js`: sound (Web Audio) and the lookahead scheduler used by all playback.
+- `js/app.js`: the page script: state, drawing, controls, playback, tooltips.
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
 - `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/fretboard-navigator.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, service worker). The list of site files is `SITE` in the script.
 - `tests/logic.test.mjs`: pure music-model tests (Node only).
@@ -41,12 +42,12 @@ Run both test suites before every push. When you change run generation, keep the
 
 - `style.css`: shared tokens (`--bg`, `--ink`, `--mute`, `--line`, `--panel`, `--sel`) with light/dark versions via `light-dark()`, and a `data-theme` override, then one section per part of the page.
 - `js/music.js`, the **pure music model** (no DOM): scales (`SC`, `PAR`, `DEGN`), spelling (`spell` picks the enharmonic spelling with the fewest accidentals), `model()` (degrees, roles root/core/add, diatonic chords), `parseChord`, `parseChart`, start options and run generators. Everything is exported; the logic tests import it. Keep it free of DOM access. The note-name style `NN` is set with `setNoteNames()` (an importer cannot assign to it).
-- The **page script** in `index.html` (`<script type="module">`) imports what it needs from `js/music.js`, `js/strings.js` and `js/audio.js`: state, i18n, audio, drawing, `ui()`, event handlers, tooltips. It sets `globalThis.__fn` for the browser tests. Module code runs in strict mode: declare every variable.
+- `js/app.js`, the **page script** (loaded by `index.html` as `<script type="module">`), imports what it needs from `js/music.js`, `js/strings.js` and `js/audio.js`: state, i18n, audio, drawing, `ui()`, event handlers, tooltips. It sets `globalThis.__fn` for the browser tests. Module code runs in strict mode: declare every variable.
 - A second small script registers the service worker (skipped inside claude.ai).
 
 ### State
 
-One object `st`, merged over `DEF` and saved to `localStorage` key `fretnav.v1` on each change. New settings must get a default in `DEF` so older saved states still load. `set(patch)` saves, stops playback and re-renders with `ui()`. `ui()` rebuilds controls and calls `draw()`; `draw()` only redraws the SVG neck.
+One object `st`, merged over `DEF` and saved to `localStorage` key `fretnav.v1` on each change. New settings must get a default in `DEF` so older saved states still load. `set(patch)` saves, stops playback and re-renders with `ui()`. `ui()` rebuilds controls and calls `draw()`; `draw()` only redraws the SVG neck, through `drawNeck(st)`, which takes the state to draw as an argument (during chain playback, the app state with the current run's settings from `chainOv`). Code inside `drawNeck` must use that argument, never change the app state.
 
 ### Strings and neck geometry
 
@@ -104,4 +105,3 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 - Named, saved chains (like progression presets).
 - Box view types: CAGED shapes (C A G E D) and strict three-notes-per-string patterns 1–7; a 3-notes-per-string run style.
 - Follow the browser language on first visit (French for French browsers).
-- Finish splitting `index.html`. Done: 1) `style.css` and `js/music.js`; 2) `js/strings.js`; 3) `js/audio.js` with one shared scheduler. Next: 4) the rest to `js/app.js`, with `draw(s)` taking the state as an argument instead of swapping `st` during chain playback. Each new file goes into `SITE` (build) and `CORE` (sw.js, bump `CACHE`).

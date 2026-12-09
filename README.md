@@ -6,7 +6,9 @@ Scales, diagonal runs, run chains and chord progressions on the guitar neck. Eng
 
 | File | Purpose |
 |---|---|
-| `index.html` | The whole app |
+| `index.html` | The page |
+| `style.css` | Styles |
+| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), page (`app.js`) |
 | `manifest.webmanifest` | Name, colours and icons used when the app is installed |
 | `sw.js` | Service worker: offline use and updates |
 | `icons/` | App icons (192 and 512 px, maskable version, Apple touch icon) |

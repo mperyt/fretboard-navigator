@@ -178,6 +178,27 @@ test('when the browser keeps audio blocked, playback stops and says why', async 
   await ctx.close();
 });
 
+test('during chain playback the neck shows the key of the run being played, then returns to the chosen key', async () => {
+  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  // pitch classes of the red root dots on the neck
+  const roots = () => page.evaluate(() => [...new Set([...document.querySelectorAll('#neck g[data-s]')]
+    .filter(g => g.querySelector('circle[fill="#e5484d"]'))
+    .map(g => ([64, 59, 55, 50, 45, 40][+g.dataset.s] + +g.dataset.f) % 12))]);
+  await page.click('#view button[data-v=run]');
+  await page.click('#tonic button[data-v="9"]');          // A
+  await page.click('#cadd');
+  await page.click('#tonic button[data-v="0"]');          // then switch the app to C
+  assert.deepEqual(await roots(), [0]);
+  await page.click('#cplay');
+  await page.waitForFunction(() => window.__notes.length >= 3);
+  assert.deepEqual(await roots(), [9], 'roots of the chained A run while it plays');
+  await page.click('#cplay');
+  assert.deepEqual(await roots(), [0], 'back to C after Stop');
+  assert.equal(await page.getAttribute('#tonic button[data-v="0"]', 'aria-pressed'), 'true');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('progression view counts in and follows the chords', async () => {
   const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
