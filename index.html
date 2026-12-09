@@ -178,12 +178,14 @@ const LET=['C','D','E','F','G','A','B'], LPC=[0,2,4,5,7,9,11];
 const TON=[['C'],['C#','Db'],['D'],['Eb','D#'],['E'],['F'],['F#','Gb'],['G'],['Ab','G#'],['A'],['Bb','A#'],['B']];
 const PAR={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],hmin:[0,2,3,5,7,8,11]};
 const DEGN={maj:['1','2','3','4','5','6','7'],min:['1','2','b3','4','5','b6','b7'],hmin:['1','2','b3','4','5','b6','7']};
+// Every scale the app offers, in the order of the Scale buttons. A new scale also needs
+// sc_, scl_ and scs_ names in both text tables (STR.en, STR.fr); the tests check this.
 const SC={
-  mpent:{name:'minor pentatonic',par:'min',idx:[0,2,3,4,6],core:[0,2,3,4,6]},
-  Mpent:{name:'major pentatonic',par:'maj',idx:[0,1,2,4,5],core:[0,1,2,4,5]},
   maj:{name:'major',par:'maj',idx:[0,1,2,3,4,5,6],core:[0,1,2,4,5]},
   min:{name:'natural minor',par:'min',idx:[0,1,2,3,4,5,6],core:[0,2,3,4,6]},
-  hmin:{name:'harmonic minor',par:'hmin',idx:[0,1,2,3,4,5,6],core:[0,2,3,4]}
+  hmin:{name:'harmonic minor',par:'hmin',idx:[0,1,2,3,4,5,6],core:[0,2,3,4]},
+  Mpent:{name:'major pentatonic',par:'maj',idx:[0,1,2,4,5],core:[0,1,2,4,5]},
+  mpent:{name:'minor pentatonic',par:'min',idx:[0,2,3,4,6],core:[0,2,3,4,6]}
 };
 const FMAX=22;
 let NN='abc';
@@ -638,7 +640,7 @@ function ui(){
   $('now').textContent=pretty(m.names[0])+' '+L('scl_'+st.sc);
   $('noteline').textContent=m.s.idx.map(i=>pretty(m.names[i])).join('  ');
   seg('tonic',TON.map((n,i)=>[i,n.map(pretty).join('/')]),st.t,v=>set({t:+v,start:0,chord:-1}));
-  seg('scale',['maj','min','hmin','Mpent','mpent'].map(k=>[k,L('sc_'+k)]),st.sc,v=>set({sc:v,chord:-1}));
+  seg('scale',Object.keys(SC).map(k=>[k,L('sc_'+k)]),st.sc,v=>set({sc:v,chord:-1}));
   seg('view',[['map',L('v_map'),H('map')],['run',L('v_run'),H('runview')],['one',L('v_one'),H('one')],['pos',L('v_pos'),H('pos')],['prog',L('v_prog'),H('prog')]],st.view,v=>set({view:v}));
   seg('nn',[['abc','A B C'],['solf','Do Ré Mi']],NN,v=>set({nn:v}));
   seg('lang',[['en','<svg class="flag" viewBox="0 0 60 30" width="28" height="14" aria-hidden="true"><clipPath id="ukc"><path d="M0,0v30h60V0z"/></clipPath><clipPath id="ukt"><path d="M30,15h30v15zv15H0zH0V0zV0h30z"/></clipPath><g clip-path="url(#ukc)"><path d="M0,0v30h60V0z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#ukt)" stroke="#C8102E" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#C8102E" stroke-width="6"/></g></svg>English'],['fr','<svg class="flag" viewBox="0 0 3 2" width="21" height="14" aria-hidden="true"><path d="M0,0h1v2H0z" fill="#002654"/><path d="M1,0h1v2H1z" fill="#fff"/><path d="M2,0h1v2H2z" fill="#CE1126"/></svg>Français']],st.lang==='fr'?'fr':'en',v=>set({lang:v}));

@@ -61,6 +61,17 @@ test('every view renders in English and French with no raw text keys', async () 
   await ctx.close();
 });
 
+test('there is one Scale button for each scale in SC, in the same order', async () => {
+  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  const keys = await page.evaluate(() => Object.keys(window.__fn.SC));
+  const buttons = await page.$$eval('#scale button', bs => bs.map(b => b.dataset.v));
+  assert.deepEqual(buttons, keys);
+  assert.deepEqual(await page.$$eval('#scale button', bs => bs.map(b => b.textContent)),
+    ['Major', 'Natural minor', 'Harmonic minor', 'Major pent.', 'Minor pent.']);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('tooltips show on hover', async () => {
   const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');

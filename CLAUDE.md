@@ -49,6 +49,10 @@ String index 0 = high e … 5 = low E (`OPEN=[64,59,55,50,45,40]`, MIDI). Users 
 - A note that would fall below the nut or past fret 22 moves to the neighbouring string. Runs are trimmed to end on the tonic.
 - Path entries are `[string, fret, slideFlag]`.
 
+### Adding a scale
+
+Add an entry to `SC` (its order is the order of the Scale buttons). If it has a new set of intervals, add them to `PAR` and its degree names to `DEGN`. Add `sc_`, `scl_` and `scs_` names to both text tables. The tests then check every run of the new scale and that it has a button and names in both languages.
+
 ### Playback
 
 - Runs, One string, Box: `startSteps()` with `setTimeout`, eighth notes at `st.bpm`. `st.loop` repeats; when a sequence ends on the note it started on, the loop restarts after the first note (no doubled note).
