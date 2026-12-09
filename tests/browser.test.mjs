@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 import { AUDIO_SPY, AUDIO_BLOCKED, DEFAULT_RUN, playRing } from './support.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.json': 'application/json', '.md': 'text/plain' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.json': 'application/json', '.md': 'text/plain' };
 let server, browser, base;
 
 before(async () => {
@@ -52,6 +52,11 @@ test('every view renders in English and French with no raw text keys', async () 
     }
   }
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'fr');
+  await page.click('#nn button[data-v=solf]');            // solfège note names
+  assert.match(await page.innerText('#now'), /^La /);
+  assert.match(await page.innerText('#noteline'), /Do♯/);
+  await page.click('#nn button[data-v=abc]');
+  assert.match(await page.innerText('#now'), /^A /);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -179,6 +184,7 @@ test('installable and works offline after the first visit', async () => {
   await ctx.setOffline(true);
   await page.reload();
   assert.ok(await page.locator('#neck g[data-s]').count() > 20, 'page loads offline');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('play')).minHeight), '44px', 'style.css loads offline');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

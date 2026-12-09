@@ -16,47 +16,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-/* VOICE everyday practice tool, calm and exact
-   IDEA the guitar neck itself: rosewood board, nickel frets, pearl inlays, coloured stickers on the notes
-   PICTURE the whole 22-fret neck drawn large, scale notes as coloured dots, runs drawn as a path over them
-   COLOUR white or near-black ground, rosewood neck, red root, amber pentatonic core, blue added notes
-   TYPE Barlow Semi Condensed 700 for titles + Barlow for text
-   LAYOUT title and current scale across the top, then selectors, the neck full width, then practice controls and key info in two columns; one column on a phone */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121110);--ink:light-dark(#1b1714,#efeae5);--mute:light-dark(#655c55,#a99f97);--line:light-dark(#ddd6cf,#34302c);--panel:light-dark(#f6f3f0,#1c1a18);--sel:light-dark(#1b1714,#efeae5);--onsel:light-dark(#ffffff,#121110);--focus:#4f8ff7}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
-button,select,input{font:inherit;color:inherit}
-.band{padding:clamp(20px,3vw,36px) max(4vw,16px)}
-.mute{color:var(--mute)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<style>
-.top{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:flex-end;justify-content:space-between}
-h1{font-size:clamp(32px,4vw,46px)}
-.now{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;font-size:clamp(22px,2.6vw,30px);line-height:1.1;text-align:right}
-.noteline{font-size:17px;color:var(--mute);text-align:right;letter-spacing:.04em}
-.ctl{display:flex;flex-wrap:wrap;gap:14px 28px;margin-top:18px;align-items:flex-start}
-.grp{display:flex;flex-direction:column;gap:6px}
-.grp>span{font-size:14px;color:var(--mute)}
-.grp b{color:var(--ink);font-weight:600}
-.seg{display:flex;flex-wrap:wrap;gap:4px}
-.seg button,.btn,select{min-height:44px;padding:0 13px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;font-size:16px}
-.seg button{min-width:44px}
-.seg button:hover,.btn:hover{border-color:var(--mute)}
-.seg button[aria-pressed=true]{background:var(--sel);color:var(--onsel);border-color:var(--sel)}
-.seg button small{font-size:13px;opacity:.8;margin-left:4px}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-input[type=range]{width:200px;accent-color:#c0392b;min-height:44px}
-.btn.play{background:#c0392b;border-color:#c0392b;color:#fff;font-weight:600;min-width:110px}
-@media(max-width:600px){.top{display:block}.now,.noteline{text-align:left;margin-top:8px}}
-</style>
 <header class="band" style="padding-bottom:10px">
   <div class="top">
     <h1 data-i="title">Fretboard navigator</h1>
@@ -72,26 +35,6 @@ input[type=range]{width:200px;accent-color:#c0392b;min-height:44px}
   </div>
 </header>
 
-<style>
-.neckwrap{overflow-x:auto;padding:4px max(4vw,16px) 0}
-.neck{display:block;width:100%;min-width:900px;height:auto}
-.neck text{font-family:Barlow,system-ui,sans-serif}
-.legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--mute);padding:10px max(4vw,16px) 0}
-.dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:6px}
-.ring{background:transparent;border:2.5px solid var(--ink)}
-.ring.next{border-style:dashed;border-width:2px}
-.grey{background:#8f8880}
-.strip{padding:6px max(4vw,16px) 12px}
-.striphead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:10px}
-#pstat{font-size:17px;font-variant-numeric:tabular-nums}
-.bars{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
-.bar{display:flex;gap:4px;padding-left:8px;border-left:2px solid var(--line)}
-.card{flex:1 1 0;position:relative;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 10px 12px;cursor:pointer;text-align:left;overflow:hidden;min-height:66px}
-.card .cn{display:block;font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;font-size:24px;line-height:1}
-.card .ct{display:block;font-size:13px;color:var(--mute);margin-top:5px;white-space:nowrap}
-.card .pr{position:absolute;left:0;bottom:0;height:4px;width:0;background:#c0392b}
-.card.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-</style>
 <div class="strip" id="stripwrap" style="display:none">
   <div class="striphead"><button type="button" class="btn play" id="pplay">Play</button><span id="pstat" class="mute"></span></div>
   <div class="bars" id="bars"></div>
@@ -100,36 +43,6 @@ input[type=range]{width:200px;accent-color:#c0392b;min-height:44px}
 <div class="legend" id="legend"></div>
 <p class="err" id="sndmsg" hidden style="padding:6px max(4vw,16px) 0;margin:0;font-size:15px" data-i="snd"></p>
 
-<style>
-.tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:7px;padding:0;border-radius:50%;border:1.5px solid var(--mute);background:none;color:var(--mute);font:600 12px/1 Barlow,system-ui,sans-serif;cursor:help;vertical-align:1px}
-.tip::before{content:"";position:absolute;inset:-13px}
-.tip:hover,.tip:focus-visible,.tip[aria-expanded=true]{color:var(--ink);border-color:var(--ink)}
-[data-tip]:not(.tip){cursor:help}
-#tipbox{position:fixed;z-index:20;display:none;max-width:min(360px,calc(100vw - 24px));padding:10px 13px;border-radius:8px;background:var(--sel);color:var(--onsel);font-size:14px;line-height:1.45;pointer-events:none}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.chip{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;background:var(--panel);overflow:hidden}
-.chip.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.chip button{background:none;border:0;min-height:44px;padding:0 12px;cursor:pointer;font-size:15px;text-align:left}
-.chip .cx{border-left:1px solid var(--line);font-size:19px;color:var(--mute);padding:0 13px}
-.chip button:hover{background:var(--line)}
-.empty{color:var(--mute);font-size:15px;margin:4px 0 0;max-width:70ch}
-.flag{display:inline-block;vertical-align:-2px;margin-right:8px;border-radius:2px;outline:1px solid rgba(127,127,127,.35);outline-offset:0}
-.lsw{display:inline-block;width:24px;height:4px;border-radius:2px;vertical-align:3px;margin-right:7px}
-.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px 48px;border-top:1px solid var(--line)}
-h2{font-size:26px;margin-bottom:12px}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;font-size:17px}
-th,td{padding:6px 12px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
-th{font-weight:500;color:var(--mute);text-align:left;padding-left:0}
-.foot{font-size:14px;color:var(--mute);padding-top:0}
-.txt{min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:17px}
-#chart{width:min(100%,620px);font-family:ui-monospace,Menlo,Consolas,monospace}
-.err{color:#c0392b;font-size:14px;min-height:1.2em}
-.chk{display:flex;gap:18px;align-items:center;min-height:44px}
-.chk label{display:flex;gap:8px;align-items:center;cursor:pointer}
-.chk input{width:20px;height:20px;accent-color:#c0392b}
-.row{display:flex;gap:6px;flex-wrap:wrap}
-</style>
 <section class="band" style="padding-top:18px">
     <div class="ctl" id="ctx">
     <div class="grp" data-for="prog" style="flex-basis:100%"><span><span data-i="chart">Chord chart</span><button type="button" class="tip" id="tip-chart">i</button></span><input type="text" id="chart" spellcheck="false" autocomplete="off" class="txt" data-i-aria="chart"><span class="err" id="perr"></span></div>
@@ -172,173 +85,9 @@ th{font-weight:500;color:var(--mute);text-align:left;padding-left:0}
 <div id="tipbox" role="tooltip"></div>
 <p class="band foot" data-i="foot"></p>
 
-<script>
-{
-// ---------- music model (pure) ----------
-const OPEN=[64,59,55,50,45,40], SNAME=['e','B','G','D','A','E'];
-const LET=['C','D','E','F','G','A','B'], LPC=[0,2,4,5,7,9,11];
-const TON=[['C'],['C#','Db'],['D'],['Eb','D#'],['E'],['F'],['F#','Gb'],['G'],['Ab','G#'],['A'],['Bb','A#'],['B']];
-const PAR={maj:[0,2,4,5,7,9,11],min:[0,2,3,5,7,8,10],hmin:[0,2,3,5,7,8,11]};
-const DEGN={maj:['1','2','3','4','5','6','7'],min:['1','2','b3','4','5','b6','b7'],hmin:['1','2','b3','4','5','b6','7']};
-// Every scale the app offers, in the order of the Scale buttons. A new scale also needs
-// sc_, scl_ and scs_ names in both text tables (STR.en, STR.fr); the tests check this.
-const SC={
-  maj:{name:'major',par:'maj',idx:[0,1,2,3,4,5,6],core:[0,1,2,4,5]},
-  min:{name:'natural minor',par:'min',idx:[0,1,2,3,4,5,6],core:[0,2,3,4,6]},
-  hmin:{name:'harmonic minor',par:'hmin',idx:[0,1,2,3,4,5,6],core:[0,2,3,4]},
-  Mpent:{name:'major pentatonic',par:'maj',idx:[0,1,2,4,5],core:[0,1,2,4,5]},
-  mpent:{name:'minor pentatonic',par:'min',idx:[0,2,3,4,6],core:[0,2,3,4,6]}
-};
-const FMAX=22;
-let NN='abc';
-const SOLF={C:'Do',D:'Ré',E:'Mi',F:'Fa',G:'Sol',A:'La',B:'Si'};
-const pretty=n=>(NN==='solf'?SOLF[n[0]]:n[0])+n.slice(1).replace(/#/g,'♯').replace(/b/g,'♭');
-const prettyD=d=>d.replace('b','♭');
-function spell(t,par){
-  let best=null;
-  for(const cand of TON[t]){
-    const li=LET.indexOf(cand[0]);let score=0;const names=[];
-    PAR[par].forEach((iv,k)=>{const pc=(t+iv)%12,L=(li+k)%7,a=((pc-LPC[L]+18)%12)-6;score+=Math.abs(a);names.push(LET[L]+(a>0?'#'.repeat(a):'b'.repeat(-a)));});
-    if(!best||score<best.score)best={score,names};
-  }
-  return best.names;
-}
-function model(st){
-  const s=SC[st.sc],par=PAR[s.par],names=spell(st.t,s.par),dn=DEGN[s.par],deg={};
-  s.idx.forEach(i=>{const pc=(st.t+par[i])%12;deg[pc]={i,name:names[i],dn:dn[i],role:i===0?'root':(s.core.includes(i)?'core':'add')};});
-  const RN=['I','II','III','IV','V','VI','VII'],chords=[];
-  for(let i=0;i<7;i++){
-    const r=par[i],th=par[(i+2)%7]+(i+2>6?12:0),fi=par[(i+4)%7]+(i+4>6?12:0),a=th-r,b=fi-r;
-    const q=a===4&&b===7?'':a===3&&b===7?'m':a===3&&b===6?'°':a===4&&b===8?'+':'?';
-    let rn=q==='m'||q==='°'?RN[i].toLowerCase():RN[i];if(q==='°'||q==='+')rn+=q;
-    const ks=[i,(i+2)%7,(i+4)%7],pcs=ks.map(k=>(st.t+par[k])%12),nm={};ks.forEach((k,j)=>nm[pcs[j]]=pretty(names[k]));
-    chords.push({rn,name:pretty(names[i])+q,pcs,nm,notes:ks.map(k=>pretty(names[k]))});
-  }
-  return {s,par,names,dn,deg,chords};
-}
-const QM={'':[0,4,7],M:[0,4,7],maj:[0,4,7],m:[0,3,7],min:[0,3,7],'-':[0,3,7],'7':[0,4,7,10],maj7:[0,4,7,11],M7:[0,4,7,11],m7:[0,3,7,10],min7:[0,3,7,10],mmaj7:[0,3,7,11],m7b5:[0,3,6,10],dim:[0,3,6],'°':[0,3,6],o:[0,3,6],dim7:[0,3,6,9],aug:[0,4,8],'+':[0,4,8],sus:[0,5,7],sus4:[0,5,7],sus2:[0,2,7],'7sus4':[0,5,7,10],'5':[0,7],'6':[0,4,7,9],m6:[0,3,7,9],'9':[0,4,7,10,14],add9:[0,4,7,14],madd9:[0,3,7,14]};
-const OFF={0:0,1:1,2:1,3:2,4:2,5:3,6:4,7:4,8:4,9:5,10:6,11:6};
-const accOf=a=>a==='#'||a==='♯'?1:a==='b'||a==='♭'?-1:0;
-function parseChord(tok){
-  const r=/^([A-G])([#b♯♭]?)([^/]*)(?:\/([A-G])([#b♯♭]?))?$/.exec(tok);if(!r)return null;
-  const ivs=QM[r[3]];if(!ivs)return null;
-  const li=LET.indexOf(r[1]),root=(LPC[li]+accOf(r[2])+12)%12,pcs=[],nm={},notes=[];
-  ivs.forEach(iv=>{const pc=(root+iv)%12,L=(li+OFF[iv%12])%7,a=((pc-LPC[L]+18)%12)-6,n=pretty(LET[L]+(a>0?'#'.repeat(a):'b'.repeat(-a)));if(!pcs.includes(pc)){pcs.push(pc);nm[pc]=n;notes.push(n);}});
-  let bass=null;
-  if(r[4]){bass=(LPC[LET.indexOf(r[4])]+accOf(r[5])+12)%12;if(!pcs.includes(bass)){pcs.push(bass);nm[bass]=pretty(r[4]+(r[5]||''));notes.push(nm[bass]);}}
-  return {sym:pretty(r[1]+(r[2]||''))+r[3]+(r[4]?'/'+pretty(r[4]+(r[5]||'')):''),root,pcs,nm,notes,bass};
-}
-function parseChart(text,bpb){
-  const bars=String(text||'').split('|').map(x=>x.trim()).filter(x=>x.length);
-  if(!bars.length)return {err:'e_empty'};
-  const events=[];let beat=0;
-  for(let bi=0;bi<bars.length;bi++){
-    const toks=bars[bi].split(/\s+/),len=bpb/toks.length;
-    for(const tk of toks){
-      if(tk==='.'||tk==='-'||tk==='%'){if(!events.length)return {err:'e_hold'};events[events.length-1].beats+=len;}
-      else{const c=parseChord(tk);if(!c)return {err:'e_bad',tok:tk};events.push({c,start:beat,beats:len,bar:bi});}
-      beat+=len;
-    }
-  }
-  return {events,total:beat,bars:bars.length};
-}
-function startOpts(st){
-  const o=[];
-  if(st.rdir==='down'){[0,1].forEach(s=>{for(let f=FMAX;f>=3;f--)if((OPEN[s]+f)%12===st.t)o.push([s,f]);});}
-  else{[5,4].forEach(s=>{for(let f=0;f<=12;f++)if((OPEN[s]+f)%12===st.t)o.push([s,f]);});}
-  return o;
-}
-function trimTonic(st,out){let last=out.length-1;while(last>0&&(OPEN[out[last][0]]+out[last][1])%12!==st.t)last--;return last>0?out.slice(0,last+1):out;}
-function runFree(st,m,s0){
-  const maxN=st.nps==='auto'?(m.s.idx.length===7?4:3):+st.nps;
-  const pcs=Object.keys(m.deg).map(Number),inS=x=>pcs.includes(((x%12)+12)%12);
-  const nextUp=x=>{let y=x+1;while(!inS(y))y++;return y;};
-  let s=s0[0],midi=OPEN[s]+s0[1],first=s0[1],cnt=1;const out=[[s,s0[1]]];
-  for(;;){
-    const nm=nextUp(midi),f=nm-OPEN[s];
-    if(cnt<maxN&&f-first<=5&&f<=FMAX){out.push([s,f]);midi=nm;cnt++;continue;}
-    if(s===0)break;
-    s--;const f2=nm-OPEN[s];if(f2<0||f2>FMAX)break;
-    out.push([s,f2]);midi=nm;first=f2;cnt=1;
-  }
-  const r=trimTonic(st,out),cnt2={};r.forEach(n=>cnt2[n[0]]=(cnt2[n[0]]||0)+1);
-  return r.map((n,i)=>{const lastOn=r.filter(x=>x[0]===n[0]).slice(-1)[0];return [n[0],n[1],i>0&&r[i-1][0]===n[0]&&cnt2[n[0]]>=4&&lastOn===n];});
-}
-// Octave diagonal: each octave of the root on two strings; octaves step up two strings
-// (+2 frets, +3 when landing on B or high e); the note before each new root is played
-// on the new root's string, just behind it, and slides into the root.
-function runOct(st,m,s0){
-  const ivs=m.s.idx.map(i=>m.par[i]),n=ivs.length,lowN=Math.ceil((n-1)/2),R0=OPEN[s0[0]]+s0[1],out=[];
-  // a note that would fall below the nut (or past the last fret) moves to the neighbouring string
-  const put=(s,x)=>{let f=x-OPEN[s];if(f<0&&s<5&&x-OPEN[s+1]<=FMAX){s++;f=x-OPEN[s];}else if(f>FMAX&&s>0&&x-OPEN[s-1]>=0){s--;f=x-OPEN[s];}
-    if(f<0||f>FMAX)return false;const p=out[out.length-1];out.push([s,f,!!p&&p[0]===s&&(OPEN[s]+f)%12===st.t&&f-p[1]<=3]);return true;};
-  for(let k=0;;k++){
-    const sk=s0[0]-2*k,root=R0+12*k;if(sk<0)break;
-    if(sk-1<0){put(sk,root);break;}
-    const hasNext=sk-2>=0;let ok=true;
-    const lowK=st.b3==='next'&&n===5&&k>0?1:lowN;
-    for(let j=0;j<n&&ok;j++){const x=root+ivs[j];ok=put(j<lowK?sk:(j<n-1||!hasNext?sk-1:sk-2),x);}
-    if(!ok)break;
-    if(!hasNext){put(sk-1,root+12);break;}
-  }
-  return trimTonic(st,out);
-}
-// Octave diagonal, going down: start on a root on the high e (or B) string; the roots step down
-// two strings at a time (octave shapes). Each octave: the root string takes the root and the next
-// notes down, the next string the rest; the next root starts the next pair. Even split
-// (3+2 pentatonic, 4+3 seven-note); with the 'next string' option the later pentatonic octaves use 2+3.
-function runOctDn(st,m,s0){
-  const ivs=m.s.idx.map(i=>m.par[i]),n=ivs.length,dn=[0].concat(ivs.slice(1).reverse().map(v=>v-12)),R0=OPEN[s0[0]]+s0[1],out=[];
-  const put=(s,x)=>{if(s>5)return false;let f=x-OPEN[s];if(f>FMAX&&s>0&&x-OPEN[s-1]>=0){s--;f=x-OPEN[s];}else if(f<0&&s<5){s++;f=x-OPEN[s];}if(f<0||f>FMAX)return false;out.push([s,f,false]);return true;};
-  for(let k=0;;k++){
-    const sk=s0[0]+2*k,root=R0-12*k;
-    if(sk+1>5){put(sk,root);break;}
-    const hi=k>0&&st.b3==='next'&&n===5?2:Math.ceil(n/2);let ok=true;
-    for(let j=0;j<n&&ok;j++)ok=put(j<hi?sk:sk+1,root+dn[j]);
-    if(!ok)break;
-    if(sk+2>5){put(sk+1,root-12);break;}
-  }
-  return trimTonic(st,out);
-}
-// Free, going down: mirror of runFree.
-function runFreeDn(st,m,s0){
-  const maxN=st.nps==='auto'?(m.s.idx.length===7?4:3):+st.nps;
-  const pcs=Object.keys(m.deg).map(Number),inS=x=>pcs.includes(((x%12)+12)%12);
-  const nextDn=x=>{let y=x-1;while(!inS(y))y--;return y;};
-  let s=s0[0],midi=OPEN[s]+s0[1],first=s0[1],cnt=1;const out=[[s,s0[1]]];
-  for(;;){
-    const nm=nextDn(midi),f=nm-OPEN[s];
-    if(cnt<maxN&&first-f<=5&&f>=0){out.push([s,f]);midi=nm;cnt++;continue;}
-    if(s===5)break;
-    s++;const f2=nm-OPEN[s];if(f2<0||f2>FMAX)break;
-    out.push([s,f2]);midi=nm;first=f2;cnt=1;
-  }
-  const r=trimTonic(st,out),cnt2={};r.forEach(x=>cnt2[x[0]]=(cnt2[x[0]]||0)+1);
-  return r.map((x,i)=>{const lastOn=r.filter(y=>y[0]===x[0]).slice(-1)[0];return [x[0],x[1],i>0&&r[i-1][0]===x[0]&&cnt2[x[0]]>=4&&lastOn===x];});
-}
-function runPath(st,m){
-  const opts=startOpts(st),s0=opts[Math.min(st.start,opts.length-1)];if(!s0)return [];
-  if(st.rdir==='down')return st.rstyle==='free'?runFreeDn(st,m,s0):runOctDn(st,m,s0);
-  return st.rstyle==='free'?runFree(st,m,s0):runOct(st,m,s0);
-}
-function visible(st,m,s,f){const d=m.deg[(OPEN[s]+f)%12];return d&&(st.add||d.role!=='add');}
-function seqFor(st,m){
-  let b=[];
-  if(st.view==='run')return runPath(st,m);
-  else if(st.view==='one'){for(let f=0;f<=FMAX;f++)if(visible(st,m,st.str,f))b.push([st.str,f]);}
-  else if(st.view==='pos'){
-    const seen=new Set();
-    for(let s=5;s>=0;s--)for(let f=st.pos;f<=st.pos+4;f++)if(visible(st,m,s,f))b.push([s,f]);
-    b.sort((x,y)=>(OPEN[x[0]]+x[1])-(OPEN[y[0]]+y[1]));
-    b=b.filter(n=>{const k=OPEN[n[0]]+n[1];if(seen.has(k))return false;seen.add(k);return true;});
-  }
-  if(st.dir==='down')return b.slice().reverse();
-  if(st.dir==='both')return b.concat(b.slice().reverse().slice(1));
-  return b;
-}
-globalThis.__fn={SC,runOctDn,runFreeDn,spell,model,runPath,seqFor,startOpts,parseChord,parseChart};
-// ---------- page ----------
-if(typeof document!=='undefined'){
+<script type="module">
+import {OPEN,TON,SC,FMAX,NN,pretty,prettyD,spell,model,parseChord,parseChart,startOpts,runOctDn,runFreeDn,runPath,seqFor,setNoteNames,SNAME} from './js/music.js';
+globalThis.__fn={SC,runOctDn,runFreeDn,spell,model,runPath,seqFor,startOpts,parseChord,parseChart};   // for the browser tests
 const CANON='A | E | F#m | C#m | D | A | D | E';
 const DEF={lang:'en',nn:'abc',t:9,sc:'maj',view:'run',lab:'n',add:true,start:0,nps:'auto',str:4,pos:4,dir:'up',bpm:72,chord:-1,
   rstyle:'oct',b3:'root',rdir:'up',loop:false,chain:[],chart:CANON,bpb:4,pbpm:90,pclick:true,pback:true,psel:0,presets:[{name:'Christmas Canon (A major)',chart:CANON,bpb:4,bpm:90,t:9,sc:'maj'}]};
@@ -660,7 +409,7 @@ function drawInner(){
   $('neck').innerHTML=h;
 }
 function ui(){
-  NN=st.nn==='solf'?'solf':'abc';
+  setNoteNames(st.nn);
   const m=model(st),seven=m.s.idx.length===7;
   $('now').textContent=pretty(m.names[0])+' '+L('scl_'+st.sc);
   $('noteline').textContent=m.s.idx.map(i=>pretty(m.names[i])).join('  ');
@@ -789,8 +538,6 @@ $('pdel').onclick=()=>{if(!st.presets[st.psel])return;const ps=st.presets.slice(
 $('pname').oninput=()=>{$('pnerr').textContent='';};
 $('neck').addEventListener('click',e=>{const g=e.target.closest('[data-s]');if(!g)return;const s=+g.dataset.s,f=+g.dataset.f;pluck(OPEN[s]+f);if(!playing){cur=[s,f];draw();setTimeout(()=>{if(!playing){cur=null;draw();}},400);}});
 ui();
-}
-}
 </script>
 <!-- web-app -->
 <script>

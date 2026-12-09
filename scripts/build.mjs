@@ -3,7 +3,9 @@
 //   node scripts/build.mjs        (or: npm run build)
 //
 // dist/fretboard-navigator.html is the whole app in one file. It opens straight from disk
-// (double-click) and can be pasted into a Claude artifact. It leaves out the parts marked
+// (double-click) and can be pasted into a Claude artifact. Local stylesheets are copied in as
+// <style>, and each <script type="module"> is bundled with its imports (esbuild) into one plain
+// <script>, since browsers do not load modules from disk. It leaves out the parts marked
 // <!-- web-app --> ... <!-- /web-app --> in index.html (install manifest, icons, service worker),
 // which only work on the hosted site.
 //
@@ -13,11 +15,12 @@ import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, existsSync } fr
 import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildSync } from 'esbuild';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const SINGLE = 'fretboard-navigator.html';
 // Files and folders the hosted site needs. Add new ones here (and to CORE in sw.js).
-const SITE = ['index.html', 'sw.js', 'manifest.webmanifest', 'icons'];
+const SITE = ['index.html', 'style.css', 'js', 'sw.js', 'manifest.webmanifest', 'icons'];
 
 const read = f => readFileSync(join(ROOT, f), 'utf8');
 
@@ -41,6 +44,16 @@ export function buildSingle(html = read('index.html')) {
   const parts = html.match(/<!-- web-app\b[\s\S]*?<!-- \/web-app -->\n?/g) || [];
   if (parts.length !== 2) throw new Error(`expected 2 <!-- web-app --> parts in index.html, found ${parts.length}`);
   let out = parts.reduce((h, p) => h.replace(p, ''), html);
+  out = out.replace(/<link rel="stylesheet" href="(?!https?:)([^"]+)">\n?/g,
+    (_, f) => `<style>\n${read(f).trimEnd()}\n</style>\n`);
+  out = out.replace(/<script type="module"(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g, (_, src, code) => {
+    const input = src ? { entryPoints: [join(ROOT, src)] }
+      : { stdin: { contents: code, resolveDir: ROOT, sourcefile: 'index.html (inline module script)' } };
+    const js = buildSync({ ...input, bundle: true, format: 'iife', write: false, charset: 'utf8', logLevel: 'silent' })
+      .outputFiles[0].text;
+    if (js.includes('<!--')) throw new Error('bundled script contains "<!--", which breaks an inline <script>');
+    return `<script>\n${js.replace(/<\/script/gi, '<\\/script')}</script>`;
+  });
   const icon = readFileSync(join(ROOT, 'icons/icon-192.png')).toString('base64');
   out = out.replace('</title>\n', `</title>\n<link rel="icon" type="image/png" href="data:image/png;base64,${icon}">\n`);
   const day = new Date().toISOString().slice(0, 10);

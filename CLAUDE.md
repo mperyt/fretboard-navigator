@@ -4,7 +4,9 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 
 ## Files
 
-- `index.html`: the whole app (HTML, CSS and JS in one file).
+- `index.html`: the page: markup, and the page script (an inline `<script type="module">`).
+- `style.css`: all styles, in the order of the page.
+- `js/music.js`: the music model (ES module, no DOM).
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
 - `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/fretboard-navigator.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, service worker). The list of site files is `SITE` in the script.
 - `tests/logic.test.mjs`: pure music-model tests (Node only).
@@ -29,14 +31,15 @@ npm run build                    # dist/: the site and dist/fretboard-navigator.
 npm run serve                    # local preview on http://localhost:8080
 ```
 
+`index.html` no longer works opened straight from disk (browsers do not load modules from `file://`): use `npm run serve`, or open `dist/fretboard-navigator.html` after `npm run build`.
+
 Run both test suites before every push. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
 
-## Structure of index.html
+## Structure of the code
 
-- `<head>`: shared tokens (`--bg`, `--ink`, `--mute`, `--line`, `--panel`, `--sel`) with light/dark versions via `light-dark()`, and a `data-theme` override. Each body section has its own small `<style>`.
-- Main `<script>`, wrapped in `{ }`:
-  1. **Pure music model** (no DOM): scales (`SC`, `PAR`, `DEGN`), spelling (`spell` picks the enharmonic spelling with the fewest accidentals), `model()` (degrees, roles root/core/add, diatonic chords), `parseChord`, `parseChart`, start options and run generators. Exported for tests as `globalThis.__fn`. Keep this part free of DOM access.
-  2. **Page part**, behind `if(typeof document!=='undefined')`: state, i18n, audio, drawing, `ui()`, event handlers, tooltips.
+- `style.css`: shared tokens (`--bg`, `--ink`, `--mute`, `--line`, `--panel`, `--sel`) with light/dark versions via `light-dark()`, and a `data-theme` override, then one section per part of the page.
+- `js/music.js`, the **pure music model** (no DOM): scales (`SC`, `PAR`, `DEGN`), spelling (`spell` picks the enharmonic spelling with the fewest accidentals), `model()` (degrees, roles root/core/add, diatonic chords), `parseChord`, `parseChart`, start options and run generators. Everything is exported; the logic tests import it. Keep it free of DOM access. The note-name style `NN` is set with `setNoteNames()` (an importer cannot assign to it).
+- The **page script** in `index.html` (`<script type="module">`) imports what it needs from `js/music.js`: state, i18n, audio, drawing, `ui()`, event handlers, tooltips. It sets `globalThis.__fn` for the browser tests. Module code runs in strict mode: declare every variable.
 - A second small script registers the service worker (skipped inside claude.ai).
 
 ### State
@@ -88,7 +91,7 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 
 ## Conventions
 
-- Keep the app dependency-free and self-contained; no build step unless clearly needed.
+- Keep the app dependency-free: no runtime libraries. The hosted site serves the source files as they are; only the single file is built (esbuild, a development dependency like Playwright).
 - Plain, short UI text; sentence case; no emoji. Every new string goes into both language tables.
 - Controls at least 44 px tall; the layout must work at 400 px wide and beside a chat at about 700 px.
 - Escape any user-typed text (`esc()`) before it goes into HTML (preset names, chord symbols).
@@ -98,4 +101,4 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 - Named, saved chains (like progression presets).
 - Box view types: CAGED shapes (C A G E D) and strict three-notes-per-string patterns 1–7; a 3-notes-per-string run style.
 - Follow the browser language on first visit (French for French browsers).
-- Split `index.html` into `app.js`, `style.css` and one JSON file per language.
+- Finish splitting `index.html` (step 1, `style.css` and `js/music.js`, is done). Next: 2) text tables to `js/strings.js`, imported by the language test; 3) `js/audio.js` with one lookahead scheduler shared by runs and the progression (now `runTick`/`runFrame` and `tick`/`frame`); 4) the rest to `js/app.js`, with `draw(s)` taking the state as an argument instead of swapping `st` during chain playback. Each new file goes into `SITE` (build) and `CORE` (sw.js, bump `CACHE`).

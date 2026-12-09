@@ -1,20 +1,13 @@
-// Logic tests: run with `npm test` (Node 18+, no browser needed).
-// They load the pure music model from index.html (the part of the script before the
-// `if(typeof document!=='undefined')` guard) and check scales, chords and run paths.
+// Logic tests: run with `npm test` (Node only, no browser needed).
+// They import the music model (js/music.js) and check scales, chords and run paths.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import * as F from '../js/music.js';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const m = html.match(/<script>\n(\{[\s\S]*?\n\})\n<\/script>/);
-assert.ok(m, 'main <script> block not found in index.html');
-const ctx = { console };
-ctx.globalThis = ctx;
-vm.createContext(ctx);
-vm.runInContext(m[1], ctx);
-const F = ctx.__fn;
-const plain = x => JSON.parse(JSON.stringify(x));   // arrays from the vm context compare by value
+const plain = x => JSON.parse(JSON.stringify(x));   // plain arrays and objects, for deepEqual
 
 const OPEN = [64, 59, 55, 50, 45, 40];                 // string index 0 = high e ... 5 = low E
 const NM = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
