@@ -1,0 +1,8 @@
+# Generated or installed
+dist/
+node_modules/
+package-lock.json
+# Kept by hand: Prettier would rewrite <!DOCTYPE html> and the tags scripts/build.mjs looks for
+index.html
+# Prose
+*.md
