@@ -88,6 +88,7 @@
 <script type="module">
 import {OPEN,TON,SC,FMAX,NN,pretty,prettyD,spell,model,parseChord,parseChart,startOpts,runOctDn,runFreeDn,runPath,seqFor,setNoteNames,SNAME} from './js/music.js';
 import {STR} from './js/strings.js';
+import {pluck,clickAt,backAt,startScheduler,setOnBlocked} from './js/audio.js';
 globalThis.__fn={SC,runOctDn,runFreeDn,spell,model,runPath,seqFor,startOpts,parseChord,parseChart};   // for the browser tests
 const CANON='A | E | F#m | C#m | D | A | D | E';
 const DEF={lang:'en',nn:'abc',t:9,sc:'maj',view:'run',lab:'n',add:true,start:0,nps:'auto',str:4,pos:4,dir:'up',bpm:72,chord:-1,
@@ -111,30 +112,11 @@ function applyStatic(){
 }
 const LUP='#ff6b4a',LDN='#5ec8ff';
 const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let playing=false,R=null,runT=null,runRaf=0,cur=null,ac=null,PROG=null,P=null,schedT=null,rafId=0,progSel=0;
+let playing=false,R=null,cur=null,PROG=null,P=null,progSel=0;
 function seg(id,items,curv,on){const el=$(id);el.innerHTML=items.map(([v,l,t])=>`<button type="button" data-v="${v}" aria-pressed="${String(v)===String(curv)}"${t?` data-tip="${esc(t)}"`:''}>${l}</button>`).join('');el.onclick=e=>{const b=e.target.closest('button');if(b)on(b.dataset.v);};}
 function set(p){Object.assign(st,p);save();stop();if(P)progStop();ui();}
 function sndMsg(on){const el=$('sndmsg');if(el)el.hidden=!on;}
-function ensureAC(){
-  try{
-    if(navigator.audioSession){try{navigator.audioSession.type='playback';}catch(e){}}
-    if(ac&&ac.state==='closed')ac=null;
-    if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();
-    if(ac.state!=='running'){
-      const chk=()=>setTimeout(()=>{if(!ac)return;if(ac.state!=='running'){sndMsg(true);try{ac.close();}catch(e){}ac=null;if(P)progStop();if(playing){stop();draw();}}else sndMsg(false);},400);
-      const p=ac.resume();if(p&&p.then)p.then(chk,chk);else chk();
-    }else sndMsg(false);
-    return true;
-  }catch(e){sndMsg(true);return false;}
-}
-const mf=x=>440*Math.pow(2,(x-69)/12);
-function tone(type,freq,t,dur,vol,att){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+(att||0.005));g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+0.05);}
-function clickAt(t,accent){tone('square',accent?1760:1100,t,0.04,accent?0.12:0.06);}
-function backAt(t,c,dur){
-  let b=36+(c.bass!=null?c.bass:c.root);if(b<40)b+=12;
-  tone('triangle',mf(b),t,Math.min(dur,2.5),0.35,0.01);
-  c.pcs.forEach(pc=>tone('triangle',mf(55+((pc-7+12)%12)),t,Math.min(dur*0.95,3),0.045,0.04));
-}
+setOnBlocked(sndMsg);
 function renderStrip(){
   const p=parseChart(st.chart,st.bpb);$('perr').textContent=errText(p);PROG=p.err?null:p;
   if(!PROG){$('bars').innerHTML='';return;}
@@ -144,88 +126,54 @@ function renderStrip(){
   markStrip();
 }
 function markStrip(){const on=P?P.idx:progSel;document.querySelectorAll('#bars .card').forEach(c=>{const i=+c.dataset.ci;c.classList.toggle('on',i===on);if(i!==on||!P)c.querySelector('.pr').style.width='0';});}
+// Progression: one scheduler event per beat; one bar of count-in (always clicked), then the chart loops.
 function progPlay(){
   if(P){progStop();return;}
   const p=parseChart(st.chart,st.bpb);if(p.err){$('perr').textContent=errText(p);return;}
-  if(!ensureAC())return;
-  stop();PROG=p;P={b:-st.bpb,time:ac.currentTime+0.12,marks:[],idx:-1,last:false};
-  $('pplay').textContent=L('stop');schedT=setInterval(tick,25);tick();rafId=requestAnimationFrame(frame);
+  stop();PROG=p;P={b:-st.bpb,idx:-1,last:false};
+  P.sched=startScheduler({lead:0.12,step:progStep,show:progShow,done:progStop});
+  if(!P.sched){P=null;return;}
+  $('pplay').textContent=L('stop');
 }
-function tick(){
-  if(!P)return;const spb=60/st.pbpm,tot=PROG.total;
-  while(P.time<ac.currentTime+0.12){
-    const b=P.b,pos=b<0?-1:b%tot;
-    if(b<0)clickAt(P.time,b===-st.bpb);else if(st.pclick)clickAt(P.time,pos%st.bpb===0);
-    if(st.pback&&b>=0)PROG.events.forEach(e=>{if(e.start>=pos&&e.start<pos+1)backAt(P.time+(e.start-pos)*spb,e.c,e.beats*spb);});
-    P.marks.push({b,time:P.time,spb});P.b++;P.time+=spb;
-  }
-  if(P.marks.length>64)P.marks.splice(0,P.marks.length-64);
+function progStep(time){
+  const spb=60/st.pbpm,tot=PROG.total,b=P.b,pos=b<0?-1:b%tot;
+  if(b<0)clickAt(time,b===-st.bpb);else if(st.pclick)clickAt(time,pos%st.bpb===0);
+  if(st.pback&&b>=0)PROG.events.forEach(e=>{if(e.start>=pos&&e.start<pos+1)backAt(time+(e.start-pos)*spb,e.c,e.beats*spb);});
+  P.b++;return {dur:spb,mark:{b,spb}};
 }
-function frame(){
-  if(!P)return;const now=ac.currentTime;let mk=null;
-  for(const x of P.marks){if(x.time<=now)mk=x;else break;}
-  if(mk){
-    if(mk.b<0){$('pstat').textContent=L('countin',{a:mk.b+st.bpb+1,b:st.bpb});}
-    else{
-      const pos=(mk.b%PROG.total)+Math.min(0.999,(now-mk.time)/mk.spb);
-      const i=PROG.events.findIndex(e=>pos>=e.start&&pos<e.start+e.beats);
-      if(i>=0){
-        const e=PROG.events[i],last=e.start+e.beats-pos<=1&&PROG.events.length>1;
-        $('pstat').textContent=L('barbeat',{a:Math.floor(pos/st.bpb)+1,b:PROG.bars,c:Math.floor(pos%st.bpb)+1});
-        if(i!==P.idx||last!==P.last){P.idx=i;P.last=last;markStrip();draw();}
-        const card=document.querySelector('#bars .card[data-ci="'+i+'"] .pr');if(card)card.style.width=Math.round((pos-e.start)/e.beats*100)+'%';
-      }
-    }
-  }
-  rafId=requestAnimationFrame(frame);
+function progShow(mk,now,t){
+  if(mk.b<0){$('pstat').textContent=L('countin',{a:mk.b+st.bpb+1,b:st.bpb});return;}
+  const pos=(mk.b%PROG.total)+Math.min(0.999,(now-t)/mk.spb);
+  const i=PROG.events.findIndex(e=>pos>=e.start&&pos<e.start+e.beats);
+  if(i<0)return;
+  const e=PROG.events[i],last=e.start+e.beats-pos<=1&&PROG.events.length>1;
+  $('pstat').textContent=L('barbeat',{a:Math.floor(pos/st.bpb)+1,b:PROG.bars,c:Math.floor(pos%st.bpb)+1});
+  if(i!==P.idx||last!==P.last){P.idx=i;P.last=last;markStrip();draw();}
+  const card=document.querySelector('#bars .card[data-ci="'+i+'"] .pr');if(card)card.style.width=Math.round((pos-e.start)/e.beats*100)+'%';
 }
-function progStop(){clearInterval(schedT);cancelAnimationFrame(rafId);P=null;$('pplay').textContent=L('play');$('pstat').textContent=L('pstat_idle');markStrip();draw();}
-// Plays note m (MIDI) now, or at audio time t when it is scheduled ahead. Returns its gain node.
-function pluck(m,t){
-  if(t==null){if(!ensureAC())return null;t=ac.currentTime;}
-  const f=440*Math.pow(2,(m-69)/12);
-  const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f;
-  const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(f*6,t);lp.frequency.exponentialRampToValueAtTime(f*1.5,t+0.4);
-  const g=ac.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.22,t+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t+0.9);
-  o.connect(lp);lp.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+1);return g;
-}
+function progStop(){if(P){const q=P;P=null;q.sched.stop();}$('pplay').textContent=L('play');$('pstat').textContent=L('pstat_idle');markStrip();draw();}
 let chainOv=null,hint=null,mode='',curCi=-1,clearArmed=null;
 const pitch=n=>OPEN[n[0]]+n[1];
 function stop(){
-  if(R){clearInterval(runT);cancelAnimationFrame(runRaf);
-    // silence notes already scheduled but not started yet
-    if(ac)R.marks.forEach(k=>{if(k.time>ac.currentTime&&k.g)try{k.g.disconnect();}catch(e){}});
-    R=null;}
+  if(R){const r=R;R=null;r.sched.stop();}
   playing=false;cur=null;chainOv=null;hint=null;mode='';curCi=-1;$('play').textContent=L('play');$('cplay').textContent=L('playchain');markChain();
 }
-// Runs, one string, box and chain: eighth notes at st.bpm, scheduled on the audio clock like the
-// progression (runTick every 25 ms schedules the notes due in the next 120 ms); runFrame moves the
-// neck display to the note now sounding.
+// Runs, one string, box and chain: one scheduler event per eighth note at st.bpm.
 function startSteps(steps,md){
-  if(!ensureAC())return;
   // a loop restarts after the first note when the sequence ends on the note it started on
   const loopFrom=steps.length>1&&pitch(steps[0].n)===pitch(steps[steps.length-1].n)?1:0;
+  R={steps,loopFrom,i:0,shown:-1};
+  R.sched=startScheduler({lead:0.05,step:runStep,show:runShow,done:()=>{stop();draw();}});
+  if(!R.sched){R=null;return;}
   playing=true;mode=md;$(md==='chain'?'cplay':'play').textContent=L('stop');
-  R={steps,loopFrom,i:0,time:ac.currentTime+0.05,end:null,marks:[],shown:null};
-  runT=setInterval(runTick,25);runTick();runRaf=requestAnimationFrame(runFrame);
 }
-function runTick(){
-  if(!R)return;if(!ac){stop();draw();return;}
-  // after a long stall (tab asleep), carry on from now instead of playing the missed notes at once
-  if(R.time<ac.currentTime)R.time=ac.currentTime+0.02;
-  while(R.end==null&&R.time<ac.currentTime+0.12){
-    if(R.i>=R.steps.length){if(st.loop&&R.steps.length>1)R.i=R.loopFrom;else{R.end=R.time;break;}}
-    const x=R.steps[R.i];R.marks.push({x,time:R.time,g:pluck(pitch(x.n),R.time)});R.i++;R.time+=30/st.bpm;
-  }
-  if(R.marks.length>64)R.marks.splice(0,R.marks.length-64);
+function runStep(time){
+  if(R.i>=R.steps.length){if(st.loop&&R.steps.length>1)R.i=R.loopFrom;else return null;}
+  const x=R.steps[R.i++];pluck(pitch(x.n),time);return {dur:30/st.bpm,mark:x};
 }
-function runFrame(){
-  if(!R||!ac)return;const now=ac.currentTime;
-  if(R.end!=null&&now>=R.end){stop();draw();return;}
-  let mk=null;for(const k of R.marks){if(k.time<=now)mk=k;else break;}
-  if(mk&&mk!==R.shown){R.shown=mk;const x=mk.x;cur=x.n;chainOv=x.ov||null;hint=x.hint||null;
-    if(mode==='chain'&&x.ci!==curCi){curCi=x.ci;markChain();}draw();}
-  runRaf=requestAnimationFrame(runFrame);
+function runShow(x,now,t){
+  if(t===R.shown)return;R.shown=t;cur=x.n;chainOv=x.ov||null;hint=x.hint||null;
+  if(mode==='chain'&&x.ci!==curCi){curCi=x.ci;markChain();}draw();
 }
 function play(){
   if(playing){stop();draw();return;}

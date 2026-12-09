@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { AUDIO_SPY, AUDIO_BLOCKED, DEFAULT_RUN, playRing } from './support.mjs';
+import { AUDIO_SPY, AUDIO_BLOCKED, DEFAULT_RUN, STOP_WHILE_SCHEDULED, playRing } from './support.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.json': 'application/json', '.md': 'text/plain' };
@@ -126,17 +126,37 @@ test('run notes are evenly spaced on the audio clock, even when the page is busy
   await ctx.close();
 });
 
-test('Stop ends a run at once', async () => {
+test('Stop ends a run at once, silencing notes already scheduled', async () => {
   const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');
   await page.click('#play');
   await page.waitForFunction(() => window.__notes.length >= 3);
-  await page.click('#play');
+  const r = await page.evaluate(STOP_WHILE_SCHEDULED, ['sawtooth', 'play']);
+  assert.ok(r.late > 0, 'a note was scheduled but not yet heard when Stop was pressed');
+  assert.equal(r.silenced, r.late, 'every note not yet heard is silenced');
   const n = await page.evaluate(() => window.__notes.length);
   await page.waitForTimeout(600);
   assert.equal(await page.evaluate(() => window.__notes.length), n, 'no notes after Stop');
   assert.equal(await page.innerText('#play'), 'Play');
   assert.equal(await page.locator(`#neck ${playRing}`).count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('progression clicks are evenly spaced, and Stop silences sounds already scheduled', async () => {
+  const ctx = await browser.newContext(); const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.fill('#chart', 'A | E');
+  await page.fill('#pbpm', '200'); await page.dispatchEvent('#pbpm', 'input');
+  await page.click('#pplay');
+  await page.waitForFunction(() => window.__osc.filter(x => x.type === 'square').length >= 8);   // count-in and the first bar
+  const r = await page.evaluate(STOP_WHILE_SCHEDULED, ['square', 'pplay']);
+  assert.ok(r.late > 0, 'a click was scheduled but not yet heard when Stop was pressed');
+  assert.equal(r.silenced, r.late, 'every sound not yet heard is silenced');
+  const clicks = await page.evaluate(() => window.__osc.filter(x => x.type === 'square').map(x => x.t));
+  for (let i = 1; i < clicks.length; i++)
+    assert.ok(Math.abs(clicks[i] - clicks[i - 1] - 0.3) < 0.001, `beats at 200 bpm are 300 ms apart, got ${((clicks[i] - clicks[i - 1]) * 1000).toFixed(1)} ms`);
+  assert.equal(await page.innerText('#pplay'), 'Play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -8,6 +8,7 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `style.css`: all styles, in the order of the page.
 - `js/music.js`: the music model (ES module, no DOM).
 - `js/strings.js`: every visible text, English and French (`STR`).
+- `js/audio.js`: sound (Web Audio) and the lookahead scheduler used by all playback.
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
 - `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/fretboard-navigator.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, service worker). The list of site files is `SITE` in the script.
 - `tests/logic.test.mjs`: pure music-model tests (Node only).
@@ -40,7 +41,7 @@ Run both test suites before every push. When you change run generation, keep the
 
 - `style.css`: shared tokens (`--bg`, `--ink`, `--mute`, `--line`, `--panel`, `--sel`) with light/dark versions via `light-dark()`, and a `data-theme` override, then one section per part of the page.
 - `js/music.js`, the **pure music model** (no DOM): scales (`SC`, `PAR`, `DEGN`), spelling (`spell` picks the enharmonic spelling with the fewest accidentals), `model()` (degrees, roles root/core/add, diatonic chords), `parseChord`, `parseChart`, start options and run generators. Everything is exported; the logic tests import it. Keep it free of DOM access. The note-name style `NN` is set with `setNoteNames()` (an importer cannot assign to it).
-- The **page script** in `index.html` (`<script type="module">`) imports what it needs from `js/music.js`: state, i18n, audio, drawing, `ui()`, event handlers, tooltips. It sets `globalThis.__fn` for the browser tests. Module code runs in strict mode: declare every variable.
+- The **page script** in `index.html` (`<script type="module">`) imports what it needs from `js/music.js`, `js/strings.js` and `js/audio.js`: state, i18n, audio, drawing, `ui()`, event handlers, tooltips. It sets `globalThis.__fn` for the browser tests. Module code runs in strict mode: declare every variable.
 - A second small script registers the service worker (skipped inside claude.ai).
 
 ### State
@@ -66,10 +67,11 @@ Add an entry to `SC` (its order is the order of the Scale buttons). If it has a 
 
 ### Playback
 
-- Runs, One string, Box: `startSteps()`, eighth notes at `st.bpm`, scheduled on the audio clock like the progression: `runTick` (every 25 ms) schedules the notes due in the next 120 ms with `pluck(midi, time)`, and `runFrame` (requestAnimationFrame) moves the neck display to the note now sounding. `stop()` silences notes already scheduled. Do not go back to `setTimeout` per note: it drifts and is uneven (a browser test checks the spacing to 1 ms). `st.loop` repeats; when a sequence ends on the note it started on, the loop restarts after the first note (no doubled note).
+- **Scheduler** (`startScheduler` in `js/audio.js`), shared by all playback: every 25 ms it calls `step(time)` for each event due in the next 120 ms; `step` schedules the sounds at that exact audio time and returns `{dur, mark}` (or `null` to end). On each animation frame it calls `show(mark, now, time)` with the latest event that has started. `stop()` silences sounds scheduled but not yet heard. After a stall (tab asleep) it carries on from now instead of playing the missed events at once. Do not time notes with `setTimeout`: it drifts and is uneven (browser tests check note and click spacing to 1 ms).
+- Runs, One string, Box: `startSteps()` with `runStep`/`runShow`, eighth notes at `st.bpm`. `st.loop` repeats; when a sequence ends on the note it started on, the loop restarts after the first note (no doubled note).
 - Chain (`st.chain`): items store key, scale, direction, style, options and start position (`ss`, `sf`). Joining notes with the same pitch are played once. During chain playback `chainOv` overrides the state for drawing; the next run's start shows as a dashed ring on the last 3 notes.
-- Progression: Web Audio lookahead scheduler (`tick` every 25 ms, `frame` with requestAnimationFrame), one bar of count-in, click and backing switchable.
-- Audio: `ensureAC()` resumes or recreates the AudioContext (it can be suspended after sleep) and shows `#sndmsg` if the browser still refuses; it then also stops any playback, since the context is gone. Sound only starts from a user click.
+- Progression: `progPlay()` with `progStep`/`progShow`, one event per beat; one bar of count-in, click and backing switchable.
+- Audio: `ensureAC()` resumes or recreates the AudioContext (it can be suspended after sleep). If the browser still refuses, it closes the context, ends every running scheduler (their `done` callbacks stop the playback in the page) and calls the page's `setOnBlocked` callback, which shows `#sndmsg`. Sound only starts from a user click.
 
 ### Colours and meaning
 
@@ -102,4 +104,4 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 - Named, saved chains (like progression presets).
 - Box view types: CAGED shapes (C A G E D) and strict three-notes-per-string patterns 1–7; a 3-notes-per-string run style.
 - Follow the browser language on first visit (French for French browsers).
-- Finish splitting `index.html`. Done: 1) `style.css` and `js/music.js`; 2) `js/strings.js`. Next: 3) `js/audio.js` with one lookahead scheduler shared by runs and the progression (now `runTick`/`runFrame` and `tick`/`frame`); 4) the rest to `js/app.js`, with `draw(s)` taking the state as an argument instead of swapping `st` during chain playback. Each new file goes into `SITE` (build) and `CORE` (sw.js, bump `CACHE`).
+- Finish splitting `index.html`. Done: 1) `style.css` and `js/music.js`; 2) `js/strings.js`; 3) `js/audio.js` with one shared scheduler. Next: 4) the rest to `js/app.js`, with `draw(s)` taking the state as an argument instead of swapping `st` during chain playback. Each new file goes into `SITE` (build) and `CORE` (sw.js, bump `CACHE`).

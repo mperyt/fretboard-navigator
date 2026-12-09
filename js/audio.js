@@ -1,0 +1,102 @@
+// Fretboard navigator: sound. Web Audio only; it knows nothing about the page or the app's state.
+//
+// One lookahead scheduler serves both runs and the progression: every 25 ms it asks step(time) for
+// the events due in the next 120 ms and schedules their sounds at exact audio times; on each
+// animation frame it calls show() with the latest event whose time has come. Timing therefore never
+// depends on timers or on how long drawing takes (a browser test checks note spacing to 1 ms).
+
+const LOOKAHEAD = 0.12, TICK_MS = 25;
+let ac = null, onBlocked = () => {}, owner = null;
+const running = new Set();
+
+// fn(true) when the browser refuses to play sound, fn(false) when sound works.
+export function setOnBlocked(fn) { onBlocked = fn; }
+
+// Resumes or creates the AudioContext (it can be suspended after sleep). If the browser still
+// refuses after 400 ms, the context is closed and every running scheduler ends (its done() is called).
+export function ensureAC() {
+  try {
+    if (navigator.audioSession) { try { navigator.audioSession.type = 'playback'; } catch (e) {} }
+    if (ac && ac.state === 'closed') ac = null;
+    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state !== 'running') {
+      const chk = () => setTimeout(() => {
+        if (!ac) return;
+        if (ac.state !== 'running') {
+          onBlocked(true); try { ac.close(); } catch (e) {} ac = null;
+          for (const s of [...running]) s.finish();
+        } else onBlocked(false);
+      }, 400);
+      const p = ac.resume(); if (p && p.then) p.then(chk, chk); else chk();
+    } else onBlocked(false);
+    return true;
+  } catch (e) { onBlocked(true); return false; }
+}
+
+const mf = x => 440 * Math.pow(2, (x - 69) / 12);
+// Sounds started from a scheduler's step() are remembered, so stopping it can silence those not yet heard.
+const keep = (t, g) => { if (owner) owner.sounds.push({ t, g }); return g; };
+
+function tone(type, freq, t, dur, vol, att) {
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (att || 0.005)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.05); return keep(t, g);
+}
+// Metronome click; accent on beat 1.
+export function clickAt(t, accent) { tone('square', accent ? 1760 : 1100, t, 0.04, accent ? 0.12 : 0.06); }
+// Backing for chord c (from parseChord): a bass note and a soft chord.
+export function backAt(t, c, dur) {
+  let b = 36 + (c.bass != null ? c.bass : c.root); if (b < 40) b += 12;
+  tone('triangle', mf(b), t, Math.min(dur, 2.5), 0.35, 0.01);
+  c.pcs.forEach(pc => tone('triangle', mf(55 + ((pc - 7 + 12) % 12)), t, Math.min(dur * 0.95, 3), 0.045, 0.04));
+}
+// Plucked note m (MIDI): now, or at audio time t inside a scheduler's step().
+export function pluck(m, t) {
+  if (t == null) { if (!ensureAC()) return; t = ac.currentTime; }
+  const f = mf(m);
+  const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 6, t); lp.frequency.exponentialRampToValueAtTime(f * 1.5, t + 0.4);
+  const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+  o.connect(lp); lp.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 1); keep(t, g);
+}
+
+// Starts a scheduler. Returns { stop() }, or null when sound cannot start.
+//   lead:  seconds before the first event
+//   step(time): schedule the sounds of the next event at audio time `time` and return
+//               { dur, mark } (seconds to the following event, anything to pass to show), or null to end
+//   show(mark, now, time): called on every animation frame with the latest event that has started
+//   done(): called once when the sequence has ended (after its last event) or sound was lost;
+//           not called after stop()
+export function startScheduler({ lead = 0.05, step, show, done }) {
+  if (!ensureAC()) return null;
+  const s = { time: ac.currentTime + lead, end: null, marks: [], sounds: [], timer: 0, raf: 0, stopped: false };
+  s.stop = () => {
+    if (s.stopped) return; s.stopped = true; running.delete(s);
+    clearInterval(s.timer); cancelAnimationFrame(s.raf);
+    if (ac) for (const x of s.sounds) if (x.t > ac.currentTime) try { x.g.disconnect(); } catch (e) {}
+  };
+  s.finish = () => { if (!s.stopped) { s.stop(); done(); } };
+  const tick = () => {
+    if (s.stopped) return; if (!ac) { s.finish(); return; }
+    const now = ac.currentTime;
+    // after a long stall (tab asleep), carry on from now instead of playing the missed events at once
+    if (s.time < now) s.time = now + 0.02;
+    while (s.end == null && s.time < now + LOOKAHEAD) {
+      owner = s; let r; try { r = step(s.time); } finally { owner = null; }
+      if (!r) { s.end = s.time; break; }
+      s.marks.push({ t: s.time, mark: r.mark }); s.time += r.dur;
+    }
+    if (s.marks.length > 64) s.marks.splice(0, s.marks.length - 64);
+    s.sounds = s.sounds.filter(x => x.t > now);
+  };
+  const frame = () => {
+    if (s.stopped) return; if (!ac) { s.finish(); return; }
+    const now = ac.currentTime;
+    if (s.end != null && now >= s.end) { s.finish(); return; }
+    let mk = null; for (const m of s.marks) { if (m.t <= now) mk = m; else break; }
+    if (mk) show(mk.mark, now, mk.t);
+    s.raf = requestAnimationFrame(frame);
+  };
+  running.add(s); s.timer = setInterval(tick, TICK_MS); tick(); s.raf = requestAnimationFrame(frame);
+  return { stop: s.stop };
+}
