@@ -64,8 +64,17 @@ export const STR = {
     b3dn: 'Notes on each root’s string',
     nps: 'Notes per string, max',
     string: 'String',
-    boxfrom: 'Box from fret',
-    to: 'to',
+    cg: 'Shape',
+    cgname: '{s} shape (pattern {p})',
+    cgfrets: 'Frets {a} to {b}',
+    cgprev: 'Previous shape, lower on the neck',
+    cgnext: 'Next shape, higher on the neck',
+    cg_C: 'C',
+    cg_A: 'A',
+    cg_G: 'G',
+    cg_E: 'E',
+    cg_D: 'D',
+    t_cg: 'The five CAGED shapes of the tonic, each named after the open chord shape it is built on. Use ◀ and ▶ to walk along the neck from the lowest shape to the highest. Neighbouring shapes share notes.',
     listen: 'Listen',
     play: 'Play',
     stop: 'Stop',
@@ -125,7 +134,6 @@ export const STR = {
     neckaria: 'Guitar neck with the notes of the chosen scale',
     about: 'About: {x}',
     aria_ptempo: 'Progression tempo',
-    aria_pos: 'Box position',
     aria_pname: 'Preset name',
     h_runview:
       'One run across the neck at a time. Choose its direction, where it starts and its style below the neck, then press Play.',
@@ -140,7 +148,8 @@ export const STR = {
       'Free: a diagonal run that climbs the neck as it goes across the strings, up to the chosen number of notes per string. Dashed lines are shifts: slide with finger 4, then carry on.',
     h_one:
       'One string only. Watch the step pattern of the scale repeat as you move along the neck, and say the note names aloud.',
-    h_pos: 'A five-fret box. Move it with the slider and see how each box shares notes with the next one.',
+    h_pos:
+      'The scale in one CAGED shape at a time: about four frets, the notes you reach without moving the hand. Use ◀ and ▶ to move to the next shape, and see how each shape shares notes with the next one.',
     h_prog:
       'Your chords, bar by bar. Rings mark the notes of the chord now playing, and the thick ring is its root. On the last beat before a change, dashed rings show the next chord. Click a chord card to look at it while stopped.',
     t_rdir:
@@ -221,8 +230,17 @@ export const STR = {
     b3dn: 'Notes sur la corde de chaque fondamentale',
     nps: 'Notes par corde, max.',
     string: 'Corde',
-    boxfrom: 'Position de la case',
-    to: 'à',
+    cg: 'Forme',
+    cgname: 'Forme de {s} (motif {p})',
+    cgfrets: 'Cases {a} à {b}',
+    cgprev: 'Forme précédente, plus bas sur le manche',
+    cgnext: 'Forme suivante, plus haut sur le manche',
+    cg_C: 'do',
+    cg_A: 'la',
+    cg_G: 'sol',
+    cg_E: 'mi',
+    cg_D: 'ré',
+    t_cg: 'Les cinq formes CAGED de la tonique, chacune nommée d’après la forme d’accord ouvert sur laquelle elle repose. Utilisez ◀ et ▶ pour parcourir le manche de la forme la plus basse à la plus haute. Deux formes voisines partagent des notes.',
     listen: 'Écouter',
     play: 'Jouer',
     stop: 'Arrêter',
@@ -282,7 +300,6 @@ export const STR = {
     neckaria: 'Manche de guitare avec les notes de la gamme choisie',
     about: 'À propos : {x}',
     aria_ptempo: 'Tempo de la grille',
-    aria_pos: 'Position sur le manche',
     aria_pname: 'Nom du préréglage',
     h_runview:
       'Un seul trait sur le manche à la fois. Choisissez son sens, son départ et son style sous le manche, puis appuyez sur Jouer.',
@@ -299,7 +316,7 @@ export const STR = {
     h_one:
       'Une seule corde. Observez le motif d’écarts de la gamme se répéter le long du manche, et dites le nom des notes à voix haute.',
     h_pos:
-      'Une position de cinq cases. Déplacez-la avec le curseur et voyez comment chaque position partage des notes avec la suivante.',
+      'La gamme dans une forme CAGED à la fois : environ quatre cases, les notes que la main atteint sans se déplacer. Utilisez ◀ et ▶ pour passer à la forme suivante et voyez comment chaque forme partage des notes avec la suivante.',
     h_prog:
       'Vos accords, mesure par mesure. Les cercles entourent les notes de l’accord en cours, le cercle épais sa fondamentale. Au dernier temps avant un changement, des cercles en pointillés montrent l’accord suivant. Cliquez sur une carte d’accord pour l’afficher à l’arrêt.',
     t_rdir:

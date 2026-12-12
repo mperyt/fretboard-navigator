@@ -194,3 +194,42 @@ test('English and French text tables have the same keys, and every scale has its
     for (const pre of ['sc_', 'scl_', 'scs_'])
       for (const lang of ['en', 'fr']) assert.ok(STR[lang][pre + sc], `${lang}: no ${pre + sc} for scale ${sc}`);
 });
+
+const win = (t, sc) => plain(F.cagedWindows(t, sc).map(w => `${w.shape}${w.pat} ${w.lo}-${w.hi}`));
+
+test('CAGED shapes: the fret windows for C major and for A minor, lowest first', () => {
+  const C = ['C3 0-3', 'A4 2-5', 'G5 5-8', 'E1 7-10', 'D2 9-13', 'C3 12-15', 'A4 14-17', 'G5 17-20', 'E1 19-22'];
+  assert.deepEqual(win(0, 'maj'), C);
+  assert.deepEqual(win(0, 'Mpent'), C);
+  const A = ['A4 0-3', 'G5 2-5', 'E1 5-8', 'D2 7-10', 'C3 9-13', 'A4 12-15', 'G5 14-17', 'E1 17-20', 'D2 19-22'];
+  for (const sc of ['min', 'hmin', 'mpent']) assert.deepEqual(win(9, sc), A);
+  // another tonic moves every window by its distance from C (or from A), keeping those on frets 0..22
+  assert.deepEqual(win(4, 'maj').slice(0, 3), ['D2 1-5', 'C3 4-7', 'A4 6-9']);
+  for (let t = 0; t < 12; t++)
+    for (const sc of Object.keys(F.SC)) {
+      const w = F.cagedWindows(t, sc);
+      assert.ok(w.every(x => x.lo >= 0 && x.hi <= F.FMAX));
+      assert.deepEqual(new Set(w.map(x => x.shape)).size, 5, `${t} ${sc}: all five shapes`);
+    }
+});
+
+test('CAGED shapes: in every window of C major pentatonic and A minor pentatonic, each string has two notes', () => {
+  for (const [t, sc] of [
+    [0, 'Mpent'],
+    [9, 'mpent'],
+  ]) {
+    const s = st({ t, sc, view: 'pos' }),
+      m = F.model(s);
+    F.cagedWindows(t, sc).forEach(w => {
+      const n = F.boxNotes(s, m, w);
+      for (let str = 0; str < 6; str++)
+        assert.equal(n.filter(x => x[0] === str).length, 2, `${sc} ${w.shape} ${w.lo}-${w.hi} string ${str + 1}`);
+    });
+  }
+});
+
+test('Box view plays the notes of the chosen shape, low to high', () => {
+  const s = st({ t: 0, sc: 'Mpent', view: 'pos', cg: 3, dir: 'up' }),
+    seq = F.seqFor(s, F.model(s));
+  assert.equal(fmt(seq), 'E8 E10 A7 A10 D7 D10 G7 G9 B8 B10 e8 e10');
+});

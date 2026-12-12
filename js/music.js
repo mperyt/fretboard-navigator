@@ -424,6 +424,51 @@ export function runPath(st, m) {
   if (st.rdir === 'down') return st.rstyle === 'free' ? runFreeDn(st, m, s0) : runOctDn(st, m, s0);
   return st.rstyle === 'free' ? runFree(st, m, s0) : runOct(st, m, s0);
 }
+// CAGED shapes for Box view. Fret windows for tonic C (major, major pentatonic) and for tonic A (minor scales,
+// named after the minor tonic): the same frets as the relative major, other names. Pattern numbers follow the shape.
+export const CAGED_PAT = { E: 1, D: 2, C: 3, A: 4, G: 5 };
+const CAGED_BASE = {
+  maj: {
+    t: 0,
+    w: [
+      ['C', 0, 3],
+      ['A', 2, 5],
+      ['G', 5, 8],
+      ['E', 7, 10],
+      ['D', 9, 13],
+    ],
+  },
+  min: {
+    t: 9,
+    w: [
+      ['A', 0, 3],
+      ['G', 2, 5],
+      ['E', 5, 8],
+      ['D', 7, 10],
+      ['C', 9, 13],
+    ],
+  },
+};
+// Every window of the tonic and scale that fits on frets 0..FMAX, lowest first: {shape, pat, lo, hi}.
+export function cagedWindows(t, sc) {
+  const B = CAGED_BASE[SC[sc].par === 'maj' ? 'maj' : 'min'],
+    o = (t - B.t + 12) % 12,
+    out = [];
+  for (const [shape, lo, hi] of B.w)
+    for (let k = -12; k <= FMAX; k += 12)
+      if (lo + o + k >= 0 && hi + o + k <= FMAX)
+        out.push({ shape, pat: CAGED_PAT[shape], lo: lo + o + k, hi: hi + o + k });
+  return out.sort((a, b) => a.lo - b.lo);
+}
+// The shape shown in Box view: st.cg is its index in cagedWindows(), clamped.
+export const boxIdx = st => Math.max(0, Math.min(st.cg | 0, cagedWindows(st.t, st.sc).length - 1));
+export const boxWin = st => cagedWindows(st.t, st.sc)[boxIdx(st)];
+// The notes of a window, [string, fret], each string from low to high fret.
+export function boxNotes(st, m, w) {
+  const b = [];
+  for (let s = 5; s >= 0; s--) for (let f = w.lo; f <= w.hi; f++) if (visible(st, m, s, f)) b.push([s, f]);
+  return b;
+}
 export function visible(st, m, s, f) {
   return !!m.deg[(OPEN[s] + f) % 12];
 }
@@ -434,7 +479,7 @@ export function seqFor(st, m) {
     for (let f = 0; f <= FMAX; f++) if (visible(st, m, st.str, f)) b.push([st.str, f]);
   } else if (st.view === 'pos') {
     const seen = new Set();
-    for (let s = 5; s >= 0; s--) for (let f = st.pos; f <= st.pos + 4; f++) if (visible(st, m, s, f)) b.push([s, f]);
+    b = boxNotes(st, m, boxWin(st));
     b.sort((x, y) => OPEN[x[0]] + x[1] - (OPEN[y[0]] + y[1]));
     b = b.filter(n => {
       const k = OPEN[n[0]] + n[1];

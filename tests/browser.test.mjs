@@ -151,6 +151,78 @@ test('there is one Scale button for each scale in SC, in the same order', async 
   await ctx.close();
 });
 
+test('Box view outlines the current CAGED shape, and the arrows walk along the neck', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=pos]');
+  await page.click('#scale button[data-v=Mpent]');
+  await page.click('#tonic button[data-v="0"]');
+  // a new tonic keeps the shape nearest the same frets: A major's lowest shape (frets 2-5) gives C's A shape
+  assert.equal(await page.innerText('#cgname'), 'A shape (pattern 4)');
+  await page.click('#cgprev');
+  assert.equal(await page.isDisabled('#cgprev'), true);
+  const seen = [];
+  for (;;) {
+    seen.push(await page.innerText('#cgname'));
+    // every note of the shape is drawn bright and lies inside the outline; the other notes are dimmed
+    const r = await page.evaluate(() => {
+      const poly = document.getElementById('boxshape'),
+        svg = document.getElementById('neck'),
+        p = svg.createSVGPoint();
+      const notes = [...document.querySelectorAll('#neck g[data-s]')].map(g => {
+        const c = g.querySelector('circle');
+        p.x = +c.getAttribute('cx');
+        p.y = +c.getAttribute('cy');
+        return {
+          s: +g.dataset.s,
+          f: +g.dataset.f,
+          bright: g.getAttribute('opacity') === '1',
+          inside: poly.isPointInFill(p),
+        };
+      });
+      const st = JSON.parse(localStorage.getItem('fretnav.v1') || '{}'),
+        s = Object.assign({ t: 9, sc: 'maj', cg: 0 }, st),
+        w = window.__fn.boxWin(s),
+        shape = window.__fn.boxNotes(s, window.__fn.model(s), w).map(n => n[0] + '-' + n[1]);
+      return { notes, shape, edges: poly.getAttribute('points') };
+    });
+    const bright = r.notes.filter(n => n.bright);
+    assert.deepEqual(bright.map(n => n.s + '-' + n.f).sort(), r.shape.slice().sort());
+    assert.equal(r.shape.length, 12);
+    assert.ok(
+      bright.every(n => n.inside),
+      'shape notes inside the outline',
+    );
+    const pts = r.edges.split(' ').map(x => x.split(',').map(Number));
+    pts.forEach((q, i) => {
+      const n = pts[(i + 1) % pts.length];
+      assert.ok(q[0] === n[0] || q[1] === n[1], 'only horizontal and vertical edges');
+    });
+    if (await page.isDisabled('#cgnext')) break;
+    await page.click('#cgnext');
+  }
+  assert.deepEqual(seen, [
+    'C shape (pattern 3)',
+    'A shape (pattern 4)',
+    'G shape (pattern 5)',
+    'E shape (pattern 1)',
+    'D shape (pattern 2)',
+    'C shape (pattern 3)',
+    'A shape (pattern 4)',
+    'G shape (pattern 5)',
+    'E shape (pattern 1)',
+  ]);
+  await page.click('#lang button[data-v=fr]');
+  assert.equal(await page.innerText('#cgname'), 'Forme de mi (motif 1)');
+  assert.equal(await page.innerText('#cgfrets'), 'Cases 19 à 22');
+  // minor scales name the shapes after the minor tonic (C minor, then A minor: the shape nearest frets 17-20)
+  await page.click('#scale button[data-v=mpent]');
+  await page.click('#tonic button[data-v="9"]');
+  assert.equal(await page.innerText('#cgname'), 'Forme de mi (motif 1)');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('tonic buttons show one name that follows the scale', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -170,6 +242,7 @@ test('tonic buttons show one name that follows the scale', async () => {
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
 test('a 7-note scale shows all 7 notes in every view, even with an old saved state that hid the added notes', async () => {
   const ctx = await browser.newContext();
   await ctx.addInitScript(() => {
