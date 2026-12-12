@@ -25,6 +25,39 @@ test('spelling: A major and keys that need flats or sharps', () => {
   assert.deepEqual(plain(F.spell(8, 'min')), ['G#', 'A#', 'B', 'C#', 'D#', 'E', 'F#']);
 });
 
+test('tonic names: one name per button, the first note of the note line, for every scale and tonic', () => {
+  for (const sc of Object.keys(F.SC))
+    for (let t = 0; t < 12; t++) {
+      const m = F.model(st({ t, sc })),
+        name = F.tonicName(t, sc);
+      assert.equal(name, m.names[m.s.idx[0]], `${sc} ${t}: button = first note of the note line`);
+      assert.ok(F.TON[t].includes(name), `${sc} ${t}: ${name} is a spelling of the tonic`);
+      for (const i of m.s.idx) {
+        const n = m.names[i],
+          double = /##|bb/.test(n);
+        // Only the raised 7th of harmonic minor may need one, where it keeps the natural minor tonic.
+        const allowed = sc === 'hmin' && i === 6 && F.TON[t].length > 1;
+        assert.ok(!double || allowed, `${sc} ${t}: ${n} has a double sharp or flat`);
+      }
+    }
+});
+
+test('tonic names: harmonic minor keeps the natural minor tonic (G♯ with F𝄪)', () => {
+  for (let t = 0; t < 12; t++) assert.equal(F.tonicName(t, 'hmin'), F.tonicName(t, 'min'), `tonic ${t}`);
+  assert.deepEqual(plain(F.spell(8, 'hmin')), ['G#', 'A#', 'B', 'C#', 'D#', 'E', 'F##']);
+  F.setNoteNames('abc');
+  assert.equal(F.pretty('F##'), 'F𝄪');
+});
+
+test('tonic names: ties go to the first spelling in TON (F♯ major, E♭ minor)', () => {
+  const names = sc => [1, 3, 6, 8, 10].map(t => F.tonicName(t, sc)).join(' ');
+  assert.equal(names('maj'), 'Db Eb F# Ab Bb');
+  assert.equal(names('Mpent'), 'Db Eb F# Ab Bb');
+  assert.equal(names('min'), 'C# Eb F# G# Bb');
+  assert.equal(names('mpent'), 'C# Eb F# G# Bb');
+  assert.equal(names('hmin'), 'C# Eb F# G# Bb');
+});
+
 test('chords in A major', () => {
   const names = F.model(st({})).chords.map(c => c.name);
   assert.deepEqual(plain(names), ['A', 'Bm', 'C♯m', 'D', 'E', 'F♯m', 'G♯°']);
