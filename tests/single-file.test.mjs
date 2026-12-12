@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { buildSingle, localRefs, SINGLE } from '../scripts/build.mjs';
-import { AUDIO_SPY, DEFAULT_RUN } from './support.mjs';
+import { AUDIO_SPY, DEFAULT_RUN, pickLang } from './support.mjs';
 
 let dir, url, browser, html;
 before(async () => {
@@ -55,7 +55,7 @@ test('the single file keeps the title and description, without link preview tags
 test('opened from disk with no network, every view works in both languages', async () => {
   const { ctx, page, errors, failedFiles } = await openFile();
   for (const lang of ['en', 'fr']) {
-    await page.click(`#lang button[data-v=${lang}]`);
+    await pickLang(page, lang);
     for (const v of ['map', 'run', 'one', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
       assert.ok((await page.locator('#neck g[data-s]').count()) > 20, `${lang}/${v}: neck has notes`);

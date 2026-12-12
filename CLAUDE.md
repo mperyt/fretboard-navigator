@@ -108,6 +108,7 @@ Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds b
 
 - `STR.en` and `STR.fr` in `js/strings.js` hold every visible string; both tables must always have the same keys. `L(key, {vars})` fills `{placeholders}`; `H(k)` = `L('h_'+k)` for the longer help texts.
 - Static HTML text uses `data-i="key"`, `data-i-aria`, `data-i-ph`; `applyStatic()` fills them on each `ui()`. **Never use a `data-i` attribute for anything else** (chips and chord cards use `data-ci`), or its text will be overwritten.
+- The language is chosen in the menu at the top-right corner of the header (`#langbtn` opens `#langmenu`, `role=menu` with `menuitemradio` items; arrow keys, Home/End, Escape). Languages are listed in `LANGS` in `js/app.js` (code, short text EN/FR, own name, inline SVG flag); a new language needs an entry there and a table in `STR`.
 - Note names go through `pretty()`, which follows the global `NN` (`abc` or `solf`). String labels use `strLab()`. Chord charts are always typed with letters.
 - French style used so far: run = *trait*, box = *position*, progression = *grille*, chain = *enchaînement*, root = *fondamentale*; typographic apostrophe ’ and « » quotes.
 
