@@ -46,3 +46,9 @@ export const DEFAULT_RUN = () => {
   return window.__fn.runPath(s, window.__fn.model(s)).map(n => OPEN[n[0]] + n[1]);
 };
 export const playRing = 'circle[r="18"]'; // the white ring on the note now playing
+
+// Chooses a language in the corner menu: opens it and clicks the language.
+export const pickLang = async (page, lang) => {
+  await page.click('#langbtn');
+  await page.click(`#langmenu [data-v=${lang}]`);
+};

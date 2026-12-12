@@ -9,7 +9,15 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { AUDIO_SPY, AUDIO_BLOCKED, AUDIO_HANGS, DEFAULT_RUN, STOP_WHILE_SCHEDULED, playRing } from './support.mjs';
+import {
+  AUDIO_SPY,
+  AUDIO_BLOCKED,
+  AUDIO_HANGS,
+  DEFAULT_RUN,
+  STOP_WHILE_SCHEDULED,
+  playRing,
+  pickLang,
+} from './support.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = {
@@ -62,7 +70,7 @@ test('every view renders in English and French with no raw text keys', async () 
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   for (const lang of ['en', 'fr']) {
-    await page.click(`#lang button[data-v=${lang}]`);
+    await pickLang(page, lang);
     for (const v of ['map', 'run', 'one', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
       const text = await page.evaluate(
@@ -91,7 +99,7 @@ test('the page is called Neckster, with its tagline, in English and French', asy
   const { page, errors } = await openPage(ctx);
   const seen = {};
   for (const lang of ['en', 'fr']) {
-    await page.click(`#lang button[data-v=${lang}]`);
+    await pickLang(page, lang);
     seen[lang] = await page.evaluate(() => ({
       h1: document.querySelector('h1').textContent,
       tagline: document.querySelector('.tagline').textContent,
@@ -172,11 +180,92 @@ test('top groups and View buttons come in the new order', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   const ids = await page.$$eval('header .ctl > .grp', gs => gs.map(g => g.querySelector('.seg').id));
-  assert.deepEqual(ids, ['view', 'scale', 'tonic', 'nn', 'lang']);
+  assert.deepEqual(ids, ['view', 'scale', 'tonic', 'nn']);
   assert.deepEqual(await page.$$eval('#view button', bs => bs.map(b => b.dataset.v)), ['map', 'one', 'run', 'prog']);
   assert.equal(await page.locator('#lab').count(), 0, 'the Labels group is gone');
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test('the language menu sits at the bottom left, before the footer note, and works with mouse and keyboard', async () => {
+  for (const width of [1280, 700, 400]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+    const { page, errors } = await openPage(ctx);
+    const btn = page.locator('#langbtn'),
+      menu = page.locator('#langmenu');
+    // bottom left: the first thing in the footer, on the same line as the footer note, left of it
+    const b = await btn.boundingBox(),
+      note = await page.locator('.foot p').boundingBox(),
+      last = await page.locator('section.band').last().boundingBox();
+    assert.ok(b.height >= 44 && b.width >= 44, `${width}: button at least 44 px to tap`);
+    assert.ok(b.x <= Math.max(0.04 * width, 16), `${width}: button at the left edge`);
+    assert.ok(b.y >= last.y + last.height, `${width}: button below the rest of the page`);
+    assert.ok(b.x + b.width <= note.x, `${width}: button left of the footer note`);
+    assert.ok(Math.abs(b.y + b.height / 2 - (note.y + note.height / 2)) < note.height / 2 + 1, `${width}: same line`);
+    const fs = sel => page.$eval(sel, e => parseFloat(getComputedStyle(e).fontSize));
+    const [bf, nf] = [await fs('#langbtn'), await fs('.foot p')];
+    assert.ok(bf > nf && bf <= nf + 2, `${width}: button text a bit bigger than the note (${bf} vs ${nf})`);
+    assert.equal(await btn.innerText(), 'EN');
+    assert.equal(await btn.getAttribute('aria-label'), 'Language: English');
+    assert.equal(await btn.getAttribute('aria-haspopup'), 'menu');
+    assert.equal(await btn.getAttribute('aria-expanded'), 'false');
+    assert.equal(await menu.isVisible(), false);
+    // mouse: open, both languages listed with flag and code, the current one checked
+    await btn.click();
+    assert.equal(await btn.getAttribute('aria-expanded'), 'true');
+    assert.equal(await menu.getAttribute('role'), 'menu');
+    const items = await page.$$eval('#langmenu [role=menuitemradio]', bs =>
+      bs.map(x => [
+        x.dataset.v,
+        x.querySelector('b').textContent,
+        x.getAttribute('aria-checked'),
+        !!x.querySelector('svg.flag'),
+      ]),
+    );
+    assert.deepEqual(items, [
+      ['en', 'EN', 'true', true],
+      ['fr', 'FR', 'false', true],
+    ]);
+    for (const it of await page.$$('#langmenu [role=menuitemradio]')) {
+      const r = await it.boundingBox();
+      assert.ok(r.height >= 44, `${width}: menu item at least 44 px`);
+      assert.ok(r.x >= 0 && r.x + r.width <= width, `${width}: menu item on screen`);
+      assert.ok(r.y >= 0 && r.y + r.height <= (await btn.boundingBox()).y, `${width}: menu opens above the button`);
+    }
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'en', 'focus on the current language');
+    // a click outside closes it
+    await page.click('h1');
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await btn.getAttribute('aria-expanded'), 'false');
+    await page.click('#langbtn');
+    await page.click('#langmenu [data-v=fr]');
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await btn.innerText(), 'FR');
+    assert.equal(await btn.getAttribute('aria-label'), 'Langue : Français');
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'fr');
+    assert.equal(await page.innerText('#view button[data-v=map]'), 'Plan du manche');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).lang), 'fr');
+    // keyboard: Enter opens on the current language, arrows move (wrapping), Escape closes back on the button
+    await page.focus('#langbtn');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'fr');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'en');
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'langbtn');
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'fr', 'Escape changes nothing');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('End');
+    await page.keyboard.press('ArrowUp');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'en');
+    await page.keyboard.press('Enter');
+    assert.equal(await btn.innerText(), 'EN');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'langbtn', 'focus back on the button');
+    assert.equal(await page.locator('#langmenu [data-v=en]').getAttribute('aria-checked'), 'true');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
 });
 
 test('the Degrees switch shows degrees on the neck and keeps note names elsewhere', async () => {
@@ -204,7 +293,7 @@ test('the Degrees switch shows degrees on the neck and keeps note names elsewher
   await page.keyboard.press('Space');
   assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
   assert.ok((await dots()).includes('Do♯'));
-  await page.click('#lang button[data-v=fr]');
+  await pickLang(page, 'fr');
   assert.equal(await page.innerText('#degsw'), 'Degrés');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -289,7 +378,7 @@ test('Neck map with the box on outlines the current CAGED shape, and the arrows 
     'G shape (pattern 5)',
     'E shape (pattern 1)',
   ]);
-  await page.click('#lang button[data-v=fr]');
+  await pickLang(page, 'fr');
   assert.equal(await page.innerText('#cgname'), 'Forme de mi (motif 1)');
   assert.equal(await page.innerText('#cgfrets'), 'Cases 19 à 22');
   // minor scales name the shapes after the minor tonic (C minor, then A minor: the shape nearest frets 17-20)
@@ -350,9 +439,9 @@ test('the Box switch shows and hides the outline in Neck map and Diagonal run, e
   assert.equal(await sw.getAttribute('aria-checked'), 'true');
   assert.equal(await outline(), 1);
   assert.equal(await shown('#cgname'), true);
-  await page.click('#lang button[data-v=fr]');
+  await pickLang(page, 'fr');
   assert.equal(await page.innerText('#boxsw'), 'Position');
-  await page.click('#lang button[data-v=en]');
+  await pickLang(page, 'en');
   await sw.click();
   assert.equal(await outline(), 0);
   await page.click('#view button[data-v=map]');

@@ -63,7 +63,6 @@
     <div class="grp"><span><span data-i="scale">Scale</span><button type="button" class="tip" id="tip-scale">i</button></span><div class="seg" id="scale"></div></div>
     <div class="grp"><span><span data-i="tonic">Tonic</span></span><div class="seg" id="tonic"></div></div>
     <div class="grp"><span><span data-i="names">Note names</span><button type="button" class="tip" id="tip-nn">i</button></span><div class="row nnrow"><div class="seg" id="nn"></div><button type="button" class="sw" id="degsw" role="switch" aria-checked="false"><span class="sw-track" aria-hidden="true"><span class="sw-knob"></span></span><span data-i="lab_d">Degrees</span></button></div></div>
-    <div class="grp"><span><span data-i="lang">Language</span></span><div class="seg" id="lang"></div></div>
   </div>
 </header>
 
@@ -114,7 +113,10 @@
   </div>
 </section>
 <div id="tipbox" role="tooltip"></div>
-<p class="band foot" data-i="foot"></p>
+<footer class="band foot">
+  <div class="langwrap" id="langwrap"><button type="button" class="langbtn" id="langbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="langmenu"></button><div class="langmenu" id="langmenu" role="menu" data-i-aria="lang" hidden></div></div>
+  <p data-i="foot"></p>
+</footer>
 
 <script type="module" src="js/app.js"></script>
 <!-- web-app -->
