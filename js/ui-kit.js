@@ -44,6 +44,7 @@ function makeMenu(host) {
   };
   const open = (at = 'sel') => {
     if (!o.items.length) return;
+    typed = '';
     render();
     list.hidden = false;
     btn.setAttribute('aria-expanded', 'true');

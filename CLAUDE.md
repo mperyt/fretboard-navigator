@@ -11,6 +11,7 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `js/audio.js`: sound (Web Audio) and the lookahead scheduler used by all playback.
 - `js/app.js`: the page script: state, drawing, controls, toolbar, keyboard shortcuts, playback, tooltips.
 - `js/icons.js`: the toolbar icons, inline SVG paths copied from Material Symbols (Apache 2.0); `icon(name)` returns the `<svg>`.
+- `js/ui-kit.js`: small reusable controls (Menu, Chip), no app state; see "Building blocks".
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
 - `og-image.png`: the 1200×630 link preview picture (Open Graph, Twitter card). `scripts/og-image.mjs` remakes it from the single file (Neck map, A natural minor, frets 0–12): run `node scripts/og-image.mjs` after a visible change to the neck.
 - `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/neckster.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, link preview tags, JSON-LD, service worker). The list of site files is `SITE` in the script.
@@ -60,32 +61,55 @@ Run `npm run format` and both test suites before every push. When you change run
 
 ### Structure of the page
 
-Top to bottom: the header (title, current scale, View, Scale, Tonic, Note names with the Degrees switch, Language); in Progression the chord strip (`#stripwrap`: status line and chord cards); the toolbar (`#tbar`); the neck (`#neck`) and its legend; the panel below the neck (`#ctxband`: run start, run style, notes per string, chain; chord chart, beats per bar, presets), hidden when the view has nothing in it (Neck map, One string); then scale degrees and chords in the key; the shortcut list (`<dialog id="keys">`).
+The controls follow one scheme, in three layers:
+
+- **Header: what I study.** View, Scale, Tonic, Note names (with the Degrees switch).
+- **Toolbar: what I use while playing.** Playback, tempo, box and shape, run direction and style, pick the start, add to and play the chain.
+- **Setup panel: how the current exercise is built.** Run start and chain (Diagonal run); chord chart, beats per bar, presets (Progression).
+
+Top to bottom: the header; in Progression the chord strip (`#stripwrap`: status line and chord cards); the toolbar (`#tbar`); the setup panel (`#setup`) directly under it; the neck (`#neck`) and its legend; scale degrees and chords in the key; the footer with the language menu; the shortcut list (`<dialog id="keys">`).
 
 ### Toolbar above the neck
 
 `#tbar` (`role="toolbar"`) holds the playback and navigation controls, each once, in Material 3 style (flat, the app's colour tokens): round 44 px icon buttons with a hover/press state layer, toggle buttons (`.tb-tog`, `aria-pressed`, filled with `--sel` when on), segmented buttons (`.tb-seg`), and the red Play button. Groups (`.tb-g`) are split by thin dividers. Every control has an `aria-label` and a `data-tip` that names its key, e.g. "Play (Space)" (`L('kt', {t, k})`).
 
 - What shows: each control has `data-for` (the views it belongs to); `data-mapbox` ones (Direction, Play, Loop, Tempo) also need the box on in Neck map, `data-boxon` ones (the shape navigation `#cgnav`) need the box on in the view. `toolbar(bon)`, called by `ui()`, sets `hidden` on them and on groups left empty.
-- Per view: Neck map: Box (`#boxsw`), and with the box on ◀ shape ▶ (`#cgprev`, `#cglab`, `#cgnext`), direction (`#dir`), Play (`#play`), Loop (`#loop`), tempo (`#bpm`). One string: string 1–6 (`#str`), direction, Play, Loop, tempo. Diagonal run: Box (and ◀ shape ▶), run direction (`#rdir`), Play, Loop, tempo. Progression: Play, tempo (`#pbpm`), Click (`#pclick`), Backing (`#pback`). The keyboard button (`#keysbtn`) opens the shortcut list (hidden on touch screens and below 500 px).
-- `#play` is the one Play button: `progPlay()` in Progression, `play()` elsewhere. `syncPlay()` shows play_arrow or stop (stop while something plays in the view). The chain keeps its own Play chain button below the neck.
+- What shows (continued): `data-free` ones (the notes-per-string chip `#nps`) need the Free run style.
+- Per view: Neck map: Box (`#boxsw`), and with the box on ◀ shape ▶ (`#cgprev`, `#cglab`, `#cgnext`), direction (`#dir`), Play (`#play`), Loop (`#loop`), tempo (`#bpm`). One string: string 1–6 (`#str`), direction, Play, Loop, tempo. Diagonal run: Box (and ◀ shape ▶); the run group: run direction (`#rdir`), run style (`#rstyle`: Octave diagonal trending_up, Free gesture), in Free the notes-per-string chip (`#nps`, a Menu: Auto / 3 / 4), the pin (`#pick`, location_on, pick mode); Play, Play chain (`#cplay`, queue_music, a toggle, disabled while the chain is empty), Loop; tempo; Add this run (`#cadd`, playlist_add). Progression: Play, tempo (`#pbpm`), Click (`#pclick`), Backing (`#pback`). At the right end: the keyboard button (`#keysbtn`, opens the shortcut list; hidden on touch screens and below 500 px), then the tune button (`#setupbtn`, the setup panel; only in views that have one).
+- `#play` is the one Play button: `progPlay()` in Progression, `play()` elsewhere; it also stops the chain. `syncPlay()` shows play_arrow or stop (stop while something plays in the view) and sets `#cplay` (`aria-pressed` while the chain plays).
 - Loop, Click and Backing change `st` and save without `set()`, so they do not stop playback.
-- Widths: above 700 px Box and the shape have text labels; at 700 px and below icons only and the shape as a short name (`#cgshort`, e.g. "E 7–10"). The toolbar wraps; at 400 px it takes two lines and nothing overflows (a browser test checks 400 and 700 px).
+- Widths: above 700 px Box and the shape have text labels; at 700 px and below icons only, the shape as a short name (`#cgshort`, e.g. "E 7–10") and the notes-per-string chip as "Auto", "3" or "4". The toolbar wraps; at 500 px and below the groups dissolve (`display: contents`, no dividers) so the controls flow. At 400 px it takes two lines (three in Diagonal run with the box on) and nothing overflows (a browser test checks 400 and 700 px).
 - Icons: `[data-ic="name"]` placeholders in `index.html` are replaced by `icon(name)` once at start; `seg()` buttons use `icon()` directly. To add an icon, copy the `d` path of the Rounded 24 px SVG (fill 1 for play and stop) from https://github.com/google/material-design-icons (`symbols/web/<name>/materialsymbolsrounded/`) into `P` in `js/icons.js`. Material Symbols has no metronome: Click uses `av_timer`. No icon font, so the single file works offline.
+
+### Setup panel
+
+`#setup` (`role="region"`) sits directly under the toolbar: a Material expansion panel opened and closed by the tune button (`#setupbtn`, `aria-expanded`, `aria-controls="setup"`, shortcut T). Every view's setup controls live in it, in the same place: the groups in `#ctx` carry `data-for` like the toolbar; `ui()` hides `#setup` (and the tune button) when the view has none (Neck map, One string).
+
+- Open or closed per view in `st.setup` (`{ run: false }` = closed in Diagonal run; a missing view = open, the default, so older saved states load). The tune button saves without `set()` (no re-render, playback goes on).
+- `setupShow(animate)`: the height animates through `grid-template-rows` (0fr ↔ 1fr) only when the tune button is pressed (class `anim`), never on load or view change, and not with `prefers-reduced-motion`. Closed, the content is `inert` (out of the tab order). Content is clipped while it moves; once open (class `idle`) it may overflow, so menus are not cut off.
+- At 500 px and below the groups stack in one column; a browser test checks that nothing overflows at 400 and 700 px in Diagonal run and Progression.
+- Diagonal run: Run starts on (`#start`, a Menu), the note after each new root (`#b3`, pentatonic octave diagonals only), the chain (`#chain`: chips, then Clear all `#cclear`, which asks for a second click within 3 s; the hint text only while the chain is empty). Progression: chord chart, beats per bar, preset, save as (to be redesigned in step 2).
+
+### Building blocks (`js/ui-kit.js`)
+
+Small, reusable, no app state; styles in `style.css` ("Building blocks"); colour tokens only, both themes, 44 px tall.
+
+- `menu(host, {items, value, label, text, short, tip, chip, onSelect})`: turns an empty element into a button (`aria-haspopup="listbox"`, `aria-expanded`) and a list (`role="listbox"`, options with `aria-selected` and a check mark). Call it again on every render; it builds its DOM once, so focus stays on the button after a pick. Keys: ↓ ↑ Enter Space open on the selected option; ↓ ↑ Home End move; Enter or Space pick; Esc closes back on the button; a letter jumps to the next option starting with it (several letters typed quickly match more); Tab closes. A click outside closes it; it opens upwards when there is no room below. `chip: true` draws the button as a chip (toolbar); `short` is the button text at 700 px and below. Use it instead of a native `<select>` (the preset select is still native until step 2).
+- `chip({label, ic, tip, name, remove, attrs, on})`: returns the HTML of a chip: `.mk-chip` with the chip button `.mk-chip-b` (optional leading icon) and, with `remove`, a trailing × button `.mk-chip-x`. The page handles the clicks (delegation). `label` is HTML: escape user text first.
 
 ### Keyboard shortcuts
 
-One `keydown` listener in `js/app.js`. Space: Play/Stop. ← →: previous/next shape (box on). ↑ ↓: tempo by one slider step (`stepUp`/`stepDown` on the visible slider, then an `input` event). B: box. L: loop. D: Degrees. 1–6: string in One string (also by `e.code` `Digit1`–`Digit6`, for AZERTY keyboards). ?: the shortcut list (`#keys`, a modal `<dialog>`; Esc closes it, and no other shortcut acts while it is open).
+One `keydown` listener in `js/app.js`. Space: Play/Stop (whatever plays, the chain too). ← →: previous/next shape (box on). ↑ ↓: tempo by one slider step (`stepUp`/`stepDown` on the visible slider, then an `input` event). B: box. L: loop. D: Degrees. 1–6: string in One string (also by `e.code` `Digit1`–`Digit6`, for AZERTY keyboards). S: pick the run start. A: add this run. C: play or stop the chain. T: setup panel. Esc: cancels pick mode. ?: the shortcut list (`#keys`, a modal `<dialog>`; Esc closes it, and no other shortcut acts while it is open).
 
 - A key acts only when its control is shown and enabled (`shown(el)`), by clicking that control, so it does exactly what the click does.
-- Ignored in text fields, selects and the chord chart, and with Ctrl, Cmd, Alt or Meta held. On a focused button, slider or other control, Space and the arrow keys keep their usual job; elsewhere they are shortcuts, and Space never scrolls the page.
+- Ignored in text fields, selects, the chord chart and inside an open menu (the menu stops its keys), and with Ctrl, Cmd, Alt or Meta held. On a focused button, slider or other control, Space and the arrow keys keep their usual job; elsewhere they are shortcuts, and Space never scrolls the page.
 - A new shortcut: add it to the listener, to the list in `toolbar()` (`#keystab`, `ks_` texts in both languages), to the control's tooltip and `aria-keyshortcuts`, and to the README.
 
 ### State
 
 One object `st`, merged over `DEF` and saved to `localStorage` key `fretnav.v1` on each change. New settings must get a default in `DEF` so older saved states still load. `set(patch)` saves, stops playback and re-renders with `ui()`. `ui()` rebuilds controls and calls `draw()`; `draw()` only redraws the SVG neck, through `drawNeck(st)`, which takes the state to draw as an argument (during chain playback, the app state with the current run's settings from `chainOv`). Code inside `drawNeck` must use that argument, never change the app state.
 
-Views (`st.view`, buttons in this order): `map` Neck map, `one` One string, `run` Diagonal run, `prog` Progression. The settings below keep their names whatever control sets them (the toolbar moved some controls but no setting). Main settings: `t` tonic, `sc` scale, `lab` (`n` names, `d` degrees: the Degrees switch `#degsw`), `nn`, `lang`; `str`, `dir` (One string and box playback); `rdir`, `start`, `rstyle`, `b3`, `nps` (runs); `mbox`, `rbox` (box overlay on in Neck map, in Diagonal run) and `cg` (its shape, shared); `bpm`, `loop`, `chain`; `chart`, `bpb`, `pbpm`, `pclick`, `pback`, `presets`, `psel`, `chord`. Old saved states are mended on load: `add` and `pos` are dropped, and the former Box view (`view: 'pos'`) opens as Neck map with `mbox` on.
+Views (`st.view`, buttons in this order): `map` Neck map, `one` One string, `run` Diagonal run, `prog` Progression. The settings below keep their names whatever control sets them (the toolbar moved some controls but no setting). Main settings: `t` tonic, `sc` scale, `lab` (`n` names, `d` degrees: the Degrees switch `#degsw`), `nn`, `lang`; `str`, `dir` (One string and box playback); `rdir`, `start`, `rstyle`, `b3`, `nps` (runs); `mbox`, `rbox` (box overlay on in Neck map, in Diagonal run) and `cg` (its shape, shared); `bpm`, `loop`, `chain`; `chart`, `bpb`, `pbpm`, `pclick`, `pback`, `presets`, `psel`, `chord`; `setup` (setup panel open or closed per view). Pick mode (`picking`) is not saved: any `set()` ends it. Old saved states are mended on load: `add` and `pos` are dropped, and the former Box view (`view: 'pos'`) opens as Neck map with `mbox` on.
 
 ### Strings and neck geometry
 
@@ -94,6 +118,7 @@ String index 0 = high e … 5 = low E (`OPEN=[64,59,55,50,45,40]`, MIDI). Users 
 ### Run generation (Diagonal run view)
 
 - Direction `st.rdir`: `up` starts on a root on string 6 or 5 (frets 0–12); `down` starts on a root on string 1 or 2 (highest first). Switching direction picks the start equal to the previous run's last note (same position, else same pitch, else nearest).
+- The start (`st.start`, an index into `startOpts(st)`) is chosen in the Run starts on menu, or in pick mode: the pin (`#pick`, S) rings the `startOpts` roots on the neck (`data-pick` on their `<g>`) and dims the rest; a click on one sets the start and ends pick mode; other notes do nothing (no sound); Esc or the pin cancels. The legend shows how while picking.
 - **Octave diagonal** (`runOct`, `runOctDn`), after Breakthrough Guitar's guide to guitar diagonals: roots step two strings at a time in octave shapes (±2 frets, ±3 across the G–B pair). Each octave sits on two strings. Going up, the note before each new root is played on the new root's string just behind it and slides into the root (dashed line). Going down, each new root starts its string.
 - `st.b3` (pentatonics only): `root` = layout as in the guide; `next` = the note after each new root moves to the next string (up: 3 notes there, no pinky slide; down: root + 1 note, then 3). These are Maciej's preferred fingerings.
 - **Free** (`runFree`, `runFreeDn`): greedy, up to `nps` notes per string within a 5-fret span, then the next string.
@@ -142,7 +167,7 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 
 ### Service worker
 
-`sw.js`: network first for the app's own files (so updates arrive on the next online visit), cache fallback offline; Google Fonts cached on first use. If you change icons or the manifest, bump `CACHE` (`neckster-v6` → `neckster-v7`). On activate, the worker deletes every cache with another name.
+`sw.js`: network first for the app's own files (so updates arrive on the next online visit), cache fallback offline; Google Fonts cached on first use. If you change icons or the manifest, bump `CACHE` (`neckster-v7` → `neckster-v8`). On activate, the worker deletes every cache with another name.
 
 ## Conventions
 
