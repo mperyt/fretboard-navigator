@@ -31,7 +31,6 @@ const DEF = {
   sc: 'maj',
   view: 'run',
   lab: 'n',
-  add: true,
   start: 0,
   nps: 'auto',
   str: 4,
@@ -56,6 +55,7 @@ let st = Object.assign({}, DEF);
 try {
   const s = JSON.parse(localStorage.getItem('fretnav.v1') || 'null');
   if (s) st = Object.assign(st, s);
+  delete st.add; // the Added notes switch is gone: older saved states may still hold add: false
 } catch (e) {}
 const save = () => {
   try {
@@ -437,7 +437,6 @@ function drawNeck(st) {
         inN = !!(nx && nx.pcs.includes(pc) && !inC);
       if (inN) h += ring(s, f, 2, true);
       if (!d && !(pv && inC)) continue;
-      if (d && d.role === 'add' && !st.add && !inP && !inC) continue;
       let op = 1;
       if (st.view === 'run' && !inP) op = 0.22;
       if (st.view === 'one' && s !== st.str) op = 0.22;
@@ -623,15 +622,6 @@ function ui() {
     st.dir,
     v => set({ dir: v }),
   );
-  seg(
-    'add',
-    [
-      ['1', L('show')],
-      ['0', L('hide')],
-    ],
-    st.add ? '1' : '0',
-    v => set({ add: v === '1' }),
-  );
   const so = startOpts(st);
   if (st.start >= so.length) st.start = 0;
   $('start').innerHTML = so
@@ -648,7 +638,6 @@ function ui() {
   document.querySelectorAll('#ctx [data-for]').forEach(g => {
     g.style.display = g.dataset.for.split(' ').includes(st.view) ? '' : 'none';
   });
-  if (!seven) $('addwrap').style.display = 'none';
   if (st.view === 'run' && st.rstyle === 'oct') $('npswrap').style.display = 'none';
   if (st.rstyle !== 'oct' || seven) $('b3wrap').style.display = 'none';
   applyStatic();
@@ -671,7 +660,6 @@ function ui() {
       st.rstyle === 'oct' ? (st.rdir === 'down' ? H('octdn') : H('oct')) : st.rdir === 'down' ? H('freedn') : H('run'),
     b3: L(st.rdir === 'down' ? 't_b3_dn' : 't_b3_up'),
     nps: L('t_nps'),
-    add: L('t_add'),
     chart: L('t_chart'),
     chain: L('t_chain'),
     sound: L('t_sound'),
