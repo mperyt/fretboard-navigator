@@ -40,29 +40,57 @@ export function setNoteNames(v) {
   NN = v === 'solf' ? 'solf' : 'abc';
 }
 export const SOLF = { C: 'Do', D: 'Ré', E: 'Mi', F: 'Fa', G: 'Sol', A: 'La', B: 'Si' };
-export const pretty = n => (NN === 'solf' ? SOLF[n[0]] : n[0]) + n.slice(1).replace(/#/g, '♯').replace(/b/g, '♭');
+export const pretty = n =>
+  (NN === 'solf' ? SOLF[n[0]] : n[0]) +
+  n.slice(1).replace(/##/g, '𝄪').replace(/bb/g, '𝄫').replace(/#/g, '♯').replace(/b/g, '♭');
 export const prettyD = d => d.replace('b', '♭');
-export function spell(t, par) {
+// The 7 names of the parent scale (par: maj, min or hmin) of pitch class t, with the tonic spelled cand.
+function spellAs(t, par, cand) {
+  const li = LET.indexOf(cand[0]);
+  return PAR[par].map((iv, k) => {
+    const pc = (t + iv) % 12,
+      L = (li + k) % 7,
+      a = ((pc - LPC[L] + 18) % 12) - 6;
+    return LET[L] + (a > 0 ? '#'.repeat(a) : 'b'.repeat(-a));
+  });
+}
+const accs = n => n.length - 1;
+// Why spell() chose its tonic, as a list of [criterion, value] per candidate (for the tests and the PR list):
+// (1) fewest double sharps or flats in the scale, (2) fewest accidentals in the scale, (3) fewest in the
+// key signature (a pentatonic follows its parent major or natural minor key), (4) the first spelling in TON.
+export function spellScores(t, sc) {
+  const s = SC[sc];
+  return TON[t].map(cand => {
+    const names = spellAs(t, s.par, cand),
+      used = s.idx.map(i => names[i]);
+    return {
+      cand,
+      names,
+      score: [
+        used.filter(n => accs(n) > 1).length,
+        used.reduce((a, n) => a + accs(n), 0),
+        names.reduce((a, n) => a + accs(n), 0),
+      ],
+    };
+  });
+}
+// The note names of scale sc (a key of SC) on tonic t: the 7 names of its parent scale, in order.
+// Harmonic minor always keeps the tonic of natural minor (G♯ harmonic minor with F𝄪, not A♭).
+export function spell(t, sc) {
+  if (SC[sc].par === 'hmin') return spellAs(t, 'hmin', spell(t, 'min')[0]);
   let best = null;
-  for (const cand of TON[t]) {
-    const li = LET.indexOf(cand[0]);
-    let score = 0;
-    const names = [];
-    PAR[par].forEach((iv, k) => {
-      const pc = (t + iv) % 12,
-        L = (li + k) % 7,
-        a = ((pc - LPC[L] + 18) % 12) - 6;
-      score += Math.abs(a);
-      names.push(LET[L] + (a > 0 ? '#'.repeat(a) : 'b'.repeat(-a)));
-    });
-    if (!best || score < best.score) best = { score, names };
+  for (const c of spellScores(t, sc)) {
+    const k = best && c.score.findIndex((v, i) => v !== best.score[i]);
+    if (!best || (k >= 0 && c.score[k] < best.score[k])) best = c;
   }
   return best.names;
 }
+// The name of the tonic button for pitch class t in scale sc.
+export const tonicName = (t, sc) => spell(t, sc)[0];
 export function model(st) {
   const s = SC[st.sc],
     par = PAR[s.par],
-    names = spell(st.t, s.par),
+    names = spell(st.t, st.sc),
     dn = DEGN[s.par],
     deg = {};
   s.idx.forEach(i => {

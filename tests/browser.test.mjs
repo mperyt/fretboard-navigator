@@ -103,6 +103,26 @@ test('there is one Scale button for each scale in SC, in the same order', async 
   await ctx.close();
 });
 
+test('tonic buttons show one name that follows the scale', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const tonics = () => page.$$eval('#tonic button', bs => bs.map(b => b.textContent).join(' '));
+  await page.click('#scale button[data-v=maj]');
+  assert.equal(await tonics(), 'C D♭ D E♭ E F F♯ G A♭ A B♭ B');
+  await page.click('#scale button[data-v=min]');
+  assert.equal(await tonics(), 'C C♯ D E♭ E F F♯ G G♯ A B♭ B');
+  await page.click('#scale button[data-v=hmin]');
+  assert.equal(await tonics(), 'C C♯ D E♭ E F F♯ G G♯ A B♭ B', 'harmonic minor keeps the natural minor names');
+  await page.click('#tonic button[data-v="8"]');
+  assert.equal(await page.textContent('#noteline'), 'G♯  A♯  B  C♯  D♯  E  F𝄪');
+  assert.equal(
+    await page.innerText('#tonic button[aria-pressed=true]'),
+    await page.evaluate(() => document.querySelector('#now').textContent.split(' ')[0]),
+  );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('tooltips show on hover', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);

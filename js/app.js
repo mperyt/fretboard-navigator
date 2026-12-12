@@ -9,6 +9,7 @@ import {
   pretty,
   prettyD,
   spell,
+  tonicName,
   model,
   parseChord,
   parseChart,
@@ -462,7 +463,7 @@ function ui() {
   $('noteline').textContent = m.s.idx.map(i => pretty(m.names[i])).join('  ');
   seg(
     'tonic',
-    TON.map((n, i) => [i, n.map(pretty).join('/')]),
+    TON.map((n, i) => [i, pretty(tonicName(i, st.sc))]),
     st.t,
     v => set({ t: +v, start: 0, chord: -1 }),
   );
