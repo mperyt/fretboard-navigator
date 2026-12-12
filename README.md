@@ -12,6 +12,7 @@ Scales, diagonal runs, run chains and chord progressions on the guitar neck. Eng
 | `manifest.webmanifest` | Name, colours and icons used when the app is installed |
 | `sw.js` | Service worker: offline use and updates |
 | `icons/` | App icons (192 and 512 px, maskable version, Apple touch icon) |
+| `og-image.png` | The 1200×630 picture shown when a link to the app is shared; remake it with `node scripts/og-image.mjs` |
 | `scripts/build.mjs` | Builds `dist/`: the site, and the app as one file |
 | `tests/` | Automatic tests |
 | `.github/workflows/test.yml` | Checks formatting, runs the tests and builds the app on every push |

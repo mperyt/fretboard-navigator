@@ -45,6 +45,13 @@ test('the single file has no install or offline parts and refers to no other loc
   assert.doesNotMatch(html, /rel="manifest"|serviceWorker\.register|<!-- \/?web-app/);
 });
 
+test('the single file keeps the title and description, without link preview tags', () => {
+  assert.equal(SINGLE, 'neckster.html');
+  assert.match(html, /<title>Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes<\/title>/);
+  assert.match(html, /<meta name="description" content="[^"]*CAGED[^"]*">/);
+  assert.doesNotMatch(html, /property="og:|name="twitter:|application\/ld\+json/);
+});
+
 test('opened from disk with no network, every view works in both languages', async () => {
   const { ctx, page, errors, failedFiles } = await openFile();
   for (const lang of ['en', 'fr']) {
