@@ -73,91 +73,11 @@ input {
 
 /* ---------- Header: title, current scale and selectors ---------- */
 .top {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas:
-    'title lang'
-    'title cur';
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px 32px;
-  align-items: end;
-}
-.top > :first-child {
-  grid-area: title;
-}
-.cur {
-  grid-area: cur;
-}
-/* Language menu: top-right corner, a button with the flag and code; the list opens under it */
-.langwrap {
-  grid-area: lang;
-  justify-self: end;
-  align-self: start;
-  position: relative;
-}
-.langbtn,
-.langmenu button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 15px;
-  font-weight: 600;
-}
-.langbtn:hover {
-  border-color: var(--mute);
-}
-.langbtn[aria-expanded='true'] .chev {
-  transform: rotate(180deg);
-}
-.flag {
-  display: block;
-  flex: none;
-  border-radius: 2px;
-  outline: 1px solid rgba(127, 127, 127, 0.35);
-}
-.langmenu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 20;
-  min-width: 170px;
-  padding: 4px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
-}
-.langmenu[hidden] {
-  display: none;
-}
-.langmenu button {
-  width: 100%;
-  border-color: transparent;
-  background: transparent;
-  text-align: left;
-}
-.langmenu button span {
-  font-weight: 400;
-}
-.langmenu button:hover,
-.langmenu button:focus-visible {
-  background: var(--panel);
-}
-.langmenu button[aria-checked='true'] {
-  background: var(--sel);
-  color: var(--onsel);
-}
-.langmenu button[aria-checked='true'] .mute {
-  color: inherit;
-  opacity: 0.8;
+  align-items: flex-end;
+  justify-content: space-between;
 }
 h1 {
   font-size: clamp(32px, 4vw, 46px);
@@ -337,11 +257,7 @@ input[type='range'] {
 }
 @media (max-width: 600px) {
   .top {
-    grid-template-areas:
-      'title lang'
-      'cur cur';
-    gap: 0 16px;
-    align-items: start;
+    display: block;
   }
   .now,
   .noteline {
@@ -584,9 +500,90 @@ th {
   padding-left: 0;
 }
 .foot {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
   font-size: 14px;
   color: var(--mute);
   padding-top: 0;
+}
+.foot p {
+  margin: 0;
+}
+/* Language menu: bottom left, before the footer note. A small button with the flag and code
+   (44 px tall to tap, drawn small); the list opens above it. */
+.langwrap {
+  flex: none;
+  position: relative;
+  margin-left: -8px;
+}
+.langbtn,
+.langmenu button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 600;
+}
+.langbtn:hover,
+.langbtn[aria-expanded='true'] {
+  background: var(--panel);
+}
+.langbtn .flag {
+  width: auto;
+  height: 11px;
+}
+.langbtn[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+.flag {
+  display: block;
+  flex: none;
+  border-radius: 2px;
+  outline: 1px solid rgba(127, 127, 127, 0.35);
+}
+.langmenu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 4px);
+  z-index: 20;
+  min-width: 170px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+}
+.langmenu[hidden] {
+  display: none;
+}
+.langmenu button {
+  width: 100%;
+  text-align: left;
+}
+.langmenu button span {
+  font-weight: 400;
+}
+.langmenu button:hover,
+.langmenu button:focus-visible {
+  background: var(--panel);
+}
+.langmenu button[aria-checked='true'] {
+  background: var(--sel);
+  color: var(--onsel);
+}
+.langmenu button[aria-checked='true'] .mute {
+  color: inherit;
+  opacity: 0.8;
 }
 .txt {
   min-height: 44px;

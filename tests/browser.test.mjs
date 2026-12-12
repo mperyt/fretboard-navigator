@@ -187,21 +187,24 @@ test('top groups and View buttons come in the new order', async () => {
   await ctx.close();
 });
 
-test('the language menu sits in the top-right corner and works with mouse and keyboard', async () => {
+test('the language menu sits at the bottom left, before the footer note, and works with mouse and keyboard', async () => {
   for (const width of [1280, 700, 400]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 } });
     const { page, errors } = await openPage(ctx);
     const btn = page.locator('#langbtn'),
       menu = page.locator('#langmenu');
-    // top-right: the button's right edge lines up with the header's content, above the controls
+    // bottom left: the first thing in the footer, on the same line as the footer note, left of it
     const b = await btn.boundingBox(),
-      title = await page.locator('h1').boundingBox(),
-      ctl = await page.locator('header .ctl').boundingBox();
-    assert.ok(b.height >= 44 && b.width >= 44, `${width}: button at least 44 px`);
-    assert.ok(width - (b.x + b.width) <= Math.max(0.04 * width, 16) + 1, `${width}: button at the right edge`);
-    assert.ok(b.y < title.y + title.height && b.y + b.height <= ctl.y, `${width}: button at the top`);
-    assert.ok(b.x > title.x + title.width, `${width}: button right of the title`);
-    assert.ok(width - (b.x + b.width) >= 0, `${width}: no overflow`);
+      note = await page.locator('.foot p').boundingBox(),
+      last = await page.locator('section.band').last().boundingBox();
+    assert.ok(b.height >= 44 && b.width >= 44, `${width}: button at least 44 px to tap`);
+    assert.ok(b.x <= Math.max(0.04 * width, 16), `${width}: button at the left edge`);
+    assert.ok(b.y >= last.y + last.height, `${width}: button below the rest of the page`);
+    assert.ok(b.x + b.width <= note.x, `${width}: button left of the footer note`);
+    assert.ok(Math.abs(b.y + b.height / 2 - (note.y + note.height / 2)) < note.height / 2 + 1, `${width}: same line`);
+    const fs = sel => page.$eval(sel, e => parseFloat(getComputedStyle(e).fontSize));
+    const [bf, nf] = [await fs('#langbtn'), await fs('.foot p')];
+    assert.ok(bf > nf && bf <= nf + 2, `${width}: button text a bit bigger than the note (${bf} vs ${nf})`);
     assert.equal(await btn.innerText(), 'EN');
     assert.equal(await btn.getAttribute('aria-label'), 'Language: English');
     assert.equal(await btn.getAttribute('aria-haspopup'), 'menu');
@@ -227,6 +230,7 @@ test('the language menu sits in the top-right corner and works with mouse and ke
       const r = await it.boundingBox();
       assert.ok(r.height >= 44, `${width}: menu item at least 44 px`);
       assert.ok(r.x >= 0 && r.x + r.width <= width, `${width}: menu item on screen`);
+      assert.ok(r.y >= 0 && r.y + r.height <= (await btn.boundingBox()).y, `${width}: menu opens above the button`);
     }
     assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'en', 'focus on the current language');
     // a click outside closes it

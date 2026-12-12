@@ -141,7 +141,7 @@ function seg(id, items, curv, on) {
     if (b) on(b.dataset.v);
   };
 }
-// Language menu in the top-right corner: a button with the current flag and code opens a list of languages.
+// Language menu at the bottom left, before the footer note: a button with the current flag and code opens a list of languages.
 // Each language: code, short text, own name, flag (SVG; `k` keeps the clip-path ids unique on the page).
 const LANGS = [
   [
