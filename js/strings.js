@@ -74,9 +74,6 @@ export const STR = {
     stop: 'Stop',
     playchain: 'Play chain',
     loop: 'Loop',
-    added: 'Added notes',
-    show: 'Show',
-    hide: 'Hide',
     chain: 'Chain',
     addrun: 'Add this run',
     clear: 'Clear',
@@ -159,8 +156,6 @@ export const STR = {
       'Pentatonic octave diagonals only. How many notes you play on each root’s string before changing string. The top octave always starts with the root and two notes on the high string.',
     t_nps:
       'Free style only: the most notes the run plays on one string before moving to the next. Auto uses 4 for seven-note scales and 3 for pentatonics.',
-    t_add:
-      'The blue notes: what the full scale adds to its pentatonic. Hide them to see the pentatonic shape inside the scale.',
     t_chart:
       'Separate bars with |. Chords in one bar share it equally. A dot (.) holds the previous chord one more slot. Chord names like A, F#m, C#m7, E7, Bb, Dsus4 or D/F#.',
     t_chain:
@@ -239,9 +234,6 @@ export const STR = {
     stop: 'Arrêter',
     playchain: 'Jouer l’enchaînement',
     loop: 'En boucle',
-    added: 'Notes ajoutées',
-    show: 'Afficher',
-    hide: 'Masquer',
     chain: 'Enchaînement',
     addrun: 'Ajouter ce trait',
     clear: 'Effacer',
@@ -327,8 +319,6 @@ export const STR = {
       'Diagonales d’octaves pentatoniques uniquement. Le nombre de notes jouées sur la corde de chaque fondamentale avant de changer de corde. L’octave du haut commence toujours par la fondamentale et deux notes sur la corde aiguë.',
     t_nps:
       'Style libre uniquement : le nombre maximal de notes jouées sur une corde avant de passer à la suivante. Auto : 4 pour les gammes de sept notes, 3 pour les pentatoniques.',
-    t_add:
-      'Les notes bleues : ce que la gamme complète ajoute à sa pentatonique. Masquez-les pour voir la forme pentatonique dans la gamme.',
     t_chart:
       'Séparez les mesures par |. Les accords d’une même mesure se la partagent à parts égales. Un point (.) prolonge l’accord précédent d’une case. Accords en lettres, par exemple A, F#m, C#m7, E7, Bb, Dsus4 ou D/F#.',
     t_chain:

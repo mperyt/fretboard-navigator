@@ -122,6 +122,48 @@ test('tonic buttons show one name that follows the scale', async () => {
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+test('a 7-note scale shows all 7 notes in every view, even with an old saved state that hid the added notes', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('fretnav.v1', JSON.stringify({ t: 9, sc: 'maj', view: 'map', add: false }));
+    }
+  });
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await page.locator('#add, #addwrap').count(), 0, 'the Added notes switch is gone');
+  // Pitch classes of the scale notes drawn on the neck (not the grey chord notes outside the scale);
+  // bright = only those not dimmed.
+  const pcs = bright =>
+    page.$$eval(
+      '#neck g[data-s]',
+      (gs, bright) => {
+        const OPEN = [64, 59, 55, 50, 45, 40];
+        return [
+          ...new Set(
+            gs
+              .filter(g => g.querySelector('circle[r="13"]').getAttribute('fill') !== '#8f8880')
+              .filter(g => !bright || g.getAttribute('opacity') === '1')
+              .map(g => (OPEN[+g.dataset.s] + +g.dataset.f) % 12),
+          ),
+        ].sort((a, b) => a - b);
+      },
+      bright,
+    );
+  const A_MAJOR = [1, 2, 4, 6, 8, 9, 11];
+  for (const sc of ['maj', 'min', 'hmin']) {
+    await page.click(`#scale button[data-v=${sc}]`);
+    for (const v of ['map', 'one', 'pos', 'run', 'prog', 'map', 'one']) {
+      await page.click(`#view button[data-v=${v}]`);
+      const all = await pcs(false);
+      assert.equal(all.length, 7, `${sc}/${v}: 7 notes on the neck, got ${all}`);
+      if (sc === 'maj') assert.deepEqual(all, A_MAJOR);
+      if (v === 'map' || v === 'one') assert.equal((await pcs(true)).length, 7, `${sc}/${v}: 7 bright notes`);
+    }
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
 
 test('tooltips show on hover', async () => {
   const ctx = await browser.newContext();

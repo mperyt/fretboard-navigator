@@ -41,7 +41,7 @@ P.resume=function(){return new Promise(()=>{});};P.close=function(){this.__close
 
 // The default run: A major, octave diagonal, up, first start.
 export const DEFAULT_RUN = () => {
-  const s = { t: 9, sc: 'maj', view: 'run', rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', start: 0, add: true };
+  const s = { t: 9, sc: 'maj', view: 'run', rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', start: 0 };
   const OPEN = [64, 59, 55, 50, 45, 40];
   return window.__fn.runPath(s, window.__fn.model(s)).map(n => OPEN[n[0]] + n[1]);
 };
