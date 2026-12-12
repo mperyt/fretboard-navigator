@@ -1,4 +1,4 @@
-// Builds dist/: the site that GitHub Pages serves, plus a single-file version of the app.
+// Builds dist/: the site that Cloudflare Pages serves, plus a single-file version of the app.
 //
 //   node scripts/build.mjs        (or: npm run build)
 //
@@ -25,7 +25,8 @@ const SITE = ['index.html', 'style.css', 'js', 'sw.js', 'manifest.webmanifest', 
 const read = f => readFileSync(join(ROOT, f), 'utf8');
 
 function version() {
-  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  const sha = process.env.GITHUB_SHA || process.env.CF_PAGES_COMMIT_SHA;
+  if (sha) return sha.slice(0, 7);
   try {
     const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
     return git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain') ? ' with uncommitted changes' : '');
