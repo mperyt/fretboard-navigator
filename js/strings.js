@@ -15,7 +15,6 @@ export const STR = {
     v_map: 'Neck map',
     v_run: 'Diagonal run',
     v_one: 'One string',
-    v_pos: 'Box',
     v_prog: 'Progression',
     sc_maj: 'Major',
     sc_min: 'Natural minor',
@@ -76,6 +75,13 @@ export const STR = {
     cg_G: 'G',
     cg_E: 'E',
     cg_D: 'D',
+    box: 'Box',
+    t_box_map:
+      'Show the scale in one CAGED shape at a time: about four frets, the notes you reach without moving the hand. Notes outside the shape are dimmed, and Play plays the shape. Use ◀ and ▶ to move to the next shape, and see how each shape shares notes with the next one.',
+    t_box_run:
+      'Outline a CAGED shape around the run, to see which shape each part of the run passes through. The run keeps its own highlighting and Play still plays the run. ◀ and ▶ only reach the shapes the run passes through.',
+    t_cg_run:
+      'The CAGED shapes of the tonic that the run passes through, each named after the open chord shape it is built on. Use ◀ and ▶ to walk from one to the next. When you change the run, the shape moves to the nearest one the run passes through.',
     t_cg: 'The five CAGED shapes of the tonic, each named after the open chord shape it is built on. Use ◀ and ▶ to walk along the neck from the lowest shape to the highest. Neighbouring shapes share notes.',
     listen: 'Listen',
     play: 'Play',
@@ -139,7 +145,8 @@ export const STR = {
     aria_pname: 'Preset name',
     h_runview:
       'One run across the neck at a time. Choose its direction, where it starts and its style below the neck, then press Play.',
-    h_map: 'Every note of the scale from the nut to fret 22. Find the red roots first, then the shapes around them.',
+    h_map:
+      'Every note of the scale from the nut to fret 22. Find the red roots first, then the shapes around them. Turn on Box to see one CAGED shape at a time and play it.',
     h_octdn:
       'Octave diagonal, going down: the red roots step down the neck in octave shapes, two strings apart (three frets lower when you leave the high e or B string, two otherwise). Each new root starts its string and you play down from it, so no slides are needed until the last drop on the bottom string. Run starts on picks the top root.',
     h_freedn:
@@ -150,8 +157,6 @@ export const STR = {
       'Free: a diagonal run that climbs the neck as it goes across the strings, up to the chosen number of notes per string. Dashed lines are shifts: slide with finger 4, then carry on.',
     h_one:
       'One string only. Watch the step pattern of the scale repeat as you move along the neck, and say the note names aloud.',
-    h_pos:
-      'The scale in one CAGED shape at a time: about four frets, the notes you reach without moving the hand. Use ◀ and ▶ to move to the next shape, and see how each shape shares notes with the next one.',
     h_prog:
       'Your chords, bar by bar. Rings mark the notes of the chord now playing, and the thick ring is its root. On the last beat before a change, dashed rings show the next chord. Click a chord card to look at it while stopped.',
     t_rdir:
@@ -183,7 +188,6 @@ export const STR = {
     v_map: 'Plan du manche',
     v_run: 'Diagonale',
     v_one: 'Une corde',
-    v_pos: 'Position',
     v_prog: 'Grille',
     sc_maj: 'Majeure',
     sc_min: 'Mineure naturelle',
@@ -244,6 +248,13 @@ export const STR = {
     cg_G: 'sol',
     cg_E: 'mi',
     cg_D: 'ré',
+    box: 'Position',
+    t_box_map:
+      'Afficher la gamme dans une forme CAGED à la fois : environ quatre cases, les notes que la main atteint sans se déplacer. Les notes hors de la forme sont estompées, et le bouton Jouer fait entendre la forme. Utilisez ◀ et ▶ pour passer à la forme suivante et voyez comment chaque forme partage des notes avec la suivante.',
+    t_box_run:
+      'Entourer le trait d’une forme CAGED, pour voir dans quelle forme passe chaque partie du trait. Le trait garde sa mise en évidence et le bouton Jouer fait toujours entendre le trait. ◀ et ▶ ne vont qu’aux formes que le trait traverse.',
+    t_cg_run:
+      'Les formes CAGED de la tonique que le trait traverse, chacune nommée d’après la forme d’accord ouvert sur laquelle elle repose. Utilisez ◀ et ▶ pour passer de l’une à l’autre. Quand vous changez de trait, la forme passe à la plus proche que le trait traverse.',
     t_cg: 'Les cinq formes CAGED de la tonique, chacune nommée d’après la forme d’accord ouvert sur laquelle elle repose. Utilisez ◀ et ▶ pour parcourir le manche de la forme la plus basse à la plus haute. Deux formes voisines partagent des notes.',
     listen: 'Écouter',
     play: 'Jouer',
@@ -308,7 +319,7 @@ export const STR = {
     h_runview:
       'Un seul trait sur le manche à la fois. Choisissez son sens, son départ et son style sous le manche, puis appuyez sur Jouer.',
     h_map:
-      'Toutes les notes de la gamme, du sillet à la case 22. Repérez d’abord les fondamentales rouges, puis les formes autour.',
+      'Toutes les notes de la gamme, du sillet à la case 22. Repérez d’abord les fondamentales rouges, puis les formes autour. Activez Position pour voir une forme CAGED à la fois et la jouer.',
     h_octdn:
       'Diagonale d’octaves, en descendant : les fondamentales rouges descendent le manche en formes d’octave, deux cordes plus bas à chaque fois (trois cases plus bas quand on quitte la corde de mi aigu ou de si, deux sinon). Chaque nouvelle fondamentale commence sa corde et vous descendez à partir d’elle : aucun glissé jusqu’à la dernière descente sur la corde grave. Le départ choisit la fondamentale du haut.',
     h_freedn:
@@ -319,8 +330,6 @@ export const STR = {
       'Libre : un trait en diagonale qui monte le manche en traversant les cordes, avec au plus le nombre de notes par corde choisi. Les pointillés sont des changements de position : glissez avec le 4e doigt, puis continuez.',
     h_one:
       'Une seule corde. Observez le motif d’écarts de la gamme se répéter le long du manche, et dites le nom des notes à voix haute.',
-    h_pos:
-      'La gamme dans une forme CAGED à la fois : environ quatre cases, les notes que la main atteint sans se déplacer. Utilisez ◀ et ▶ pour passer à la forme suivante et voyez comment chaque forme partage des notes avec la suivante.',
     h_prog:
       'Vos accords, mesure par mesure. Les cercles entourent les notes de l’accord en cours, le cercle épais sa fondamentale. Au dernier temps avant un changement, des cercles en pointillés montrent l’accord suivant. Cliquez sur une carte d’accord pour l’afficher à l’arrêt.',
     t_rdir:

@@ -216,6 +216,14 @@ input[type='range'] {
   accent-color: #c0392b;
   min-height: 44px;
 }
+/* Box overlay: the switch, then the shape navigation when it is on */
+.boxrow {
+  align-items: center;
+  gap: 6px 14px;
+}
+#cgnav[hidden] {
+  display: none;
+}
 .row.cg {
   align-items: center;
   flex-wrap: nowrap;

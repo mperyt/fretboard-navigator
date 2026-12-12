@@ -218,7 +218,7 @@ test('CAGED shapes: in every window of C major pentatonic and A minor pentatonic
     [0, 'Mpent'],
     [9, 'mpent'],
   ]) {
-    const s = st({ t, sc, view: 'pos' }),
+    const s = st({ t, sc, view: 'map', mbox: true }),
       m = F.model(s);
     F.cagedWindows(t, sc).forEach(w => {
       const n = F.boxNotes(s, m, w);
@@ -228,8 +228,43 @@ test('CAGED shapes: in every window of C major pentatonic and A minor pentatonic
   }
 });
 
-test('Box view plays the notes of the chosen shape, low to high', () => {
-  const s = st({ t: 0, sc: 'Mpent', view: 'pos', cg: 3, dir: 'up' }),
+test('Neck map with the box on plays the notes of the chosen shape, low to high; with the box off, nothing', () => {
+  const s = st({ t: 0, sc: 'Mpent', view: 'map', mbox: true, cg: 3, dir: 'up' }),
     seq = F.seqFor(s, F.model(s));
   assert.equal(fmt(seq), 'E8 E10 A7 A10 D7 D10 G7 G9 B8 B10 e8 e10');
+  assert.deepEqual(F.seqFor(Object.assign({}, s, { mbox: false }), F.model(s)), []);
+});
+
+test('Diagonal run: the box may only show shapes that overlap the run, and moves to the nearest one', () => {
+  for (let t = 0; t < 12; t++)
+    for (const sc of Object.keys(F.SC))
+      for (const rdir of ['up', 'down'])
+        for (const rstyle of ['oct', 'free']) {
+          const s = st({ t, sc, view: 'run', rdir, rstyle }),
+            m = F.model(s),
+            w = F.cagedWindows(t, sc),
+            r = F.runPath(s, m),
+            lo = Math.min(...r.map(n => n[1])),
+            hi = Math.max(...r.map(n => n[1])),
+            ok = F.boxAllowed(s, m);
+          assert.ok(ok.length > 0, `${t} ${sc} ${rdir} ${rstyle}: some shape overlaps the run`);
+          w.forEach((x, i) => assert.equal(ok.includes(i), x.lo <= hi && x.hi >= lo));
+          for (let cg = 0; cg < w.length; cg++) {
+            const f = F.boxFit(Object.assign({}, s, { cg }), m);
+            assert.ok(ok.includes(f));
+            if (ok.includes(cg)) assert.equal(f, cg, 'an allowed shape stays');
+            else if (ok.some(j => w[j].shape === w[cg].shape))
+              assert.equal(w[f].shape, w[cg].shape, 'the same shape letter when it can');
+          }
+        }
+  // Neck map allows every shape
+  const s = st({ t: 9, sc: 'maj', view: 'map' });
+  assert.equal(F.boxAllowed(s, F.model(s)).length, F.cagedWindows(9, 'maj').length);
+  // A major octave diagonal up from the first start covers frets 5 to 17: every shape up to G 14-17 overlaps it,
+  // and the D shape at 18-22 moves down to the D shape at 6-10
+  const a = st({ t: 9, sc: 'maj', view: 'run' }),
+    am = F.model(a),
+    win = i => F.cagedWindows(9, 'maj').map(x => x.shape + x.lo + '-' + x.hi)[i];
+  assert.deepEqual(F.boxAllowed(a, am).map(win), ['G2-5', 'E4-7', 'D6-10', 'C9-12', 'A11-14', 'G14-17', 'E16-19']);
+  assert.equal(win(F.boxFit(Object.assign({}, a, { cg: 7 }), am)), 'D6-10');
 });

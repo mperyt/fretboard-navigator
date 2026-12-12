@@ -24,6 +24,8 @@ import {
   boxWin,
   boxIdx,
   boxNotes,
+  boxAllowed,
+  boxFit,
 } from './music.js';
 import { STR } from './strings.js';
 import { pluck, clickAt, backAt, startScheduler, setOnBlocked } from './audio.js';
@@ -32,6 +34,8 @@ globalThis.__fn = {
   cagedWindows,
   boxWin,
   boxNotes,
+  boxAllowed,
+  boxFit,
   runOctDn,
   runFreeDn,
   spell,
@@ -54,6 +58,8 @@ const DEF = {
   nps: 'auto',
   str: 4,
   cg: 0,
+  mbox: false,
+  rbox: false,
   dir: 'up',
   bpm: 72,
   chord: -1,
@@ -77,6 +83,7 @@ try {
   delete st.add; // the Added notes switch is gone: older saved states may still hold add: false
 } catch (e) {}
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
+if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
 const save = () => {
   try {
     localStorage.setItem('fretnav.v1', JSON.stringify(st));
@@ -135,7 +142,7 @@ function seg(id, items, curv, on) {
   };
 }
 function set(p) {
-  // A new tonic or scale keeps the Box view near the same frets: the shape whose window starts closest.
+  // A new tonic or scale keeps the box near the same frets: the shape whose window starts closest.
   if (('t' in p || 'sc' in p) && !('cg' in p)) {
     const lo = boxWin(st).lo,
       w = cagedWindows(p.t ?? st.t, p.sc ?? st.sc);
@@ -401,6 +408,7 @@ function markChain() {
     .querySelectorAll('#chain .chip')
     .forEach(c => c.classList.toggle('on', mode === 'chain' && +c.dataset.ci === curCi));
 }
+const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox && mode !== 'chain');
 // Redraws the neck. During chain playback, the run being played has its own key, scale and run settings (chainOv).
 function draw() {
   drawNeck(chainOv ? Object.assign({}, st, chainOv) : st);
@@ -415,7 +423,9 @@ function drawNeck(st) {
   const fx = f => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FW),
     sy = s => Y0 + s * SP;
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
-  const BW = st.view === 'pos' ? boxWin(st) : null,
+  // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline,
+  // and it is hidden during chain playback (the run changes under it).
+  const BW = boxOn(st) ? boxWin(st) : null,
     inBox = new Set();
   if (BW) {
     // One outline around the shape's notes: on each string a band from its lowest to its highest note, half a fret
@@ -489,7 +499,7 @@ function drawNeck(st) {
       let op = 1;
       if (st.view === 'run' && !inP) op = 0.22;
       if (st.view === 'one' && s !== st.str) op = 0.22;
-      if (BW && !inBox.has(k)) op = 0.22;
+      if (BW && st.view === 'map' && !inBox.has(k)) op = 0.22;
       if (pv && ch && !inC) op = 0.4;
       const c = d ? COL[d.role] : ['#8f8880', '#ffffff'];
       const lab = d ? (st.lab === 'n' ? pretty(d.name) : prettyD(d.dn)) : ch.nm[pc] || '';
@@ -525,7 +535,6 @@ function ui() {
     [
       ['map', L('v_map'), H('map')],
       ['one', L('v_one'), H('one')],
-      ['pos', L('v_pos'), H('pos')],
       ['run', L('v_run'), H('runview')],
       ['prog', L('v_prog'), H('prog')],
     ],
@@ -674,19 +683,31 @@ function ui() {
         `<option value="${i}"${i === st.start ? ' selected' : ''}>${esc(L('startopt', { n: pretty(m.names[0]), s: o[0] + 1, f: o[1] }))}</option>`,
     )
     .join('');
-  const cws = cagedWindows(st.t, st.sc),
-    cw = boxWin(st),
-    ci = boxIdx(st);
+  // The box overlay: one switch per view (st.mbox, st.rbox), one shape for both (st.cg). In Diagonal run only the
+  // shapes that overlap the run are allowed: when the run changes, the shape moves to the nearest allowed one.
+  const bon = st.view === 'run' ? st.rbox : st.mbox,
+    bsw = $('boxsw');
+  if (st.view === 'run' && st.rbox) st.cg = boxFit(st, m);
+  bsw.setAttribute('aria-checked', String(!!bon));
+  bsw.dataset.tip = L(st.view === 'run' ? 't_box_run' : 't_box_map');
+  bsw.onclick = () => set(st.view === 'run' ? { rbox: !st.rbox } : { mbox: !st.mbox });
+  $('cgnav').hidden = !bon;
+  const cw = boxWin(st),
+    ci = boxIdx(st),
+    ok = boxAllowed(st, m);
   $('cgname').textContent = L('cgname', { s: L('cg_' + cw.shape), p: cw.pat });
   $('cgfrets').textContent = L('cgfrets', { a: cw.lo, b: cw.hi });
-  $('cgprev').disabled = ci <= 0;
-  $('cgnext').disabled = ci >= cws.length - 1;
+  $('cgprev').disabled = !ok.some(j => j < ci);
+  $('cgnext').disabled = !ok.some(j => j > ci);
   $('bpm').value = st.bpm;
   $('bpmv').textContent = st.bpm;
   document.querySelectorAll('#ctx [data-for]').forEach(g => {
     g.style.display = g.dataset.for.split(' ').includes(st.view) ? '' : 'none';
   });
   if (st.view === 'run' && st.rstyle === 'oct') $('npswrap').style.display = 'none';
+  // Neck map plays the shape: its playback controls show only with the box on
+  if (st.view === 'map' && !st.mbox)
+    document.querySelectorAll('#ctx [data-mapbox]').forEach(g => (g.style.display = 'none'));
   if (st.rstyle !== 'oct' || seven) $('b3wrap').style.display = 'none';
   applyStatic();
   if (!clearArmed) $('cclear').textContent = L('clear');
@@ -708,7 +729,7 @@ function ui() {
       st.rstyle === 'oct' ? (st.rdir === 'down' ? H('octdn') : H('oct')) : st.rdir === 'down' ? H('freedn') : H('run'),
     b3: L(st.rdir === 'down' ? 't_b3_dn' : 't_b3_up'),
     nps: L('t_nps'),
-    cg: L('t_cg'),
+    cg: L(st.view === 'run' ? 't_cg_run' : 't_cg'),
     chart: L('t_chart'),
     chain: L('t_chain'),
     sound: L('t_sound'),
@@ -761,12 +782,19 @@ function showBox() {
   if (r.left < w.left || r.right > w.right)
     wrap.scrollBy({ left: r.left + r.width / 2 - (w.left + w.width / 2), behavior: 'smooth' });
 }
+// ◀ ▶ go to the previous or next allowed shape.
 $('cgprev').onclick = () => {
-  set({ cg: Math.max(0, boxIdx(st) - 1) });
+  const i = boxIdx(st),
+    ok = boxAllowed(st, model(st)).filter(j => j < i);
+  if (!ok.length) return;
+  set({ cg: ok[ok.length - 1] });
   showBox();
 };
 $('cgnext').onclick = () => {
-  set({ cg: boxIdx(st) + 1 });
+  const i = boxIdx(st),
+    ok = boxAllowed(st, model(st)).find(j => j > i);
+  if (ok == null) return;
+  set({ cg: ok });
   showBox();
 };
 $('bpm').oninput = e => {
