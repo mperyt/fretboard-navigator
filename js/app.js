@@ -476,9 +476,9 @@ function ui() {
     'view',
     [
       ['map', L('v_map'), H('map')],
-      ['run', L('v_run'), H('runview')],
       ['one', L('v_one'), H('one')],
       ['pos', L('v_pos'), H('pos')],
+      ['run', L('v_run'), H('runview')],
       ['prog', L('v_prog'), H('prog')],
     ],
     st.view,
@@ -531,15 +531,10 @@ function ui() {
     : `<option value="-1">${esc(L('nopresets'))}</option>`;
   $('stripwrap').style.display = st.view === 'prog' ? '' : 'none';
   renderStrip();
-  seg(
-    'lab',
-    [
-      ['n', L('lab_n'), L('t_lab_n')],
-      ['d', L('lab_d'), L('t_lab_d')],
-    ],
-    st.lab,
-    v => set({ lab: v }),
-  );
+  const deg = $('degsw');
+  deg.setAttribute('aria-checked', String(st.lab === 'd'));
+  deg.dataset.tip = L('t_lab_d');
+  deg.onclick = () => set({ lab: st.lab === 'd' ? 'n' : 'd' });
   seg(
     'nps',
     [

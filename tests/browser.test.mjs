@@ -86,6 +86,54 @@ test('every view renders in English and French with no raw text keys', async () 
   await ctx.close();
 });
 
+test('top groups and View buttons come in the new order', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const ids = await page.$$eval('header .ctl > .grp', gs => gs.map(g => g.querySelector('.seg').id));
+  assert.deepEqual(ids, ['view', 'scale', 'tonic', 'nn', 'lang']);
+  assert.deepEqual(await page.$$eval('#view button', bs => bs.map(b => b.dataset.v)), [
+    'map',
+    'one',
+    'pos',
+    'run',
+    'prog',
+  ]);
+  assert.equal(await page.locator('#lab').count(), 0, 'the Labels group is gone');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the Degrees switch shows degrees on the neck and keeps note names elsewhere', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const sw = page.locator('#degsw');
+  assert.equal(await sw.getAttribute('role'), 'switch');
+  assert.equal(await sw.getAttribute('aria-checked'), 'false');
+  assert.ok((await sw.boundingBox()).height >= 44, 'switch is at least 44 px tall');
+  assert.ok((await sw.getAttribute('data-tip')).length > 10, 'switch has a tooltip');
+  const dots = () => page.$$eval('#neck g[data-s] text', ts => [...new Set(ts.map(t => t.textContent))].sort());
+  const line = await page.innerText('#noteline');
+  assert.deepEqual(await dots(), ['A', 'B', 'C♯', 'D', 'E', 'F♯', 'G♯']);
+  await sw.click();
+  assert.equal(await sw.getAttribute('aria-checked'), 'true');
+  assert.deepEqual(await dots(), ['1', '2', '3', '4', '5', '6', '7']);
+  assert.equal(await page.innerText('#noteline'), line, 'note line keeps note names');
+  assert.match(await page.innerText('#now'), /^A /);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).lab), 'd');
+  await page.click('#nn button[data-v=solf]');
+  assert.deepEqual(await dots(), ['1', '2', '3', '4', '5', '6', '7'], 'degrees stay on in solfège');
+  assert.match(await page.innerText('#noteline'), /Do♯/);
+  // keyboard: focus the switch and press Space to turn it off
+  await page.focus('#degsw');
+  await page.keyboard.press('Space');
+  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  assert.ok((await dots()).includes('Do♯'));
+  await page.click('#lang button[data-v=fr]');
+  assert.equal(await page.innerText('#degsw'), 'Degrés');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('there is one Scale button for each scale in SC, in the same order', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
