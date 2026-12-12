@@ -70,6 +70,25 @@ test('opened from disk with no network, every view works in both languages', asy
   await ctx.close();
 });
 
+test('opened from disk, the toolbar icons render', async () => {
+  const { ctx, page, errors } = await openFile();
+  for (const v of ['map', 'one', 'run', 'prog']) {
+    await page.click(`#view button[data-v=${v}]`);
+    const icons = await page.$$eval('#tbar button:not([hidden]) svg.ic path', ps =>
+      ps
+        .filter(p => p.getClientRects().length)
+        .map(p => {
+          const r = p.getBoundingClientRect();
+          return { d: p.getAttribute('d').length, w: r.width, h: r.height };
+        }),
+    );
+    assert.ok(icons.length >= 2, `${v}: icons in the toolbar`);
+    for (const i of icons) assert.ok(i.d > 20 && i.w > 8 && i.h > 8, `${v}: an icon is drawn`);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('opened from disk, a run plays in time and the progression counts in', async () => {
   const { ctx, page, errors } = await openFile();
   await page.click('#view button[data-v=run]');
@@ -77,17 +96,19 @@ test('opened from disk, a run plays in time and the progression counts in', asyn
   await page.dispatchEvent('#bpm', 'input');
   const expected = await page.evaluate(DEFAULT_RUN);
   await page.click('#play');
-  await page.waitForFunction(() => document.getElementById('play').textContent === 'Play', null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play', null, {
+    timeout: 15000,
+  });
   const { notes, times } = await page.evaluate(() => ({ notes: window.__notes, times: window.__times }));
   assert.deepEqual(notes, expected);
   for (let i = 1; i < times.length; i++)
     assert.ok(Math.abs(times[i] - times[i - 1] - 0.15) < 0.001, 'eighth notes 150 ms apart');
   await page.click('#view button[data-v=prog]');
-  await page.click('#pplay');
+  await page.click('#play');
   await page.waitForFunction(() => /Bar|Mesure/.test(document.getElementById('pstat').textContent), null, {
     timeout: 8000,
   });
-  await page.click('#pplay');
+  await page.click('#play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

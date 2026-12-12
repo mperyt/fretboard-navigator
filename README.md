@@ -8,7 +8,7 @@ Scales, diagonal runs, run chains and chord progressions on the guitar neck. Eng
 |---|---|
 | `index.html` | The page |
 | `style.css` | Styles |
-| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), page (`app.js`) |
+| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), toolbar icons (`icons.js`), page (`app.js`) |
 | `manifest.webmanifest` | Name, colours and icons used when the app is installed |
 | `sw.js` | Service worker: offline use and updates |
 | `icons/` | App icons (192 and 512 px, maskable version, Apple touch icon) |
@@ -16,6 +16,27 @@ Scales, diagonal runs, run chains and chord progressions on the guitar neck. Eng
 | `scripts/build.mjs` | Builds `dist/`: the site, and the app as one file |
 | `tests/` | Automatic tests |
 | `.github/workflows/test.yml` | Checks formatting, runs the tests and builds the app on every push |
+
+## Keyboard shortcuts
+
+On a computer, the toolbar above the neck can be driven from the keyboard. Press **?** in the app to see this list.
+
+| Key | Does |
+|---|---|
+| Space | Play or stop |
+| ← → | Previous or next shape, with Box on |
+| ↑ ↓ | Tempo faster or slower |
+| B | Box on or off (Neck map, Diagonal run) |
+| L | Loop on or off |
+| D | Degrees on or off |
+| 1 … 6 | Choose the string (One string) |
+| ? | Show the list of shortcuts; Esc closes it |
+
+A key works only when its control is shown in the current view. Keys are ignored while you type in a text field (such as the chord chart) and when Ctrl, Cmd, Alt or Meta is held. When a button or slider has the focus, Space and the arrow keys keep their usual job for it.
+
+## Credits
+
+Toolbar icons: [Material Symbols](https://github.com/google/material-design-icons) by Google, Apache License 2.0 (paths copied into `js/icons.js`).
 
 ## Hosting
 
