@@ -1,4 +1,4 @@
-/* Fretboard navigator styles. Sections follow the order of the page. */
+/* Neckster styles. Sections follow the order of the page. */
 
 /* ---------- Shared tokens and base styles ---------- */
 /* VOICE everyday practice tool, calm and exact
@@ -81,6 +81,11 @@ input {
 }
 h1 {
   font-size: clamp(32px, 4vw, 46px);
+}
+.tagline {
+  margin: 4px 0 0;
+  font-size: 17px;
+  color: var(--mute);
 }
 .now {
   font-family: 'Barlow Semi Condensed', Barlow, sans-serif;

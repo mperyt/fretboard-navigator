@@ -86,6 +86,88 @@ test('every view renders in English and French with no raw text keys', async () 
   await ctx.close();
 });
 
+test('the page is called Neckster, with its tagline, in English and French', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const seen = {};
+  for (const lang of ['en', 'fr']) {
+    await page.click(`#lang button[data-v=${lang}]`);
+    seen[lang] = await page.evaluate(() => ({
+      h1: document.querySelector('h1').textContent,
+      tagline: document.querySelector('.tagline').textContent,
+      title: document.title,
+    }));
+  }
+  assert.deepEqual(seen, {
+    en: {
+      h1: 'Neckster',
+      tagline: 'Guitar fretboard trainer',
+      title: 'Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes',
+    },
+    fr: {
+      h1: 'Neckster',
+      tagline: 'Entraîneur de manche de guitare',
+      title: 'Neckster – entraîneur de manche de guitare : gammes, traits en diagonale, positions CAGED',
+    },
+  });
+  const text = await page.evaluate(() => document.documentElement.outerHTML);
+  assert.doesNotMatch(text, /fretboard navigator|navigateur de manche|fretwizz/i);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the hosted page describes the app: title, description, link preview tags and JSON-LD', async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  // as a link preview robot sees it: the HTML as served, before any script runs
+  await page.route(/\.js$/, r => r.abort());
+  await page.goto(base);
+  const head = await page.evaluate(() => {
+    const meta = {};
+    for (const m of document.querySelectorAll('meta[property], meta[name]'))
+      meta[m.getAttribute('property') || m.name] = m.content;
+    return {
+      title: document.title,
+      meta,
+      ld: [...document.querySelectorAll('script[type="application/ld+json"]')].map(s => s.textContent),
+    };
+  });
+  const title = 'Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes';
+  assert.equal(head.title, title);
+  const desc = head.meta.description;
+  assert.ok(desc.length >= 120 && desc.length <= 160, `description is ${desc.length} characters`);
+  for (const w of ['scales', 'diagonal runs', 'CAGED', 'chord progressions', 'English', 'French', 'Free', 'offline'])
+    assert.ok(desc.includes(w), `description mentions ${w}`);
+  assert.equal(head.meta['og:title'], title);
+  assert.equal(head.meta['og:description'], desc);
+  assert.equal(head.meta['og:type'], 'website');
+  assert.equal(head.meta['og:url'], 'https://neckster.pages.dev/');
+  assert.equal(head.meta['og:image'], 'https://neckster.pages.dev/og-image.png');
+  assert.equal(head.meta['twitter:card'], 'summary_large_image');
+  assert.equal(head.meta['apple-mobile-web-app-title'], 'Neckster');
+  // the image is in the repository, is a PNG and is 1200×630
+  const png = await readFile(join(ROOT, new URL(head.meta['og:image']).pathname));
+  assert.equal(png.toString('latin1', 1, 4), 'PNG');
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  assert.equal([head.meta['og:image:width'], head.meta['og:image:height']].join('×'), '1200×630');
+  // JSON-LD
+  assert.equal(head.ld.length, 1);
+  const ld = JSON.parse(head.ld[0]);
+  assert.equal(ld['@context'], 'https://schema.org');
+  assert.equal(ld['@type'], 'WebApplication');
+  assert.equal(ld.name, 'Neckster');
+  assert.equal(ld.description, desc);
+  assert.equal(ld.url, 'https://neckster.pages.dev/');
+  assert.equal(ld.applicationCategory, 'MusicApplication');
+  assert.deepEqual(ld.inLanguage, ['en', 'fr']);
+  assert.equal(ld.offers['@type'], 'Offer');
+  assert.equal(Number(ld.offers.price), 0);
+  // the manifest has the name and the same description
+  const man = JSON.parse(await readFile(join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.deepEqual([man.name, man.short_name, man.description], ['Neckster', 'Neckster', desc]);
+  await ctx.close();
+});
+
 test('top groups and View buttons come in the new order', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -570,6 +652,9 @@ test('installable and works offline after the first visit', async () => {
   assert.equal(man.display, 'standalone');
   assert.ok(man.icons.some(i => i.sizes === '512x512') && man.icons.some(i => i.sizes === '192x192'));
   assert.ok(await page.evaluate(() => navigator.serviceWorker.ready.then(r => !!r.active)));
+  const cacheName = (await readFile(join(ROOT, 'sw.js'), 'utf8')).match(/const CACHE = '([^']+)'/)[1];
+  assert.match(cacheName, /^neckster-/);
+  assert.deepEqual(await page.evaluate(() => caches.keys()), [cacheName], 'one cache, under the new name');
   await page.reload();
   assert.ok(await page.evaluate(() => !!navigator.serviceWorker.controller));
   await ctx.setOffline(true);

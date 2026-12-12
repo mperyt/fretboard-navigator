@@ -1,4 +1,4 @@
-// Fretboard navigator: the page. State and settings, the neck drawing, the controls, playback and tooltips.
+// Neckster: the page. State and settings, the neck drawing, the controls, playback and tooltips.
 // Uses the music model (music.js), the texts (strings.js) and sound (audio.js).
 import {
   OPEN,
@@ -98,7 +98,7 @@ const SOLS = ['mi', 'Si', 'Sol', 'Ré', 'La', 'Mi'];
 const strLab = i => (NN === 'solf' ? SOLS[i] : SNAME[i]);
 function applyStatic() {
   document.documentElement.lang = st.lang === 'fr' ? 'fr' : 'en';
-  document.title = L('title');
+  document.title = L('doctitle');
   document.querySelectorAll('[data-i]').forEach(el => {
     el.textContent = L(el.dataset.i);
   });

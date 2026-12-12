@@ -1,7 +1,8 @@
-// Fretboard navigator: offline support.
+// Neckster: offline support.
 // The page is fetched from the network first, so a new version is picked up as soon as you are online;
 // the cached copy is used when offline. Fonts are cached the first time they load.
-const CACHE = 'fretnav-v5';
+// Renamed from fretnav-* with the move to Neckster; activate removes every other cache, old names included.
+const CACHE = 'neckster-v6';
 const CORE = [
   './',
   './index.html',
@@ -11,6 +12,7 @@ const CORE = [
   './js/audio.js',
   './js/app.js',
   './manifest.webmanifest',
+  './og-image.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',

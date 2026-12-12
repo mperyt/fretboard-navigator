@@ -1,6 +1,6 @@
-# Fretboard navigator
+# Neckster
 
-Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Scales, diagonal runs, run chains and chord progressions on a 22-fret neck. English and French UI, letter (A B C) or solfège (Do Ré Mi) note names. Static single-page app, installable (PWA), hosted on Cloudflare Pages: https://fretwizz.pages.dev
+Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Scales, diagonal runs, run chains and chord progressions on a 22-fret neck. English and French UI, letter (A B C) or solfège (Do Ré Mi) note names. Static single-page app, installable (PWA), hosted on Cloudflare Pages: https://neckster.pages.dev
 
 ## Files
 
@@ -11,20 +11,25 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `js/audio.js`: sound (Web Audio) and the lookahead scheduler used by all playback.
 - `js/app.js`: the page script: state, drawing, controls, playback, tooltips.
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
-- `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/fretboard-navigator.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, service worker). The list of site files is `SITE` in the script.
+- `og-image.png`: the 1200×630 link preview picture (Open Graph, Twitter card). `scripts/og-image.mjs` remakes it from the single file (Neck map, A natural minor, frets 0–12): run `node scripts/og-image.mjs` after a visible change to the neck.
+- `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/neckster.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, link preview tags, JSON-LD, service worker). The list of site files is `SITE` in the script.
 - `tests/logic.test.mjs`: pure music-model tests (Node only).
 - `tests/browser.test.mjs`: end-to-end tests in headless Chromium (Playwright).
 - `tests/single-file.test.mjs`: opens the single file from disk with no network.
 - `tests/support.mjs`: helpers shared by the browser tests.
 - `.github/workflows/test.yml` (workflow "Test"): on every push, checks formatting, runs all tests and builds. It does not publish anything.
 
-Hosting: Cloudflare Pages, project `fretwizz`, connected to this repository. Cloudflare builds every pushed branch itself with `npm run build` (output folder `dist`, Node 22).
+Hosting: Cloudflare Pages, project `neckster`, connected to this repository. Cloudflare builds every pushed branch itself with `npm run build` (output folder `dist`, Node 22).
 
-- `main` goes live at https://fretwizz.pages.dev once Cloudflare has built it. Deploy = merge into `main`.
-- Every other branch gets a preview at `https://<branch>.fretwizz.pages.dev`, where each `/` in the branch name becomes `-` (for example `feat/cloudflare-pages` → https://feat-cloudflare-pages.fretwizz.pages.dev).
+- `main` goes live at https://neckster.pages.dev once Cloudflare has built it. Deploy = merge into `main`.
+- Every other branch gets a preview at `https://<branch>.neckster.pages.dev`, where each `/` in the branch name becomes `-` (for example `feat/cloudflare-pages` → https://feat-cloudflare-pages.neckster.pages.dev).
 - Cloudflare does not run the tests: the Test workflow must be green on a pull request before it is merged.
 
-The live site serves the source files as they are; the single file is at https://fretwizz.pages.dev/fretboard-navigator.html.
+The live site serves the source files as they are; the single file is at https://neckster.pages.dev/neckster.html.
+
+Page metadata (in `index.html`): the `<title>` and `<meta name="description">` (kept in the single file), and inside the first web-app part the Open Graph and Twitter card tags (absolute URLs on https://neckster.pages.dev, image `og-image.png`) and a JSON-LD `WebApplication` block. The manifest `description` and the JSON-LD `description` are the same text as the meta description; keep them in step (a browser test checks it). The page title follows the language at run time (`doctitle` in `STR`); `title` is the h1 and `tagline` the line under it.
+
+The app was called Fretboard navigator and hosted at fretwizz.pages.dev until December 2026. The `localStorage` key `fretnav.v1`, the repository name and the package name keep the old name on purpose: do not rename them (saved settings, presets and chains would be lost).
 
 A new file the site needs must be added to `SITE` in `scripts/build.mjs` and to `CORE` in `sw.js`; the build stops with an error if a page refers to a local file missing from `dist/`.
 
@@ -36,12 +41,12 @@ npx playwright install chromium  # once: browser for the browser tests
 npm test                         # logic tests (fast, no browser)
 npm run test:browser             # end-to-end tests, including the single file
 npm run test:all                 # both
-npm run build                    # dist/: the site and dist/fretboard-navigator.html
+npm run build                    # dist/: the site and dist/neckster.html
 npm run format                   # format the code with Prettier (CI fails if it is not formatted)
 npm run serve                    # local preview on http://localhost:8080
 ```
 
-`index.html` no longer works opened straight from disk (browsers do not load modules from `file://`): use `npm run serve`, or open `dist/fretboard-navigator.html` after `npm run build`.
+`index.html` no longer works opened straight from disk (browsers do not load modules from `file://`): use `npm run serve`, or open `dist/neckster.html` after `npm run build`.
 
 Run `npm run format` and both test suites before every push. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
 
@@ -105,7 +110,7 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 
 ### Service worker
 
-`sw.js`: network first for the app's own files (so updates arrive on the next online visit), cache fallback offline; Google Fonts cached on first use. If you change icons or the manifest, bump `CACHE` (`fretnav-v1` → `fretnav-v2`).
+`sw.js`: network first for the app's own files (so updates arrive on the next online visit), cache fallback offline; Google Fonts cached on first use. If you change icons or the manifest, bump `CACHE` (`neckster-v6` → `neckster-v7`). On activate, the worker deletes every cache with another name.
 
 ## Conventions
 

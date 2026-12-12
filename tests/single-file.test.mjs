@@ -1,5 +1,5 @@
 // Single-file build: run with `npm run test:browser`.
-// Builds dist/fretboard-navigator.html in memory, writes it to a temporary folder and opens it from
+// Builds dist/neckster.html in memory, writes it to a temporary folder and opens it from
 // disk (file://) in headless Chromium with the network cut off, as when someone double-clicks it.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,6 +43,13 @@ test('the single file has no install or offline parts and refers to no other loc
   assert.ok(html.startsWith('<!DOCTYPE html>'));
   assert.deepEqual(localRefs(html), []);
   assert.doesNotMatch(html, /rel="manifest"|serviceWorker\.register|<!-- \/?web-app/);
+});
+
+test('the single file keeps the title and description, without link preview tags', () => {
+  assert.equal(SINGLE, 'neckster.html');
+  assert.match(html, /<title>Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes<\/title>/);
+  assert.match(html, /<meta name="description" content="[^"]*CAGED[^"]*">/);
+  assert.doesNotMatch(html, /property="og:|name="twitter:|application\/ld\+json/);
 });
 
 test('opened from disk with no network, every view works in both languages', async () => {

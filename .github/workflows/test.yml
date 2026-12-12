@@ -1,6 +1,6 @@
 # On every push: check formatting, run all tests and build dist/ (the site and the single-file app).
-# Publishing is done by Cloudflare Pages (project "fretwizz"), which builds each branch itself:
-# main goes live at https://fretwizz.pages.dev, other branches get a preview address.
+# Publishing is done by Cloudflare Pages (project "neckster"), which builds each branch itself:
+# main goes live at https://neckster.pages.dev, other branches get a preview address.
 # This workflow must be green before a pull request is merged.
 # Can also be started by hand: Actions tab → Test → Run workflow.
 name: Test

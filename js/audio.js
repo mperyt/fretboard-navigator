@@ -1,4 +1,4 @@
-// Fretboard navigator: sound. Web Audio only; it knows nothing about the page or the app's state.
+// Neckster: sound. Web Audio only; it knows nothing about the page or the app's state.
 //
 // One lookahead scheduler serves both runs and the progression: every 25 ms it asks step(time) for
 // the events due in the next 120 ms and schedules their sounds at exact audio times; on each
