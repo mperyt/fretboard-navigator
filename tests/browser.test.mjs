@@ -234,9 +234,9 @@ test('Neck map with the box on outlines the current CAGED shape, and the arrows 
   await page.click('#boxsw');
   await page.click('#scale button[data-v=Mpent]');
   await page.click('#tonic button[data-v="0"]');
-  // a new tonic keeps the shape nearest the same frets: A major's lowest shape (frets 2-5) gives C's A shape
-  assert.equal(await page.innerText('#cgname'), 'A shape (pattern 4)');
-  await page.click('#cgprev');
+  // a new tonic keeps the shape nearest the same frets: from A major's A shape at frets 0-2 (the open strings)
+  // to C's C shape at frets 0-3, the lowest one
+  assert.equal(await page.innerText('#cgname'), 'C shape (pattern 3)');
   assert.equal(await page.isDisabled('#cgprev'), true);
   const seen = [];
   for (;;) {
@@ -460,6 +460,37 @@ test('Diagonal run with the box on: the arrows only reach shapes that overlap th
   const r3 = await range(),
     now = (await page.evaluate(SHAPE)).name;
   assert.ok(overlap(r3, [now]), `the shape ${now} overlaps the new run ${r3} (was ${low})`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('turning the box on in Diagonal run picks the shape nearest the nut going up, nearest the bridge going down', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=run]');
+  // A major, octave diagonal up from the first start: frets 5 to 17
+  await page.click('#boxsw');
+  assert.equal((await page.evaluate(SHAPE)).name, 'G2-5');
+  assert.equal(await page.isDisabled('#cgprev'), true);
+  await page.click('#boxsw');
+  await page.click('#rdir button[data-v=down]');
+  await page.click('#boxsw');
+  assert.equal(await page.isDisabled('#cgnext'), true, 'the highest shape the down run reaches');
+  const top = await page.evaluate(() => {
+    const st = JSON.parse(localStorage.getItem('fretnav.v1')),
+      s = Object.assign({ t: 9, sc: 'maj', view: 'run', rstyle: 'oct', b3: 'root', nps: 'auto' }, st),
+      ok = window.__fn.boxAllowed(s, window.__fn.model(s));
+    return ok[ok.length - 1];
+  });
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).cg), top);
+  // Neck map reaches the shape at the nut, with the open strings: A major's A shape, frets 0 to 2
+  await page.click('#view button[data-v=map]');
+  await page.click('#boxsw');
+  while (!(await page.isDisabled('#cgprev'))) await page.click('#cgprev');
+  assert.equal(await page.innerText('#cgname'), 'A shape (pattern 4)');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 0 to 2');
+  const bright = await brightNotes(page);
+  for (const k of ['0-0', '1-0', '3-0', '4-0', '5-0']) assert.ok(bright.includes(k), `open string ${k} in the shape`);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

@@ -690,7 +690,13 @@ function ui() {
   if (st.view === 'run' && st.rbox) st.cg = boxFit(st, m);
   bsw.setAttribute('aria-checked', String(!!bon));
   bsw.dataset.tip = L(st.view === 'run' ? 't_box_run' : 't_box_map');
-  bsw.onclick = () => set(st.view === 'run' ? { rbox: !st.rbox } : { mbox: !st.mbox });
+  bsw.onclick = () => {
+    if (st.view !== 'run') return set({ mbox: !st.mbox });
+    if (st.rbox) return set({ rbox: false });
+    // turning the box on in Diagonal run: the allowed shape nearest the nut for an up run, nearest the bridge going down
+    const ok = boxAllowed(st, model(st));
+    set({ rbox: true, cg: st.rdir === 'down' ? ok[ok.length - 1] : ok[0] });
+  };
   $('cgnav').hidden = !bon;
   const cw = boxWin(st),
     ci = boxIdx(st),

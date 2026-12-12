@@ -203,13 +203,22 @@ test('CAGED shapes: the fret windows for C major and for A minor, lowest first',
   assert.deepEqual(win(0, 'Mpent'), C);
   const A = ['A4 0-3', 'G5 2-5', 'E1 5-8', 'D2 7-10', 'C3 9-13', 'A4 12-15', 'G5 14-17', 'E1 17-20', 'D2 19-22'];
   for (const sc of ['min', 'hmin', 'mpent']) assert.deepEqual(win(9, sc), A);
-  // another tonic moves every window by its distance from C (or from A), keeping those on frets 0..22
-  assert.deepEqual(win(4, 'maj').slice(0, 3), ['D2 1-5', 'C3 4-7', 'A4 6-9']);
+  // another tonic moves every window by its distance from C (or from A), keeping those on frets 0..22; a window
+  // that starts behind the nut is cut at fret 0 (E major: the E shape at frets -1 to 2 becomes 0 to 2)
+  assert.deepEqual(win(4, 'maj').slice(0, 4), ['E1 0-2', 'D2 1-5', 'C3 4-7', 'A4 6-9']);
+  assert.deepEqual(win(9, 'maj').slice(0, 3), ['A4 0-2', 'G5 2-5', 'E1 4-7']);
   for (let t = 0; t < 12; t++)
     for (const sc of Object.keys(F.SC)) {
       const w = F.cagedWindows(t, sc);
       assert.ok(w.every(x => x.lo >= 0 && x.hi <= F.FMAX));
       assert.deepEqual(new Set(w.map(x => x.shape)).size, 5, `${t} ${sc}: all five shapes`);
+      // every scale note on the open strings and fret 1 is in a shape
+      const s = st({ t, sc, view: 'map' }),
+        m = F.model(s),
+        boxed = new Set(w.flatMap(x => F.boxNotes(s, m, x).map(n => n[0] + '-' + n[1])));
+      for (let str = 0; str < 6; str++)
+        for (const f of [0, 1])
+          if (F.visible(s, m, str, f)) assert.ok(boxed.has(str + '-' + f), `${t} ${sc}: string ${str + 1} fret ${f}`);
     }
 });
 
@@ -260,11 +269,12 @@ test('Diagonal run: the box may only show shapes that overlap the run, and moves
   // Neck map allows every shape
   const s = st({ t: 9, sc: 'maj', view: 'map' });
   assert.equal(F.boxAllowed(s, F.model(s)).length, F.cagedWindows(9, 'maj').length);
-  // A major octave diagonal up from the first start covers frets 5 to 17: every shape up to G 14-17 overlaps it,
-  // and the D shape at 18-22 moves down to the D shape at 6-10
+  // A major octave diagonal up from the first start covers frets 5 to 17: every shape from G 2-5 to E 16-19 overlaps
+  // it, and the D shape at 18-22 moves down to the D shape at 6-10
   const a = st({ t: 9, sc: 'maj', view: 'run' }),
     am = F.model(a),
     win = i => F.cagedWindows(9, 'maj').map(x => x.shape + x.lo + '-' + x.hi)[i];
   assert.deepEqual(F.boxAllowed(a, am).map(win), ['G2-5', 'E4-7', 'D6-10', 'C9-12', 'A11-14', 'G14-17', 'E16-19']);
-  assert.equal(win(F.boxFit(Object.assign({}, a, { cg: 7 }), am)), 'D6-10');
+  assert.equal(win(8), 'D18-22');
+  assert.equal(win(F.boxFit(Object.assign({}, a, { cg: 8 }), am)), 'D6-10');
 });
