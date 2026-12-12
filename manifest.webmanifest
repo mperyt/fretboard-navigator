@@ -1,7 +1,7 @@
 {
-  "name": "Fretboard navigator",
-  "short_name": "Fretboard",
-  "description": "Scales, diagonal runs and chord progressions on the guitar neck. English and French.",
+  "name": "Neckster",
+  "short_name": "Neckster",
+  "description": "Practise scales, diagonal runs, CAGED box shapes and chord progressions on the guitar neck. English and French. Free, installable, works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

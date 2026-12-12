@@ -1,10 +1,12 @@
-// Fretboard navigator: every visible text, in English (en) and French (fr).
+// Neckster: every visible text, in English (en) and French (fr).
 // Both tables must have the same keys (a test checks this). {name} marks a value filled in by L(key, {name: ...}).
 // French style: run = trait, box = position, progression = grille, chain = enchaînement, root = fondamentale;
 // typographic apostrophe ’ and « » quotes.
 export const STR = {
   en: {
-    title: 'Fretboard navigator',
+    title: 'Neckster',
+    tagline: 'Guitar fretboard trainer',
+    doctitle: 'Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes',
     tonic: 'Tonic',
     scale: 'Scale',
     view: 'View',
@@ -170,7 +172,9 @@ export const STR = {
       'Click: a metronome with an accent on beat 1 (the count-in always clicks). Backing: a bass note and a soft chord on each chord change.',
   },
   fr: {
-    title: 'Navigateur de manche',
+    title: 'Neckster',
+    tagline: 'Entraîneur de manche de guitare',
+    doctitle: 'Neckster – entraîneur de manche de guitare : gammes, traits en diagonale, positions CAGED',
     tonic: 'Tonique',
     scale: 'Gamme',
     view: 'Vue',

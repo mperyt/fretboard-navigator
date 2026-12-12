@@ -3,15 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fretboard navigator</title>
+<title>Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes</title>
+<meta name="description" content="Practise scales, diagonal runs, CAGED box shapes and chord progressions on the guitar neck. English and French. Free, installable, works offline.">
 <meta name="theme-color" content="#3a2217">
-<!-- web-app: install and offline support; scripts/build.mjs removes this part from the single-file build -->
+<!-- web-app: install, offline support and link previews; scripts/build.mjs removes this part from the single-file build -->
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="canonical" href="https://neckster.pages.dev/">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Fretboard">
+<meta name="apple-mobile-web-app-title" content="Neckster">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Neckster">
+<meta property="og:title" content="Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes">
+<meta property="og:description" content="Practise scales, diagonal runs, CAGED box shapes and chord progressions on the guitar neck. English and French. Free, installable, works offline.">
+<meta property="og:url" content="https://neckster.pages.dev/">
+<meta property="og:image" content="https://neckster.pages.dev/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Neckster guitar neck showing the notes of a scale">
+<meta property="og:locale" content="en_GB">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes">
+<meta name="twitter:description" content="Practise scales, diagonal runs, CAGED box shapes and chord progressions on the guitar neck. English and French. Free, installable, works offline.">
+<meta name="twitter:image" content="https://neckster.pages.dev/og-image.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Neckster",
+  "description": "Practise scales, diagonal runs, CAGED box shapes and chord progressions on the guitar neck. English and French. Free, installable, works offline.",
+  "url": "https://neckster.pages.dev/",
+  "image": "https://neckster.pages.dev/og-image.png",
+  "applicationCategory": "MusicApplication",
+  "operatingSystem": "Any (web browser)",
+  "inLanguage": ["en", "fr"],
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+}
+</script>
 <!-- /web-app -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,7 +55,7 @@
 
 <header class="band" style="padding-bottom:10px">
   <div class="top">
-    <h1 data-i="title">Fretboard navigator</h1>
+    <div><h1 data-i="title">Neckster</h1><p class="tagline" data-i="tagline">Guitar fretboard trainer</p></div>
     <div><div class="now" id="now">A major</div><div class="noteline" id="noteline">A B C♯ D E F♯ G♯</div></div>
   </div>
   <div class="ctl">

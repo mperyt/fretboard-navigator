@@ -1,5 +1,5 @@
 // Single-file build: run with `npm run test:browser`.
-// Builds dist/fretboard-navigator.html in memory, writes it to a temporary folder and opens it from
+// Builds dist/neckster.html in memory, writes it to a temporary folder and opens it from
 // disk (file://) in headless Chromium with the network cut off, as when someone double-clicks it.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';

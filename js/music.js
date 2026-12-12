@@ -1,4 +1,4 @@
-// Fretboard navigator: the music model. Pure functions, no DOM access, so the tests can import it.
+// Neckster: the music model. Pure functions, no DOM access, so the tests can import it.
 // Strings: index 0 = high e ... 5 = low E (OPEN, MIDI numbers). Frets 0..FMAX.
 export const OPEN = [64, 59, 55, 50, 45, 40],
   SNAME = ['e', 'B', 'G', 'D', 'A', 'E'];
