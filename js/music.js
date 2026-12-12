@@ -397,8 +397,7 @@ export function runPath(st, m) {
   return st.rstyle === 'free' ? runFree(st, m, s0) : runOct(st, m, s0);
 }
 export function visible(st, m, s, f) {
-  const d = m.deg[(OPEN[s] + f) % 12];
-  return d && (st.add || d.role !== 'add');
+  return !!m.deg[(OPEN[s] + f) % 12];
 }
 export function seqFor(st, m) {
   let b = [];

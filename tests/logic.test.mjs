@@ -13,10 +13,7 @@ const NM = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const SN = ['e', 'B', 'G', 'D', 'A', 'E'];
 const fmt = p => p.map(n => SN[n[0]] + n[1]).join(' ');
 const st = o =>
-  Object.assign(
-    { t: 9, sc: 'maj', start: 0, rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', add: true, view: 'run' },
-    o,
-  );
+  Object.assign({ t: 9, sc: 'maj', start: 0, rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', view: 'run' }, o);
 const run = o => {
   const s = st(o);
   return F.runPath(s, F.model(s));
