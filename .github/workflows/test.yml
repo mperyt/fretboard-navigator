@@ -1,8 +1,9 @@
 # On every push: check formatting, run all tests and build dist/ (the site and the single-file app).
-# On main only, and only if everything passed: publish dist/ on GitHub Pages
-# (Settings → Pages → Source must be "GitHub Actions").
-# Can also be started by hand: Actions tab → Test and deploy → Run workflow.
-name: Test and deploy
+# Publishing is done by Cloudflare Pages (project "fretwizz"), which builds each branch itself:
+# main goes live at https://fretwizz.pages.dev, other branches get a preview address.
+# This workflow must be green before a pull request is merged.
+# Can also be started by hand: Actions tab → Test → Run workflow.
+name: Test
 
 on:
   push:
@@ -31,23 +32,3 @@ jobs:
         run: npm run test:browser
       - name: Build dist/
         run: npm run build
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
-
-  deploy:
-    needs: test-and-build
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5

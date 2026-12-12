@@ -1,6 +1,6 @@
 # Fretboard navigator
 
-Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Scales, diagonal runs, run chains and chord progressions on a 22-fret neck. English and French UI, letter (A B C) or solfège (Do Ré Mi) note names. Static single-page app, installable (PWA), hosted on GitHub Pages: https://mperyt.github.io/fretboard-navigator/
+Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Scales, diagonal runs, run chains and chord progressions on a 22-fret neck. English and French UI, letter (A B C) or solfège (Do Ré Mi) note names. Static single-page app, installable (PWA), hosted on Cloudflare Pages: https://fretwizz.pages.dev
 
 ## Files
 
@@ -16,9 +16,15 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `tests/browser.test.mjs`: end-to-end tests in headless Chromium (Playwright).
 - `tests/single-file.test.mjs`: opens the single file from disk with no network.
 - `tests/support.mjs`: helpers shared by the browser tests.
-- `.github/workflows/deploy.yml`: on every push, checks formatting, runs all tests and builds; on `main` it then deploys `dist/` to GitHub Pages.
+- `.github/workflows/test.yml` (workflow "Test"): on every push, checks formatting, runs all tests and builds. It does not publish anything.
 
-Deploy = push to `main`. GitHub Actions deploys only if every test passes (Pages source: GitHub Actions). The live site serves the source files as they are; the single file is at https://mperyt.github.io/fretboard-navigator/fretboard-navigator.html.
+Hosting: Cloudflare Pages, project `fretwizz`, connected to this repository. Cloudflare builds every pushed branch itself with `npm run build` (output folder `dist`, Node 22).
+
+- `main` goes live at https://fretwizz.pages.dev once Cloudflare has built it. Deploy = merge into `main`.
+- Every other branch gets a preview at `https://<branch>.fretwizz.pages.dev`, where each `/` in the branch name becomes `-` (for example `feat/cloudflare-pages` → https://feat-cloudflare-pages.fretwizz.pages.dev).
+- Cloudflare does not run the tests: the Test workflow must be green on a pull request before it is merged.
+
+The live site serves the source files as they are; the single file is at https://fretwizz.pages.dev/fretboard-navigator.html.
 
 A new file the site needs must be added to `SITE` in `scripts/build.mjs` and to `CORE` in `sw.js`; the build stops with an error if a page refers to a local file missing from `dist/`.
 

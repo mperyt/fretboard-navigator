@@ -88,7 +88,7 @@
 <script type="module" src="js/app.js"></script>
 <!-- web-app -->
 <script>
-// Offline support when hosted as a web app (GitHub Pages). Ignored where service workers are not allowed.
+// Offline support when hosted as a web app (Cloudflare Pages). Ignored where service workers are not allowed.
 try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{});}}catch(e){}
 </script>
 <!-- /web-app -->
