@@ -20,10 +20,28 @@ import {
   seqFor,
   setNoteNames,
   SNAME,
+  cagedWindows,
+  boxWin,
+  boxIdx,
+  boxNotes,
 } from './music.js';
 import { STR } from './strings.js';
 import { pluck, clickAt, backAt, startScheduler, setOnBlocked } from './audio.js';
-globalThis.__fn = { SC, runOctDn, runFreeDn, spell, model, runPath, seqFor, startOpts, parseChord, parseChart }; // for the browser tests
+globalThis.__fn = {
+  SC,
+  cagedWindows,
+  boxWin,
+  boxNotes,
+  runOctDn,
+  runFreeDn,
+  spell,
+  model,
+  runPath,
+  seqFor,
+  startOpts,
+  parseChord,
+  parseChart,
+}; // for the browser tests
 const CANON = 'A | E | F#m | C#m | D | A | D | E';
 const DEF = {
   lang: 'en',
@@ -35,7 +53,7 @@ const DEF = {
   start: 0,
   nps: 'auto',
   str: 4,
-  pos: 4,
+  cg: 0,
   dir: 'up',
   bpm: 72,
   chord: -1,
@@ -58,6 +76,7 @@ try {
   if (s) st = Object.assign(st, s);
   delete st.add; // the Added notes switch is gone: older saved states may still hold add: false
 } catch (e) {}
+delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 const save = () => {
   try {
     localStorage.setItem('fretnav.v1', JSON.stringify(st));
@@ -116,6 +135,16 @@ function seg(id, items, curv, on) {
   };
 }
 function set(p) {
+  // A new tonic or scale keeps the Box view near the same frets: the shape whose window starts closest.
+  if (('t' in p || 'sc' in p) && !('cg' in p)) {
+    const lo = boxWin(st).lo,
+      w = cagedWindows(p.t ?? st.t, p.sc ?? st.sc);
+    let best = 0;
+    w.forEach((x, i) => {
+      if (Math.abs(x.lo - lo) < Math.abs(w[best].lo - lo)) best = i;
+    });
+    p = Object.assign({}, p, { cg: best });
+  }
   Object.assign(st, p);
   save();
   stop();
@@ -386,10 +415,29 @@ function drawNeck(st) {
   const fx = f => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FW),
     sy = s => Y0 + s * SP;
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
-  if (st.view === 'pos') {
-    const x0 = st.pos === 0 ? NUT - 46 : NUT + (st.pos - 1) * FW;
-    const x1 = NUT + (st.pos + 4) * FW;
-    h += `<rect x="${x0}" y="${Y0 - 16}" width="${x1 - x0}" height="${5 * SP + 32}" rx="4" fill="#ffffff" fill-opacity=".14" stroke="#f5b83d" stroke-width="2"/>`;
+  const BW = st.view === 'pos' ? boxWin(st) : null,
+    inBox = new Set();
+  if (BW) {
+    // One outline around the shape's notes: on each string a band from its lowest to its highest note, half a fret
+    // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
+    const B = [];
+    boxNotes(st, m, BW).forEach(([s, f]) => {
+      inBox.add(s + '-' + f);
+      const b = B[s] || (B[s] = [f, f]);
+      b[0] = Math.min(b[0], f);
+      b[1] = Math.max(b[1], f);
+    });
+    const xl = s => (B[s][0] === 0 ? NUT - 46 : NUT + (B[s][0] - 1) * FW),
+      xr = s => NUT + B[s][1] * FW,
+      top = s => sy(s) - SP / 2,
+      ss = [0, 1, 2, 3, 4, 5].filter(s => B[s]),
+      pts = [];
+    ss.forEach(s => pts.push([xr(s), top(s)], [xr(s), top(s) + SP]));
+    ss.slice()
+      .reverse()
+      .forEach(s => pts.push([xl(s), top(s) + SP], [xl(s), top(s)]));
+    if (pts.length)
+      h += `<polygon id="boxshape" points="${pts.map(p => p.join(',')).join(' ')}" fill="#f5b83d" fill-opacity=".16" stroke="#f5b83d" stroke-width="2" stroke-linejoin="miter"/>`;
   }
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
@@ -441,7 +489,7 @@ function drawNeck(st) {
       let op = 1;
       if (st.view === 'run' && !inP) op = 0.22;
       if (st.view === 'one' && s !== st.str) op = 0.22;
-      if (st.view === 'pos' && (f < st.pos || f > st.pos + 4)) op = 0.22;
+      if (BW && !inBox.has(k)) op = 0.22;
       if (pv && ch && !inC) op = 0.4;
       const c = d ? COL[d.role] : ['#8f8880', '#ffffff'];
       const lab = d ? (st.lab === 'n' ? pretty(d.name) : prettyD(d.dn)) : ch.nm[pc] || '';
@@ -626,9 +674,13 @@ function ui() {
         `<option value="${i}"${i === st.start ? ' selected' : ''}>${esc(L('startopt', { n: pretty(m.names[0]), s: o[0] + 1, f: o[1] }))}</option>`,
     )
     .join('');
-  $('pos').value = st.pos;
-  $('posv').textContent = st.pos;
-  $('posv2').textContent = st.pos + 4;
+  const cws = cagedWindows(st.t, st.sc),
+    cw = boxWin(st),
+    ci = boxIdx(st);
+  $('cgname').textContent = L('cgname', { s: L('cg_' + cw.shape), p: cw.pat });
+  $('cgfrets').textContent = L('cgfrets', { a: cw.lo, b: cw.hi });
+  $('cgprev').disabled = ci <= 0;
+  $('cgnext').disabled = ci >= cws.length - 1;
   $('bpm').value = st.bpm;
   $('bpmv').textContent = st.bpm;
   document.querySelectorAll('#ctx [data-for]').forEach(g => {
@@ -656,6 +708,7 @@ function ui() {
       st.rstyle === 'oct' ? (st.rdir === 'down' ? H('octdn') : H('oct')) : st.rdir === 'down' ? H('freedn') : H('run'),
     b3: L(st.rdir === 'down' ? 't_b3_dn' : 't_b3_up'),
     nps: L('t_nps'),
+    cg: L('t_cg'),
     chart: L('t_chart'),
     chain: L('t_chain'),
     sound: L('t_sound'),
@@ -698,7 +751,24 @@ function ui() {
   draw();
 }
 $('start').onchange = e => set({ start: +e.target.value });
-$('pos').oninput = e => set({ pos: +e.target.value });
+// On a narrow screen the neck scrolls sideways: bring the new shape into view.
+function showBox() {
+  const el = $('boxshape'),
+    wrap = document.querySelector('.neckwrap');
+  if (!el || wrap.scrollWidth <= wrap.clientWidth) return;
+  const r = el.getBoundingClientRect(),
+    w = wrap.getBoundingClientRect();
+  if (r.left < w.left || r.right > w.right)
+    wrap.scrollBy({ left: r.left + r.width / 2 - (w.left + w.width / 2), behavior: 'smooth' });
+}
+$('cgprev').onclick = () => {
+  set({ cg: Math.max(0, boxIdx(st) - 1) });
+  showBox();
+};
+$('cgnext').onclick = () => {
+  set({ cg: boxIdx(st) + 1 });
+  showBox();
+};
 $('bpm').oninput = e => {
   st.bpm = +e.target.value;
   $('bpmv').textContent = st.bpm;
