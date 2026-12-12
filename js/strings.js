@@ -87,7 +87,8 @@ export const STR = {
     loop: 'Loop',
     chain: 'Chain',
     addrun: 'Add this run',
-    clear: 'Clear',
+    stopchain: 'Stop the chain',
+    clearall: 'Clear all runs',
     clearagain: 'Click again to clear',
     up: 'Up',
     down: 'Down',
@@ -107,15 +108,19 @@ export const STR = {
       'Play the root and one note down on the root’s string, then three notes on the next string. Example: {a}, then {b}.',
     t_up: 'From the low strings to the high e. Warm red lines.',
     t_down: 'From the high strings back to the low E. Cold blue lines.',
-    t_auto: '4 for seven-note scales, 3 for pentatonics.',
+    auto: 'Auto',
+    nps_auto: 'Auto: 4 for seven-note scales, 3 for pentatonics',
+    nps_n: '{n} notes per string',
+    nps_chip: '{n} per string',
     startopt: '{n} on string {s}, fret {f}',
-    chip: '{i}. {n} {sc} {arrow} string {s}, fret {f}, {style}',
+    chip: '{i} {arrow} {n} · str {s} · fr {f}',
+    chipdesc: 'Run {i}: {n} {sc}, {d}, from string {s}, fret {f}, {style}.',
     st_oct: 'octave diagonal',
     st_free: 'free',
-    chiptip: 'Show this run on the neck to look at or edit it.',
+    chiptip: 'Click to load it onto the neck.',
     rmrun: 'Remove run {i}',
     chainempty:
-      'No runs in the chain yet. Set up a run above and add it. Tip: add an Up run, switch to Down (it starts where the Up run ended) and add that too.',
+      'No runs in the chain yet. Set up a run and add it with the Add button in the toolbar (A). Tip: add an Up run, switch to Down (it starts where the Up run ended) and add that too.',
     pstat_idle: 'One bar of count-in, then the chart loops.',
     countin: 'Count-in: {a} of {b}',
     barbeat: 'Bar {a} of {b}, beat {c}',
@@ -141,7 +146,7 @@ export const STR = {
     aria_ptempo: 'Progression tempo',
     aria_pname: 'Preset name',
     h_runview:
-      'One run across the neck at a time. Choose its direction, where it starts and its style below the neck, then press Play.',
+      'One run across the neck at a time. Choose its direction and style in the toolbar, pick where it starts with the pin or in the setup panel, then press Play.',
     h_map:
       'Every note of the scale from the nut to fret 22. Find the red roots first, then the shapes around them. Turn on Box to see one CAGED shape at a time and play it.',
     h_octdn:
@@ -157,6 +162,7 @@ export const STR = {
     h_prog:
       'Your chords, bar by bar. Rings mark the notes of the chord now playing, and the thick ring is its root. On the last beat before a change, dashed rings show the next chord. Click a chord card to look at it while stopped.',
     t_start_up: 'Up runs start on a root on string 6 or 5, within the first 12 frets.',
+    t_start_pick: 'You can also press the pin in the toolbar (S) and click a root on the neck.',
     t_start_dn: 'Down runs start on a root on string 1 or 2, highest first.',
     t_b3_up:
       'Pentatonic octave diagonals only. Where the scale note that follows each new root goes: on the root’s string (as in the guide), or on the next string (three notes there, no pinky slide).',
@@ -167,7 +173,7 @@ export const STR = {
     t_chart:
       'Separate bars with |. Chords in one bar share it equally. A dot (.) holds the previous chord one more slot. Chord names like A, F#m, C#m7, E7, Bb, Dsus4 or D/F#.',
     t_chain:
-      'Runs played one after another. Add this run saves the run on screen (key, scale, direction, start, style). Play chain plays them in order, showing only the active run; turn on Loop, above the neck, to repeat. When a run starts on the note the previous one ended on, that note is played once. Click a run in the list to load it onto the neck.',
+      'Runs played one after another. The Add button in the toolbar (A) saves the run on screen (key, scale, direction, start, style). Play chain (C) plays them in order, showing only the active run; turn on Loop to repeat. When a run starts on the note the previous one ended on, that note is played once. Click a run here to load it onto the neck, or × to remove it.',
     tbar: 'Playback and navigation',
     kt: '{t} ({k})',
     k_space: 'Space',
@@ -178,6 +184,10 @@ export const STR = {
     t_click: 'Click: a metronome with an accent on beat 1 (the count-in always clicks).',
     t_back: 'Backing: a bass note and a soft chord on each chord change.',
     close: 'Close',
+    setup: 'Exercise setup',
+    setup_h: 'Exercise setup',
+    pick: 'Pick the start on the neck',
+    pickmsg: 'Click a ringed root to start the run there. Esc cancels.',
     keys_h: 'Keyboard shortcuts',
     ks_play: 'Play or stop',
     ks_shape: 'Previous or next shape, with Box on',
@@ -186,8 +196,12 @@ export const STR = {
     ks_loop: 'Loop on or off',
     ks_deg: 'Degrees on or off',
     ks_str: 'Choose the string (One string)',
+    ks_pick: 'Pick the run start on the neck (Diagonal run)',
+    ks_add: 'Add this run to the chain',
+    ks_chain: 'Play or stop the chain',
+    ks_setup: 'Open or close the setup panel',
     ks_help: 'Show this list',
-    ks_esc: 'Close this list',
+    ks_esc: 'Close this list or a menu; cancel picking the start',
     ks_note:
       'A shortcut works only when its control is shown, and not while you type in a text field. On a focused button or slider, Space and the arrow keys keep their usual job.',
   },
@@ -275,7 +289,8 @@ export const STR = {
     loop: 'En boucle',
     chain: 'Enchaînement',
     addrun: 'Ajouter ce trait',
-    clear: 'Effacer',
+    stopchain: 'Arrêter l’enchaînement',
+    clearall: 'Retirer tous les traits',
     clearagain: 'Cliquez à nouveau pour effacer',
     up: 'Montée',
     down: 'Descente',
@@ -295,15 +310,19 @@ export const STR = {
       'Jouez la fondamentale et une note en descendant sur sa corde, puis trois notes sur la corde suivante. Exemple : {a}, puis {b}.',
     t_up: 'Des cordes graves vers le mi aigu. Lignes rouges, chaudes.',
     t_down: 'Des cordes aiguës vers le mi grave. Lignes bleues, froides.',
-    t_auto: '4 pour les gammes de sept notes, 3 pour les pentatoniques.',
+    auto: 'Auto',
+    nps_auto: 'Auto : 4 pour les gammes de sept notes, 3 pour les pentatoniques',
+    nps_n: '{n} notes par corde',
+    nps_chip: '{n} par corde',
     startopt: '{n} sur la corde {s}, case {f}',
-    chip: '{i}. {n} {sc} {arrow} corde {s}, case {f}, {style}',
+    chip: '{i} {arrow} {n} · corde {s} · case {f}',
+    chipdesc: 'Trait {i} : {n} {sc}, en {d}, depuis la corde {s}, case {f}, {style}.',
     st_oct: 'diagonale d’octaves',
     st_free: 'libre',
-    chiptip: 'Afficher ce trait sur le manche pour le regarder ou le modifier.',
+    chiptip: 'Cliquez pour l’afficher sur le manche.',
     rmrun: 'Retirer le trait {i}',
     chainempty:
-      'L’enchaînement est vide. Réglez un trait ci-dessus et ajoutez-le. Astuce : ajoutez un trait en montée, passez en descente (il part de la note où la montée s’arrête) et ajoutez-le aussi.',
+      'L’enchaînement est vide. Réglez un trait et ajoutez-le avec le bouton Ajouter de la barre d’outils (A). Astuce : ajoutez un trait en montée, passez en descente (il part de la note où la montée s’arrête) et ajoutez-le aussi.',
     pstat_idle: 'Une mesure de décompte, puis la grille tourne en boucle.',
     countin: 'Décompte : {a} sur {b}',
     barbeat: 'Mesure {a} sur {b}, temps {c}',
@@ -329,7 +348,7 @@ export const STR = {
     aria_ptempo: 'Tempo de la grille',
     aria_pname: 'Nom du préréglage',
     h_runview:
-      'Un seul trait sur le manche à la fois. Choisissez son sens, son départ et son style sous le manche, puis appuyez sur Jouer.',
+      'Un seul trait sur le manche à la fois. Choisissez son sens et son style dans la barre d’outils, son départ avec l’épingle ou dans le panneau de réglages, puis appuyez sur Jouer.',
     h_map:
       'Toutes les notes de la gamme, du sillet à la case 22. Repérez d’abord les fondamentales rouges, puis les formes autour. Activez Position pour voir une forme CAGED à la fois et la jouer.',
     h_octdn:
@@ -345,6 +364,8 @@ export const STR = {
     h_prog:
       'Vos accords, mesure par mesure. Les cercles entourent les notes de l’accord en cours, le cercle épais sa fondamentale. Au dernier temps avant un changement, des cercles en pointillés montrent l’accord suivant. Cliquez sur une carte d’accord pour l’afficher à l’arrêt.',
     t_start_up: 'Les traits en montée partent d’une fondamentale sur la corde 6 ou 5, dans les 12 premières cases.',
+    t_start_pick:
+      'Vous pouvez aussi appuyer sur l’épingle de la barre d’outils (S) et cliquer sur une fondamentale du manche.',
     t_start_dn:
       'Les traits en descente partent d’une fondamentale sur la corde 1 ou 2, de la plus haute à la plus basse.',
     t_b3_up:
@@ -356,7 +377,7 @@ export const STR = {
     t_chart:
       'Séparez les mesures par |. Les accords d’une même mesure se la partagent à parts égales. Un point (.) prolonge l’accord précédent d’une case. Accords en lettres, par exemple A, F#m, C#m7, E7, Bb, Dsus4 ou D/F#.',
     t_chain:
-      'Des traits joués l’un après l’autre. « Ajouter ce trait » enregistre le trait affiché (tonalité, gamme, sens, départ, style). « Jouer l’enchaînement » les joue dans l’ordre en n’affichant que le trait en cours ; activez « En boucle », au-dessus du manche, pour répéter. Quand un trait commence sur la note où le précédent s’est arrêté, cette note n’est jouée qu’une fois. Cliquez sur un trait de la liste pour l’afficher sur le manche.',
+      'Des traits joués l’un après l’autre. Le bouton Ajouter de la barre d’outils (A) enregistre le trait affiché (tonalité, gamme, sens, départ, style). « Jouer l’enchaînement » (C) les joue dans l’ordre en n’affichant que le trait en cours ; activez « En boucle » pour répéter. Quand un trait commence sur la note où le précédent s’est arrêté, cette note n’est jouée qu’une fois. Cliquez sur un trait ici pour l’afficher sur le manche, ou sur × pour le retirer.',
     tbar: 'Lecture et navigation',
     kt: '{t} ({k})',
     k_space: 'Espace',
@@ -367,6 +388,10 @@ export const STR = {
     t_click: 'Clic : un métronome avec un accent sur le premier temps (le décompte clique toujours).',
     t_back: 'Accompagnement : une note de basse et un accord doux à chaque changement d’accord.',
     close: 'Fermer',
+    setup: 'Réglages de l’exercice',
+    setup_h: 'Réglages de l’exercice',
+    pick: 'Choisir le départ sur le manche',
+    pickmsg: 'Cliquez sur une fondamentale entourée pour faire partir le trait de là. Échap pour annuler.',
     keys_h: 'Raccourcis clavier',
     ks_play: 'Jouer ou arrêter',
     ks_shape: 'Forme précédente ou suivante, position activée',
@@ -375,8 +400,12 @@ export const STR = {
     ks_loop: 'Boucle activée ou non',
     ks_deg: 'Degrés affichés ou non',
     ks_str: 'Choisir la corde (Une corde)',
+    ks_pick: 'Choisir le départ du trait sur le manche (Diagonale)',
+    ks_add: 'Ajouter ce trait à l’enchaînement',
+    ks_chain: 'Jouer ou arrêter l’enchaînement',
+    ks_setup: 'Ouvrir ou fermer le panneau de réglages',
     ks_help: 'Afficher cette liste',
-    ks_esc: 'Fermer cette liste',
+    ks_esc: 'Fermer cette liste ou un menu ; annuler le choix du départ',
     ks_note:
       'Un raccourci ne fonctionne que si sa commande est affichée, et pas pendant la saisie dans un champ de texte. Sur un bouton ou un curseur sélectionné, Espace et les flèches gardent leur rôle habituel.',
   },

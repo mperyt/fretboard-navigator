@@ -17,6 +17,7 @@ import {
   STOP_WHILE_SCHEDULED,
   playRing,
   pickLang,
+  chooseStart,
 } from './support.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -534,7 +535,7 @@ test('Diagonal run with the box on: the arrows only reach shapes that overlap th
   assert.deepEqual(await range(), [5, 17]);
   assert.deepEqual(await walk(), ['G2-5', 'E4-7', 'D6-10', 'C9-12', 'A11-14', 'G14-17', 'E16-19']);
   // a run higher on the neck: the current shape (E 16-19) is still allowed and stays; the low ones are gone
-  await page.selectOption('#start', '2');
+  await chooseStart(page, 2);
   const r2 = await range();
   assert.ok(r2[0] > 5, `the run moved up the neck: ${r2}`);
   const seen2 = await walk();
@@ -543,7 +544,7 @@ test('Diagonal run with the box on: the arrows only reach shapes that overlap th
   // go to the lowest allowed shape, then make a run that no longer reaches it: the shape moves
   while (!(await page.isDisabled('#cgprev'))) await page.click('#cgprev');
   const low = (await page.evaluate(SHAPE)).name;
-  await page.selectOption('#start', '0');
+  await chooseStart(page, 0);
   await page.click('#rdir button[data-v=down]');
   const r3 = await range(),
     now = (await page.evaluate(SHAPE)).name;
@@ -687,7 +688,7 @@ test('tooltips show on hover', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');
-  await page.hover('#tip-rstyle');
+  await page.hover('#tip-start');
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tipbox')).display), 'block');
   assert.ok((await page.innerText('#tipbox')).length > 40);
   assert.deepEqual(errors, []);
@@ -700,12 +701,12 @@ test('chain of an up run and a down run loops without repeating the joining note
   await page.click('#view button[data-v=run]');
   await page.click('#scale button[data-v=mpent]');
   await page.click('#rdir button[data-v=up]');
-  await page.selectOption('#start', '0');
+  await chooseStart(page, 0);
   await page.click('#b3 button[data-v=next]');
   await page.click('#cadd');
   await page.click('#rdir button[data-v=down]'); // starts where the up run ended
   await page.click('#cadd');
-  assert.equal(await page.locator('#chain .chip').count(), 2);
+  assert.equal(await page.locator('#chain .mk-chip').count(), 2);
   await page.fill('#bpm', '200');
   await page.dispatchEvent('#bpm', 'input');
   await page.click('#loop');
@@ -1001,6 +1002,12 @@ const TOOLS = [
   'pbpm',
   'pclick',
   'pback',
+  'rstyle',
+  'nps',
+  'pick',
+  'cplay',
+  'cadd',
+  'setupbtn',
 ];
 const shownTools = page =>
   page.evaluate(ids => ids.filter(id => document.getElementById(id).getClientRects().length > 0), TOOLS);
@@ -1014,9 +1021,23 @@ test('the toolbar shows only the tools of the current view', async () => {
     map: ['boxsw'],
     mapbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'dir', 'play', 'loop', 'bpm'],
     one: ['str', 'dir', 'play', 'loop', 'bpm'],
-    run: ['boxsw', 'rdir', 'play', 'loop', 'bpm'],
-    runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'bpm'],
-    prog: ['play', 'pbpm', 'pclick', 'pback'],
+    run: ['boxsw', 'rdir', 'play', 'loop', 'bpm', 'rstyle', 'pick', 'cplay', 'cadd', 'setupbtn'],
+    runbox: [
+      'boxsw',
+      'cgprev',
+      'cgname',
+      'cgnext',
+      'rdir',
+      'play',
+      'loop',
+      'bpm',
+      'rstyle',
+      'pick',
+      'cplay',
+      'cadd',
+      'setupbtn',
+    ],
+    prog: ['play', 'pbpm', 'pclick', 'pback', 'setupbtn'],
   };
   for (const v of ['map', 'one', 'run', 'prog']) {
     await page.click(`#view button[data-v=${v}]`);
@@ -1031,10 +1052,14 @@ test('the toolbar shows only the tools of the current view', async () => {
   await page.click('#view button[data-v=run]');
   await page.click('#boxsw');
   assert.deepEqual(await shownTools(page), expect.runbox);
-  // Neck map and One string have nothing left below the neck
+  // the notes-per-string chip shows with the Free style only
+  await page.click('#rstyle button[data-v=free]');
+  assert.ok((await shownTools(page)).includes('nps'));
+  // Neck map and One string have no setup panel, and no tune button
   for (const v of ['map', 'one']) {
     await page.click(`#view button[data-v=${v}]`);
-    assert.equal(await page.isVisible('#ctxband'), false, `${v}: no empty panel`);
+    assert.equal(await page.isVisible('#setup'), false, `${v}: no empty panel`);
+    assert.equal(await page.isVisible('#setupbtn'), false, `${v}: no tune button`);
   }
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -1044,7 +1069,7 @@ test('toolbar buttons are icon buttons at least 44 px tall, with a label and a t
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   for (const lang of ['en', 'fr']) {
-    await page.click(`#lang button[data-v=${lang}]`);
+    await pickLang(page, lang);
     for (const v of ['map', 'one', 'run', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
       if (v === 'map' && (await page.getAttribute('#boxsw', 'aria-pressed')) === 'false') await page.click('#boxsw');
@@ -1071,7 +1096,7 @@ test('toolbar buttons are icon buttons at least 44 px tall, with a label and a t
   // the tooltips name the key
   await page.click('#view button[data-v=run]');
   assert.equal(await page.getAttribute('#play', 'data-tip'), 'Jouer (Espace)');
-  await page.click('#lang button[data-v=en]');
+  await pickLang(page, 'en');
   assert.equal(await page.getAttribute('#play', 'data-tip'), 'Play (Space)');
   assert.equal(await page.getAttribute('#loop', 'data-tip'), 'Loop (L)');
   assert.match(await page.getAttribute('#bpmwrap', 'data-tip'), /eighth notes \(↑ ↓\)$/);
@@ -1104,6 +1129,7 @@ test('the toolbar fits at 400 px and 700 px wide, with nothing cut off', async (
       await page.click(`#view button[data-v=${v}]`);
       if ((v === 'map' || v === 'run') && (await page.getAttribute('#boxsw', 'aria-pressed')) === 'false')
         await page.click('#boxsw');
+      if (v === 'run') await page.click('#rstyle button[data-v=free]'); // the most tools: the notes-per-string chip too
       const r = await page.evaluate(() => {
         const tb = document.getElementById('tbar'),
           box = tb.getBoundingClientRect(),
@@ -1118,7 +1144,30 @@ test('the toolbar fits at 400 px and 700 px wide, with nothing cut off', async (
       });
       assert.ok(r.sw <= r.cw, `${width}/${v}: no horizontal overflow (${r.sw} > ${r.cw})`);
       assert.deepEqual(r.out, [], `${width}/${v}: controls inside the toolbar`);
-      if (width === 400) assert.ok(r.lines <= 2, `${width}/${v}: at most two lines`);
+      // Diagonal run has the most tools: three lines at 400 px with the box on
+      if (width === 400) assert.ok(r.lines <= (v === 'run' ? 3 : 2), `${width}/${v}: ${r.lines} lines`);
+    }
+    // the setup panel (Diagonal run with a chain, Progression): nothing wider than the page
+    await page.click('#view button[data-v=run]');
+    await page.click('#cadd');
+    await page.click('#rdir button[data-v=up]');
+    await page.click('#cadd');
+    for (const v of ['run', 'prog']) {
+      await page.click(`#view button[data-v=${v}]`);
+      assert.equal(await page.isVisible('#setup'), true);
+      const r = await page.evaluate(() => {
+        const box = document.querySelector('#setup .setup-in').getBoundingClientRect(),
+          out = [...document.querySelectorAll('#setup button, #setup input, #setup select, #setup .mk-chip')]
+            .filter(el => el.getClientRects().length)
+            .filter(el => {
+              const b = el.getBoundingClientRect();
+              return b.left < box.left - 0.5 || b.right > box.right + 0.5;
+            })
+            .map(el => el.id || el.className);
+        return { page: document.documentElement.scrollWidth, w: innerWidth, out };
+      });
+      assert.ok(r.page <= r.w, `${width}/${v}: the page does not scroll sideways (${r.page} > ${r.w})`);
+      assert.deepEqual(r.out, [], `${width}/${v}: controls inside the setup panel`);
     }
     assert.deepEqual(errors, []);
     await ctx.close();
@@ -1272,7 +1321,7 @@ test('? opens the list of shortcuts in the current language, Esc closes it', asy
   assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
   await page.keyboard.press('Escape');
   assert.equal(await open(), false);
-  await page.click('#lang button[data-v=fr]');
+  await pickLang(page, 'fr');
   await unfocus(page);
   await page.keyboard.press('?');
   assert.equal(await page.innerText('#keysh'), 'Raccourcis clavier');

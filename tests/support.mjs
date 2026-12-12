@@ -52,3 +52,9 @@ export const pickLang = async (page, lang) => {
   await page.click('#langbtn');
   await page.click(`#langmenu [data-v=${lang}]`);
 };
+
+// Chooses the run start by its place in the "Run starts on" menu (0 = first).
+export const chooseStart = async (page, i) => {
+  await page.click('#start .mk-mbtn');
+  await page.click(`#start [role=option]:nth-child(${i + 1})`);
+};

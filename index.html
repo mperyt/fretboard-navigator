@@ -83,9 +83,13 @@
   <div class="tb-g">
     <div class="tb-seg" id="dir" role="group" data-for="one map" data-mapbox data-i-aria="dir"></div>
     <div class="tb-seg" id="rdir" role="group" data-for="run" data-i-aria="dir"></div>
+    <div class="tb-seg" id="rstyle" role="group" data-for="run" data-i-aria="rstyle"></div>
+    <div id="nps" data-for="run" data-free></div>
+    <button type="button" class="tb-btn tb-tog" id="pick" data-for="run" aria-pressed="false" aria-keyshortcuts="S"><span data-ic="location_on"></span></button>
   </div>
   <div class="tb-g">
     <button type="button" class="tb-btn tb-play" id="play" data-for="run one map prog" data-mapbox aria-keyshortcuts="Space"></button>
+    <button type="button" class="tb-btn tb-tog" id="cplay" data-for="run" aria-pressed="false" aria-keyshortcuts="C"><span data-ic="queue_music"></span></button>
     <button type="button" class="tb-btn tb-tog" id="loop" data-for="run one map" data-mapbox aria-pressed="false" aria-keyshortcuts="L"><span data-ic="repeat"></span></button>
   </div>
   <div class="tb-g">
@@ -96,28 +100,26 @@
     <button type="button" class="tb-btn tb-tog" id="pclick" data-for="prog" aria-pressed="true"><span data-ic="av_timer"></span></button>
     <button type="button" class="tb-btn tb-tog" id="pback" data-for="prog" aria-pressed="true"><span data-ic="piano"></span></button>
   </div>
+  <div class="tb-g"><button type="button" class="tb-btn" id="cadd" data-for="run" aria-keyshortcuts="A"><span data-ic="playlist_add"></span></button></div>
   <div class="tb-g tb-keys"><button type="button" class="tb-btn" id="keysbtn" data-for="map one run prog" aria-keyshortcuts="?"><span data-ic="keyboard"></span></button></div>
+  <div class="tb-g tb-setup"><button type="button" class="tb-btn" id="setupbtn" data-for="run prog" aria-expanded="true" aria-controls="setup" aria-keyshortcuts="T"><span data-ic="tune"></span></button></div>
 </div>
-<div class="neckwrap"><svg class="neck" id="neck" viewBox="0 0 1240 240" role="img" data-i-aria="neckaria"></svg></div>
-<div class="legend" id="legend"></div>
-<p class="err" id="sndmsg" hidden style="padding:6px max(4vw,16px) 0;margin:0;font-size:15px" data-i="snd"></p>
-
-<section class="band" id="ctxband" style="padding-top:18px">
+<div class="setup" id="setup" role="region" data-i-aria="setup_h">
+  <div class="setup-clip"><div class="setup-in">
   <div class="ctl" id="ctx">
     <div class="grp" data-for="prog" style="flex-basis:100%"><span><span data-i="chart">Chord chart</span><button type="button" class="tip" id="tip-chart">i</button></span><input type="text" id="chart" spellcheck="false" autocomplete="off" class="txt" data-i-aria="chart"><span class="err" id="perr"></span></div>
     <div class="grp" data-for="prog"><span><span data-i="bpb">Beats per bar</span></span><div class="seg" id="bpb"></div></div>
     <div class="grp" data-for="prog"><span><span data-i="preset">Preset</span></span><div class="row"><select id="preset" data-i-aria="preset"></select><button type="button" class="btn" id="pdel" data-i="delete">Delete</button></div></div>
     <div class="grp" data-for="prog"><span><span data-i="saveas">Save chart, key and tempo as</span></span><div class="row"><input type="text" id="pname" class="txt" style="width:230px" data-i-ph="ph_preset" data-i-aria="aria_pname"><button type="button" class="btn" id="psave" data-i="save">Save</button></div><span class="err" id="pnerr"></span></div>
-    <div class="grp" data-for="run"><span><span data-i="start">Run starts on</span><button type="button" class="tip" id="tip-start">i</button></span><select id="start" data-i-aria="start"></select></div>
-    <div class="grp" data-for="run"><span><span data-i="rstyle">Run style</span><button type="button" class="tip" id="tip-rstyle">i</button></span><div class="seg" id="rstyle"></div></div>
+    <div class="grp" data-for="run"><span><span data-i="start">Run starts on</span><button type="button" class="tip" id="tip-start">i</button></span><div id="start"></div></div>
     <div class="grp" data-for="run" id="b3wrap"><span><span id="b3lab">Note after each new root</span><button type="button" class="tip" id="tip-b3">i</button></span><div class="seg" id="b3"></div></div>
-    <div class="grp" data-for="run" id="npswrap"><span><span data-i="nps">Notes per string, max</span><button type="button" class="tip" id="tip-nps">i</button></span><div class="seg" id="nps"></div></div>
-    <div class="grp" data-for="run" style="flex-basis:100%;border-top:1px solid var(--line);padding-top:14px"><span><span data-i="chain">Chain</span><button type="button" class="tip" id="tip-chain">i</button></span>
-      <div class="row"><button type="button" class="btn" id="cadd" data-i="addrun">Add this run</button><button type="button" class="btn play" id="cplay">Play chain</button><button type="button" class="btn" id="cclear">Clear</button></div>
-      <div class="chips" id="chain"></div>
-    </div>
+    <div class="grp grp-chain" data-for="run"><span><span data-i="chain">Chain</span><button type="button" class="tip" id="tip-chain">i</button></span><div class="chips" id="chain"></div></div>
   </div>
-</section>
+  </div></div>
+</div>
+<div class="neckwrap"><svg class="neck" id="neck" viewBox="0 0 1240 240" role="img" data-i-aria="neckaria"></svg></div>
+<div class="legend" id="legend"></div>
+<p class="err" id="sndmsg" hidden style="padding:6px max(4vw,16px) 0;margin:0;font-size:15px" data-i="snd"></p>
 
 <section class="band info">
   <div>
