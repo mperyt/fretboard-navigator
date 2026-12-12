@@ -61,6 +61,8 @@ Run `npm run format` and both test suites before every push. When you change run
 
 One object `st`, merged over `DEF` and saved to `localStorage` key `fretnav.v1` on each change. New settings must get a default in `DEF` so older saved states still load. `set(patch)` saves, stops playback and re-renders with `ui()`. `ui()` rebuilds controls and calls `draw()`; `draw()` only redraws the SVG neck, through `drawNeck(st)`, which takes the state to draw as an argument (during chain playback, the app state with the current run's settings from `chainOv`). Code inside `drawNeck` must use that argument, never change the app state.
 
+Views (`st.view`, buttons in this order): `map` Neck map, `one` One string, `run` Diagonal run, `prog` Progression. Main settings: `t` tonic, `sc` scale, `lab` (`n` names, `d` degrees: the Degrees switch `#degsw`), `nn`, `lang`; `str`, `dir` (One string and box playback); `rdir`, `start`, `rstyle`, `b3`, `nps` (runs); `mbox`, `rbox` (box overlay on in Neck map, in Diagonal run) and `cg` (its shape, shared); `bpm`, `loop`, `chain`; `chart`, `bpb`, `pbpm`, `pclick`, `pback`, `presets`, `psel`, `chord`. Old saved states are mended on load: `add` and `pos` are dropped, and the former Box view (`view: 'pos'`) opens as Neck map with `mbox` on.
+
 ### Strings and neck geometry
 
 String index 0 = high e … 5 = low E (`OPEN=[64,59,55,50,45,40]`, MIDI). Users see string numbers 1–6 (index + 1). Frets 0–22 (`FMAX`).
@@ -79,16 +81,21 @@ String index 0 = high e … 5 = low E (`OPEN=[64,59,55,50,45,40]`, MIDI). Users 
 
 Add an entry to `SC` (its order is the order of the Scale buttons). If it has a new set of intervals, add them to `PAR` and its degree names to `DEGN`. Add `sc_`, `scl_` and `scs_` names to both text tables. The tests then check every run of the new scale and that it has a button and names in both languages.
 
-### Box view (CAGED shapes)
+### Box overlay (CAGED shapes)
 
-- `cagedWindows(t, sc)` (in `js/music.js`) lists the shapes of a tonic, lowest first: `{shape, pat, lo, hi}`. Windows for tonic C (major, major pentatonic): C 0–3, A 2–5, G 5–8, E 7–10, D 9–13; minor scales use tonic A and name the shapes after the minor tonic: A 0–3, G 2–5, E 5–8, D 7–10, C 9–13 (the same frets as the relative major). Other tonics move the windows by their distance from C or A; every window on frets 0–22 is kept, each octave included. Pattern numbers: E 1, D 2, C 3, A 4, G 5. 7-note scales use their pentatonic's windows.
-- `st.cg` is the index of the shown shape (clamped by `boxIdx`); ◀ ▶ change it. A new tonic or scale picks the shape whose window starts nearest the old one. Playback plays `boxNotes` of the shape.
+Neck map and Diagonal run each have a Box switch (`#boxsw`, FR « Position », off by default; `st.mbox` and `st.rbox`), drawn like the Degrees switch. When it is on, the ◀ shape ▶ navigation (`#cgnav`) shows next to it and the neck draws the shape outline. The shape `st.cg` is shared by both views.
+
+- Neck map: notes outside the shape are dimmed, and the playback controls (Direction, Tempo, Play, Loop, marked `data-mapbox` in `index.html`) appear; Play plays the shape (`seqFor` with `view: 'map'` and `mbox`). With the box off these controls are hidden.
+- Diagonal run: only the outline is added (the run keeps its highlighting, Play plays the run). `boxAllowed(st, m)` lists the shapes whose window overlaps the run's fret range (lowest to highest fret), even partly; ◀ ▶ step through those only. Turning the switch on picks the allowed shape nearest the nut for an up run, nearest the bridge for a down run. `ui()` calls `boxFit()` on every render with the box on: when the run, tonic or scale changes and the shape is no longer allowed, it moves to the nearest allowed shape with the same letter, else the nearest allowed one. The box is hidden during chain playback (`mode === 'chain'`) and comes back on Stop.
+
+- `cagedWindows(t, sc)` (in `js/music.js`) lists the shapes of a tonic, lowest first: `{shape, pat, lo, hi}`. Windows for tonic C (major, major pentatonic): C 0–3, A 2–5, G 5–8, E 7–10, D 9–13; minor scales use tonic A and name the shapes after the minor tonic: A 0–3, G 2–5, E 5–8, D 7–10, C 9–13 (the same frets as the relative major). Other tonics move the windows by their distance from C or A; every window on frets 0–22 is kept, each octave included. A window that starts behind the nut is kept, cut at fret 0, when it reaches fret 1 (E major: the E shape at frets −1 to 2 becomes 0 to 2), so the open strings are always in a shape; a cut window that lies inside another window is dropped. Pattern numbers: E 1, D 2, C 3, A 4, G 5. 7-note scales use their pentatonic's windows.
+- `st.cg` is the index of the shown shape (clamped by `boxIdx`); ◀ ▶ change it. A new tonic or scale picks the shape whose window starts nearest the old one (then, in Diagonal run, `boxFit`). Playback in Neck map plays `boxNotes` of the shape, low to high, one note per pitch.
 - The neck draws the shape as one polygon (`#boxshape`): per string, a band from its lowest to its highest note, half a fret wider each side (from in front of the nut when it holds an open string), one string spacing tall.
 
 ### Playback
 
 - **Scheduler** (`startScheduler` in `js/audio.js`), shared by all playback: every 25 ms it calls `step(time)` for each event due in the next 120 ms; `step` schedules the sounds at that exact audio time and returns `{dur, mark}` (or `null` to end). On each animation frame it calls `show(mark, now, time)` with the latest event that has been heard: `now` is `currentTime` minus the output latency (`outputLatency` + `baseLatency`, large with Bluetooth headphones), so the neck follows the sound. `stop()` silences sounds scheduled but not yet heard. In a hidden tab (timers run about once a second) it plans 3 s ahead instead, and plans at once when the tab is hidden. After a stall (tab asleep) it carries on from now instead of playing the missed events at once. Do not time notes with `setTimeout`: it drifts and is uneven (browser tests check note and click spacing to 1 ms).
-- Runs, One string, Box: `startSteps()` with `runStep`/`runShow`, eighth notes at `st.bpm`. `st.loop` repeats; when a sequence ends on the note it started on, the loop restarts after the first note (no doubled note).
+- Runs, One string, Neck map with the box on: `startSteps()` with `runStep`/`runShow`, eighth notes at `st.bpm`. `st.loop` repeats; when a sequence ends on the note it started on, the loop restarts after the first note (no doubled note).
 - Chain (`st.chain`): items store key, scale, direction, style, options and start position (`ss`, `sf`). Joining notes with the same pitch are played once. During chain playback `chainOv` overrides the state for drawing; the next run's start shows as a dashed ring on the last 3 notes.
 - Progression: `progPlay()` with `progStep`/`progShow`, one event per beat; one bar of count-in, click and backing switchable.
 - Audio: `ensureAC()` resumes or recreates the AudioContext (it can be suspended after sleep). If the browser still refuses, it closes the context, ends every running scheduler (their `done` callbacks stop the playback in the page) and calls the page's `setOnBlocked` callback, which shows `#sndmsg`. When the page comes back into view (or the window gets focus) with nothing playing, the context is closed and the next sound makes a new one: Safari can leave a context `running` but silent after the user was in another app. `navigator.audioSession.type = 'playback'` is set on touch devices only. Sound only starts from a user click.
@@ -123,5 +130,5 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 ## Ideas not done yet
 
 - Named, saved chains (like progression presets).
-- Box view: strict three-notes-per-string patterns 1–7; a 3-notes-per-string run style.
+- Box overlay: strict three-notes-per-string patterns 1–7; a 3-notes-per-string run style.
 - Follow the browser language on first visit (French for French browsers).

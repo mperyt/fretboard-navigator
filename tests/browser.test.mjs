@@ -63,7 +63,7 @@ test('every view renders in English and French with no raw text keys', async () 
   const { page, errors } = await openPage(ctx);
   for (const lang of ['en', 'fr']) {
     await page.click(`#lang button[data-v=${lang}]`);
-    for (const v of ['map', 'run', 'one', 'pos', 'prog']) {
+    for (const v of ['map', 'run', 'one', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
       const text = await page.evaluate(
         () =>
@@ -173,13 +173,7 @@ test('top groups and View buttons come in the new order', async () => {
   const { page, errors } = await openPage(ctx);
   const ids = await page.$$eval('header .ctl > .grp', gs => gs.map(g => g.querySelector('.seg').id));
   assert.deepEqual(ids, ['view', 'scale', 'tonic', 'nn', 'lang']);
-  assert.deepEqual(await page.$$eval('#view button', bs => bs.map(b => b.dataset.v)), [
-    'map',
-    'one',
-    'pos',
-    'run',
-    'prog',
-  ]);
+  assert.deepEqual(await page.$$eval('#view button', bs => bs.map(b => b.dataset.v)), ['map', 'one', 'run', 'prog']);
   assert.equal(await page.locator('#lab').count(), 0, 'the Labels group is gone');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -233,15 +227,16 @@ test('there is one Scale button for each scale in SC, in the same order', async 
   await ctx.close();
 });
 
-test('Box view outlines the current CAGED shape, and the arrows walk along the neck', async () => {
+test('Neck map with the box on outlines the current CAGED shape, and the arrows walk along the neck', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
-  await page.click('#view button[data-v=pos]');
+  await page.click('#view button[data-v=map]');
+  await page.click('#boxsw');
   await page.click('#scale button[data-v=Mpent]');
   await page.click('#tonic button[data-v="0"]');
-  // a new tonic keeps the shape nearest the same frets: A major's lowest shape (frets 2-5) gives C's A shape
-  assert.equal(await page.innerText('#cgname'), 'A shape (pattern 4)');
-  await page.click('#cgprev');
+  // a new tonic keeps the shape nearest the same frets: from A major's A shape at frets 0-2 (the open strings)
+  // to C's C shape at frets 0-3, the lowest one
+  assert.equal(await page.innerText('#cgname'), 'C shape (pattern 3)');
   assert.equal(await page.isDisabled('#cgprev'), true);
   const seen = [];
   for (;;) {
@@ -263,7 +258,7 @@ test('Box view outlines the current CAGED shape, and the arrows walk along the n
         };
       });
       const st = JSON.parse(localStorage.getItem('fretnav.v1') || '{}'),
-        s = Object.assign({ t: 9, sc: 'maj', cg: 0 }, st),
+        s = Object.assign({ t: 9, sc: 'maj', cg: 0, view: 'map' }, st),
         w = window.__fn.boxWin(s),
         shape = window.__fn.boxNotes(s, window.__fn.model(s), w).map(n => n[0] + '-' + n[1]);
       return { notes, shape, edges: poly.getAttribute('points') };
@@ -301,6 +296,238 @@ test('Box view outlines the current CAGED shape, and the arrows walk along the n
   await page.click('#scale button[data-v=mpent]');
   await page.click('#tonic button[data-v="9"]');
   assert.equal(await page.innerText('#cgname'), 'Forme de mi (motif 1)');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// The current box shape of the saved state, as the page computes it, and the notes of that shape.
+const SHAPE = () => {
+  const st = Object.assign({ t: 9, sc: 'maj', cg: 0 }, JSON.parse(localStorage.getItem('fretnav.v1') || '{}')),
+    w = window.__fn.boxWin(st);
+  return {
+    name: w.shape + w.lo + '-' + w.hi,
+    notes: window.__fn.boxNotes(st, window.__fn.model(st), w).map(n => n[0] + '-' + n[1]),
+  };
+};
+const brightNotes = page =>
+  page.$$eval('#neck g[data-s]', gs =>
+    gs
+      .filter(g => g.getAttribute('opacity') === '1')
+      .map(g => g.dataset.s + '-' + g.dataset.f)
+      .sort(),
+  );
+
+test('the Box switch shows and hides the outline in Neck map and Diagonal run, each with its own setting', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const sw = page.locator('#boxsw'),
+    outline = () => page.locator('#boxshape').count(),
+    shown = id => page.isVisible(id);
+  for (const v of ['map', 'run']) {
+    await page.click(`#view button[data-v=${v}]`);
+    assert.equal(await sw.getAttribute('role'), 'switch');
+    assert.equal(await sw.getAttribute('aria-checked'), 'false', `${v}: off by default`);
+    assert.ok((await sw.boundingBox()).height >= 44, 'switch is at least 44 px tall');
+    assert.ok((await sw.getAttribute('data-tip')).length > 40, 'switch has a tooltip');
+    assert.equal(await outline(), 0);
+    assert.equal(await shown('#cgprev'), false, `${v}: no shape navigation with the box off`);
+  }
+  // Neck map: playback controls only with the box on
+  await page.click('#view button[data-v=map]');
+  for (const id of ['#play', '#loop', '#bpm', '#dir']) assert.equal(await shown(id), false, `${id} hidden`);
+  await sw.click();
+  assert.equal(await sw.getAttribute('aria-checked'), 'true');
+  assert.equal(await outline(), 1);
+  for (const id of ['#play', '#loop', '#bpm', '#dir', '#cgprev', '#cgname', '#cgnext'])
+    assert.equal(await shown(id), true, `${id} shown`);
+  // the other view keeps its own setting
+  await page.click('#view button[data-v=run]');
+  assert.equal(await sw.getAttribute('aria-checked'), 'false');
+  assert.equal(await outline(), 0);
+  // keyboard: Space turns it on in Diagonal run
+  await page.focus('#boxsw');
+  await page.keyboard.press('Space');
+  assert.equal(await sw.getAttribute('aria-checked'), 'true');
+  assert.equal(await outline(), 1);
+  assert.equal(await shown('#cgname'), true);
+  await page.click('#lang button[data-v=fr]');
+  assert.equal(await page.innerText('#boxsw'), 'Position');
+  await page.click('#lang button[data-v=en]');
+  await sw.click();
+  assert.equal(await outline(), 0);
+  await page.click('#view button[data-v=map]');
+  assert.equal(await sw.getAttribute('aria-checked'), 'true', 'Neck map box still on');
+  await sw.click();
+  assert.equal(await outline(), 0);
+  assert.equal(await shown('#play'), false);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
+  assert.deepEqual([saved.mbox, saved.rbox], [false, false]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Neck map with the box on dims the notes outside the shape, and Play plays only the shape', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=map]');
+  await page.click('#boxsw');
+  await page.click('#cgnext');
+  await page.click('#cgnext');
+  const sh = await page.evaluate(SHAPE);
+  assert.deepEqual(await brightNotes(page), sh.notes.slice().sort());
+  assert.ok((await page.locator('#neck g[data-s][opacity="0.22"]').count()) > 40, 'the other notes are dimmed');
+  await page.fill('#bpm', '200');
+  await page.dispatchEvent('#bpm', 'input');
+  await page.click('#dir button[data-v=up]');
+  await page.click('#play');
+  await page.waitForFunction(k => window.__notes.length >= k, sh.notes.length);
+  await page.click('#play');
+  const played = await page.evaluate(() => window.__notes);
+  const expect = await page.evaluate(() => {
+    const st = Object.assign(
+      { t: 9, sc: 'maj', cg: 0, dir: 'up', view: 'map', mbox: true },
+      JSON.parse(localStorage.getItem('fretnav.v1')),
+    );
+    return window.__fn.seqFor(st, window.__fn.model(st)).map(n => [64, 59, 55, 50, 45, 40][n[0]] + n[1]);
+  });
+  assert.ok(expect.length >= 10);
+  assert.deepEqual(played.slice(0, expect.length), expect, 'the notes of the shape, low to high');
+  const inShape = new Set(
+    (await page.evaluate(SHAPE)).notes.map(k => {
+      const [s, f] = k.split('-').map(Number);
+      return [64, 59, 55, 50, 45, 40][s] + f;
+    }),
+  );
+  assert.ok(
+    played.every(n => inShape.has(n)),
+    'nothing outside the shape',
+  );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Diagonal run with the box on: the arrows only reach shapes that overlap the run, and the shape follows the run', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=run]');
+  const before = await brightNotes(page);
+  await page.click('#boxsw');
+  assert.equal(await page.locator('#boxshape').count(), 1);
+  assert.deepEqual(await brightNotes(page), before, 'the run keeps its own highlighting');
+  // the fret range of the run on screen, and the shapes the arrows reach
+  const range = () =>
+    page.evaluate(() => {
+      const st = Object.assign(
+        { t: 9, sc: 'maj', view: 'run', rstyle: 'oct', rdir: 'up', b3: 'root', nps: 'auto', start: 0 },
+        JSON.parse(localStorage.getItem('fretnav.v1')),
+      );
+      const f = window.__fn.runPath(st, window.__fn.model(st)).map(n => n[1]);
+      return [Math.min(...f), Math.max(...f)];
+    });
+  const walk = async () => {
+    while (!(await page.isDisabled('#cgprev'))) await page.click('#cgprev');
+    const seen = [];
+    for (;;) {
+      seen.push((await page.evaluate(SHAPE)).name);
+      if (await page.isDisabled('#cgnext')) break;
+      await page.click('#cgnext');
+    }
+    return seen;
+  };
+  const overlap = ([lo, hi], names) =>
+    names.every(n => {
+      const [a, b] = n
+        .replace(/^[A-G]/, '')
+        .split('-')
+        .map(Number);
+      return a <= hi && b >= lo;
+    });
+  // A major, octave diagonal up from the first start: frets 5 to 17
+  assert.deepEqual(await range(), [5, 17]);
+  assert.deepEqual(await walk(), ['G2-5', 'E4-7', 'D6-10', 'C9-12', 'A11-14', 'G14-17', 'E16-19']);
+  // a run higher on the neck: the current shape (E 16-19) is still allowed and stays; the low ones are gone
+  await page.selectOption('#start', '2');
+  const r2 = await range();
+  assert.ok(r2[0] > 5, `the run moved up the neck: ${r2}`);
+  const seen2 = await walk();
+  assert.ok(overlap(r2, seen2), `only shapes overlapping ${r2}: ${seen2}`);
+  assert.ok(!seen2.includes('G2-5'));
+  // go to the lowest allowed shape, then make a run that no longer reaches it: the shape moves
+  while (!(await page.isDisabled('#cgprev'))) await page.click('#cgprev');
+  const low = (await page.evaluate(SHAPE)).name;
+  await page.selectOption('#start', '0');
+  await page.click('#rdir button[data-v=down]');
+  const r3 = await range(),
+    now = (await page.evaluate(SHAPE)).name;
+  assert.ok(overlap(r3, [now]), `the shape ${now} overlaps the new run ${r3} (was ${low})`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('turning the box on in Diagonal run picks the shape nearest the nut going up, nearest the bridge going down', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=run]');
+  // A major, octave diagonal up from the first start: frets 5 to 17
+  await page.click('#boxsw');
+  assert.equal((await page.evaluate(SHAPE)).name, 'G2-5');
+  assert.equal(await page.isDisabled('#cgprev'), true);
+  await page.click('#boxsw');
+  await page.click('#rdir button[data-v=down]');
+  await page.click('#boxsw');
+  assert.equal(await page.isDisabled('#cgnext'), true, 'the highest shape the down run reaches');
+  const top = await page.evaluate(() => {
+    const st = JSON.parse(localStorage.getItem('fretnav.v1')),
+      s = Object.assign({ t: 9, sc: 'maj', view: 'run', rstyle: 'oct', b3: 'root', nps: 'auto' }, st),
+      ok = window.__fn.boxAllowed(s, window.__fn.model(s));
+    return ok[ok.length - 1];
+  });
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).cg), top);
+  // Neck map reaches the shape at the nut, with the open strings: A major's A shape, frets 0 to 2
+  await page.click('#view button[data-v=map]');
+  await page.click('#boxsw');
+  while (!(await page.isDisabled('#cgprev'))) await page.click('#cgprev');
+  assert.equal(await page.innerText('#cgname'), 'A shape (pattern 4)');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 0 to 2');
+  const bright = await brightNotes(page);
+  for (const k of ['0-0', '1-0', '3-0', '4-0', '5-0']) assert.ok(bright.includes(k), `open string ${k} in the shape`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('during chain playback the box is hidden, and it comes back when playback stops', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=run]');
+  await page.click('#boxsw');
+  await page.click('#cadd');
+  assert.equal(await page.locator('#boxshape').count(), 1);
+  await page.click('#cplay');
+  await page.waitForFunction(() => window.__notes.length >= 2);
+  assert.equal(await page.locator('#boxshape').count(), 0, 'hidden while the chain plays');
+  await page.click('#cplay');
+  assert.equal(await page.locator('#boxshape').count(), 1, 'back after Stop');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a saved state from the old Box view opens Neck map with the box on, on the same shape', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('fretnav.v1', JSON.stringify({ t: 0, sc: 'Mpent', view: 'pos', cg: 3 }));
+    }
+  });
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await page.getAttribute('#view button[data-v=map]', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#boxsw', 'aria-checked'), 'true');
+  assert.equal(await page.locator('#boxshape').count(), 1);
+  assert.equal(await page.innerText('#cgname'), 'E shape (pattern 1)');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 7 to 10');
+  assert.equal(await page.isVisible('#play'), true);
+  await page.click('#view button[data-v=run]');
+  assert.equal(await page.getAttribute('#boxsw', 'aria-checked'), 'false', 'Diagonal run keeps the box off');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -356,7 +583,7 @@ test('a 7-note scale shows all 7 notes in every view, even with an old saved sta
   const A_MAJOR = [1, 2, 4, 6, 8, 9, 11];
   for (const sc of ['maj', 'min', 'hmin']) {
     await page.click(`#scale button[data-v=${sc}]`);
-    for (const v of ['map', 'one', 'pos', 'run', 'prog', 'map', 'one']) {
+    for (const v of ['map', 'one', 'run', 'prog', 'map', 'one']) {
       await page.click(`#view button[data-v=${v}]`);
       const all = await pcs(false);
       assert.equal(all.length, 7, `${sc}/${v}: 7 notes on the neck, got ${all}`);

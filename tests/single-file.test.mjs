@@ -56,7 +56,7 @@ test('opened from disk with no network, every view works in both languages', asy
   const { ctx, page, errors, failedFiles } = await openFile();
   for (const lang of ['en', 'fr']) {
     await page.click(`#lang button[data-v=${lang}]`);
-    for (const v of ['map', 'run', 'one', 'pos', 'prog']) {
+    for (const v of ['map', 'run', 'one', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
       assert.ok((await page.locator('#neck g[data-s]').count()) > 20, `${lang}/${v}: neck has notes`);
     }

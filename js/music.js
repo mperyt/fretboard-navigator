@@ -456,11 +456,15 @@ export function cagedWindows(t, sc) {
     out = [];
   for (const [shape, lo, hi] of B.w)
     for (let k = -12; k <= FMAX; k += 12)
-      if (lo + o + k >= 0 && hi + o + k <= FMAX)
-        out.push({ shape, pat: CAGED_PAT[shape], lo: lo + o + k, hi: hi + o + k });
-  return out.sort((a, b) => a.lo - b.lo);
+      // a window that starts behind the nut is kept, cut at fret 0, when it reaches fret 1: so open strings are boxed
+      if (hi + o + k >= 1 && hi + o + k <= FMAX)
+        out.push({ shape, pat: CAGED_PAT[shape], lo: Math.max(0, lo + o + k), hi: hi + o + k });
+  // a cut window that lies inside another window adds nothing
+  return out
+    .filter(w => !out.some(x => x !== w && x.lo <= w.lo && x.hi >= w.hi && x.hi - x.lo > w.hi - w.lo))
+    .sort((a, b) => a.lo - b.lo);
 }
-// The shape shown in Box view: st.cg is its index in cagedWindows(), clamped.
+// The shape of the box overlay (Neck map and Diagonal run): st.cg is its index in cagedWindows(), clamped.
 export const boxIdx = st => Math.max(0, Math.min(st.cg | 0, cagedWindows(st.t, st.sc).length - 1));
 export const boxWin = st => cagedWindows(st.t, st.sc)[boxIdx(st)];
 // The notes of a window, [string, fret], each string from low to high fret.
@@ -468,6 +472,30 @@ export function boxNotes(st, m, w) {
   const b = [];
   for (let s = 5; s >= 0; s--) for (let f = w.lo; f <= w.hi; f++) if (visible(st, m, s, f)) b.push([s, f]);
   return b;
+}
+// The shapes the box overlay may show: all of them, except in Diagonal run, where only the shapes whose fret window
+// overlaps the run's fret range (lowest to highest fret of the run), even partly. Indexes in cagedWindows().
+export function boxAllowed(st, m) {
+  const w = cagedWindows(st.t, st.sc),
+    all = w.map((_, i) => i);
+  if (st.view !== 'run') return all;
+  const r = runPath(st, m);
+  if (!r.length) return all;
+  const lo = Math.min(...r.map(n => n[1])),
+    hi = Math.max(...r.map(n => n[1]));
+  return all.filter(i => w[i].lo <= hi && w[i].hi >= lo);
+}
+// The shape to show: the current one if allowed, else the nearest allowed shape with the same letter, else the
+// nearest allowed shape (by the fret its window starts on).
+export function boxFit(st, m) {
+  const w = cagedWindows(st.t, st.sc),
+    i = boxIdx(st),
+    ok = boxAllowed(st, m);
+  if (!ok.length || ok.includes(i)) return i;
+  const same = ok.filter(j => w[j].shape === w[i].shape),
+    pool = same.length ? same : ok,
+    d = j => Math.abs(w[j].lo - w[i].lo);
+  return pool.reduce((b, j) => (d(j) < d(b) ? j : b), pool[0]);
 }
 export function visible(st, m, s, f) {
   return !!m.deg[(OPEN[s] + f) % 12];
@@ -477,7 +505,7 @@ export function seqFor(st, m) {
   if (st.view === 'run') return runPath(st, m);
   else if (st.view === 'one') {
     for (let f = 0; f <= FMAX; f++) if (visible(st, m, st.str, f)) b.push([st.str, f]);
-  } else if (st.view === 'pos') {
+  } else if (st.view === 'map' && st.mbox) {
     const seen = new Set();
     b = boxNotes(st, m, boxWin(st));
     b.sort((x, y) => OPEN[x[0]] + x[1] - (OPEN[y[0]] + y[1]));
