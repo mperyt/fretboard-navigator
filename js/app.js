@@ -29,6 +29,7 @@ import {
 } from './music.js';
 import { STR } from './strings.js';
 import { pluck, clickAt, backAt, startScheduler, setOnBlocked } from './audio.js';
+import { icon } from './icons.js';
 globalThis.__fn = {
   SC,
   cagedWindows,
@@ -132,8 +133,8 @@ function seg(id, items, curv, on) {
   const el = $(id);
   el.innerHTML = items
     .map(
-      ([v, l, t]) =>
-        `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(curv)}"${t ? ` data-tip="${esc(t)}"` : ''}>${l}</button>`,
+      ([v, l, t, a]) =>
+        `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(curv)}"${t ? ` data-tip="${esc(t)}"` : ''}${a ? ` aria-label="${esc(a)}"` : ''}>${l}</button>`,
     )
     .join('');
   el.onclick = e => {
@@ -208,7 +209,7 @@ function progPlay() {
     P = null;
     return;
   }
-  $('pplay').textContent = L('stop');
+  syncPlay();
 }
 function progStep(time) {
   const spb = 60 / st.pbpm,
@@ -254,7 +255,7 @@ function progStop() {
     P = null;
     q.sched.stop();
   }
-  $('pplay').textContent = L('play');
+  syncPlay();
   $('pstat').textContent = L('pstat_idle');
   markStrip();
   draw();
@@ -277,9 +278,21 @@ function stop() {
   hint = null;
   mode = '';
   curCi = -1;
-  $('play').textContent = L('play');
+  syncPlay();
   $('cplay').textContent = L('playchain');
   markChain();
+}
+// The toolbar's Play button: play_arrow, or stop while something plays in this view.
+function syncPlay() {
+  const b = $('play'),
+    on = st.view === 'prog' ? !!P : playing,
+    k = on ? 'stop' : 'play';
+  if (b.dataset.state !== k) {
+    b.innerHTML = icon(on ? 'stop' : 'play_arrow');
+    b.dataset.state = k;
+  }
+  b.setAttribute('aria-label', L(k));
+  b.dataset.tip = L('kt', { t: L(k), k: L('k_space') });
 }
 // Runs, one string, box and chain: one scheduler event per eighth note at st.bpm.
 function startSteps(steps, md) {
@@ -301,7 +314,8 @@ function startSteps(steps, md) {
   }
   playing = true;
   mode = md;
-  $(md === 'chain' ? 'cplay' : 'play').textContent = L('stop');
+  if (md === 'chain') $('cplay').textContent = L('stop');
+  syncPlay();
 }
 function runStep(time) {
   if (R.i >= R.steps.length) {
@@ -512,6 +526,46 @@ function drawNeck(st) {
   if (cur) h += `<circle cx="${fx(cur[1])}" cy="${sy(cur[0])}" r="18" fill="none" stroke="#ffffff" stroke-width="3"/>`;
   $('neck').innerHTML = h;
 }
+// The toolbar above the neck: each control shows only in the views named in its data-for; data-mapbox controls
+// (Neck map playback) need the box on in Neck map, data-boxon ones (shape navigation) need the box on. A group
+// with nothing shown is hidden, so the dividers stay between visible groups only.
+function toolbar(bon) {
+  const tb = $('tbar');
+  tb.querySelectorAll('[data-for]').forEach(el => {
+    el.hidden =
+      !el.dataset.for.split(' ').includes(st.view) ||
+      ('mapbox' in el.dataset && st.view === 'map' && !st.mbox) ||
+      ('boxon' in el.dataset && !bon);
+  });
+  tb.querySelectorAll('.tb-g').forEach(g => (g.hidden = ![...g.querySelectorAll('[data-for]')].some(el => !el.hidden)));
+  const tog = (id, on, k, key, tip) => {
+    const b = $(id);
+    b.setAttribute('aria-pressed', String(!!on));
+    b.setAttribute('aria-label', L(k));
+    b.dataset.tip = key ? L('kt', { t: L(k), k: key }) : L(tip);
+  };
+  tog('loop', st.loop, 'loop', 'L');
+  tog('pclick', st.pclick, 'click', '', 't_click');
+  tog('pback', st.pback, 'backing', '', 't_back');
+  $('bpmwrap').dataset.tip = L('kt', { t: L('t_tempo8'), k: '↑ ↓' });
+  $('pbpmwrap').dataset.tip = L('kt', { t: L('t_ptempo'), k: '↑ ↓' });
+  $('keysbtn').setAttribute('aria-label', L('keys_h'));
+  $('keysbtn').dataset.tip = L('kt', { t: L('keys_h'), k: '?' });
+  const kbd = k => `<kbd>${esc(k)}</kbd>`;
+  $('keystab').innerHTML = [
+    [kbd(L('k_space')), 'ks_play'],
+    [kbd('←') + ' ' + kbd('→'), 'ks_shape'],
+    [kbd('↑') + ' ' + kbd('↓'), 'ks_tempo'],
+    [kbd('B'), 'ks_box'],
+    [kbd('L'), 'ks_loop'],
+    [kbd('D'), 'ks_deg'],
+    [kbd('1') + ' … ' + kbd('6'), 'ks_str'],
+    [kbd('?'), 'ks_help'],
+    [kbd('Esc'), 'ks_esc'],
+  ]
+    .map(([k, t]) => `<tr><th>${k}</th><td>${esc(L(t))}</td></tr>`)
+    .join('');
+}
 function ui() {
   setNoteNames(st.nn);
   const m = model(st),
@@ -579,8 +633,6 @@ function ui() {
   if (document.activeElement !== $('chart')) $('chart').value = st.chart;
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
-  $('pclick').checked = st.pclick;
-  $('pback').checked = st.pback;
   $('preset').innerHTML = st.presets.length
     ? st.presets
         .map((p, i) => `<option value="${i}"${i === st.psel ? ' selected' : ''}>${esc(p.name)}</option>`)
@@ -590,7 +642,7 @@ function ui() {
   renderStrip();
   const deg = $('degsw');
   deg.setAttribute('aria-checked', String(st.lab === 'd'));
-  deg.dataset.tip = L('t_lab_d');
+  deg.dataset.tip = L('kt', { t: L('t_lab_d'), k: 'D' });
   deg.onclick = () => set({ lab: st.lab === 'd' ? 'n' : 'd' });
   seg(
     'nps',
@@ -621,8 +673,8 @@ function ui() {
   seg(
     'rdir',
     [
-      ['up', L('up'), L('t_up')],
-      ['down', L('down'), L('t_down')],
+      ['up', icon('arrow_upward'), L('t_up'), L('up')],
+      ['down', icon('arrow_downward'), L('t_down'), L('down')],
     ],
     st.rdir,
     v => {
@@ -661,16 +713,19 @@ function ui() {
   );
   seg(
     'str',
-    [5, 4, 3, 2, 1, 0].map(s => [s, s + 1 + ' ' + strLab(s)]),
+    [5, 4, 3, 2, 1, 0].map(s => {
+      const t = L('t_str', { n: s + 1, s: strLab(s) });
+      return [s, String(s + 1), L('kt', { t, k: s + 1 }), t];
+    }),
     st.str,
     v => set({ str: +v }),
   );
   seg(
     'dir',
     [
-      ['up', L('up')],
-      ['down', L('down')],
-      ['both', L('both')],
+      ['up', icon('arrow_upward'), L('up'), L('up')],
+      ['down', icon('arrow_downward'), L('down'), L('down')],
+      ['both', icon('swap_vert'), L('both'), L('both')],
     ],
     st.dir,
     v => set({ dir: v }),
@@ -688,8 +743,9 @@ function ui() {
   const bon = st.view === 'run' ? st.rbox : st.mbox,
     bsw = $('boxsw');
   if (st.view === 'run' && st.rbox) st.cg = boxFit(st, m);
-  bsw.setAttribute('aria-checked', String(!!bon));
-  bsw.dataset.tip = L(st.view === 'run' ? 't_box_run' : 't_box_map');
+  bsw.setAttribute('aria-pressed', String(!!bon));
+  bsw.setAttribute('aria-label', L('box'));
+  bsw.dataset.tip = L('kt', { t: L('box'), k: 'B' }) + '. ' + L(st.view === 'run' ? 't_box_run' : 't_box_map');
   bsw.onclick = () => {
     if (st.view !== 'run') return set({ mbox: !st.mbox });
     if (st.rbox) return set({ rbox: false });
@@ -697,12 +753,17 @@ function ui() {
     const ok = boxAllowed(st, model(st));
     set({ rbox: true, cg: st.rdir === 'down' ? ok[ok.length - 1] : ok[0] });
   };
-  $('cgnav').hidden = !bon;
   const cw = boxWin(st),
     ci = boxIdx(st),
     ok = boxAllowed(st, m);
   $('cgname').textContent = L('cgname', { s: L('cg_' + cw.shape), p: cw.pat });
   $('cgfrets').textContent = L('cgfrets', { a: cw.lo, b: cw.hi });
+  $('cgshort').textContent = L('cgshort', { s: L('cg_' + cw.shape), a: cw.lo, b: cw.hi });
+  $('cglab').dataset.tip = L(st.view === 'run' ? 't_cg_run' : 't_cg');
+  $('cgprev').setAttribute('aria-label', L('cgprev'));
+  $('cgprev').dataset.tip = L('kt', { t: L('cgprev'), k: '←' });
+  $('cgnext').setAttribute('aria-label', L('cgnext'));
+  $('cgnext').dataset.tip = L('kt', { t: L('cgnext'), k: '→' });
   $('cgprev').disabled = !ok.some(j => j < ci);
   $('cgnext').disabled = !ok.some(j => j > ci);
   $('bpm').value = st.bpm;
@@ -711,36 +772,27 @@ function ui() {
     g.style.display = g.dataset.for.split(' ').includes(st.view) ? '' : 'none';
   });
   if (st.view === 'run' && st.rstyle === 'oct') $('npswrap').style.display = 'none';
-  // Neck map plays the shape: its playback controls show only with the box on
-  if (st.view === 'map' && !st.mbox)
-    document.querySelectorAll('#ctx [data-mapbox]').forEach(g => (g.style.display = 'none'));
   if (st.rstyle !== 'oct' || seven) $('b3wrap').style.display = 'none';
+  // The panel below the neck is hidden when the view has nothing in it (Neck map, One string).
+  $('ctxband').hidden = ![...document.querySelectorAll('#ctx [data-for]')].some(g => g.style.display !== 'none');
+  toolbar(bon);
   applyStatic();
   if (!clearArmed) $('cclear').textContent = L('clear');
-  if (!playing) {
-    $('play').textContent = L('play');
-    $('cplay').textContent = L('playchain');
-  }
-  if (!P) {
-    $('pplay').textContent = L('play');
-    $('pstat').textContent = L('pstat_idle');
-  }
+  if (!playing) $('cplay').textContent = L('playchain');
+  if (!P) $('pstat').textContent = L('pstat_idle');
+  syncPlay();
   const TT = {
     view: st.view === 'run' ? H('runview') : H(st.view),
     scale: pretty(m.names[0]) + ' ' + L('scl_' + st.sc) + ': ' + m.s.idx.map(i => prettyD(m.dn[i])).join(' ') + '.',
     nn: L('t_nn'),
-    rdir: L('t_rdir'),
     start: L(st.rdir === 'down' ? 't_start_dn' : 't_start_up'),
     rstyle:
       st.rstyle === 'oct' ? (st.rdir === 'down' ? H('octdn') : H('oct')) : st.rdir === 'down' ? H('freedn') : H('run'),
     b3: L(st.rdir === 'down' ? 't_b3_dn' : 't_b3_up'),
     nps: L('t_nps'),
-    cg: L(st.view === 'run' ? 't_cg_run' : 't_cg'),
     chart: L('t_chart'),
     chain: L('t_chain'),
-    sound: L('t_sound'),
   };
-  $('loop').checked = !!st.loop;
   renderChain();
   Object.entries(TT).forEach(([k, t]) => {
     const el = $('tip-' + k);
@@ -808,11 +860,13 @@ $('bpm').oninput = e => {
   $('bpmv').textContent = st.bpm;
   save();
 };
-$('play').onclick = play;
+$('play').onclick = () => (st.view === 'prog' ? progPlay() : play());
 $('cplay').onclick = playChain;
-$('loop').onchange = e => {
-  st.loop = e.target.checked;
+// Loop, Click and Backing change the setting without stopping what plays.
+$('loop').onclick = () => {
+  st.loop = !st.loop;
   save();
+  toolbar(st.view === 'run' ? st.rbox : st.mbox);
 };
 $('cadd').onclick = () => {
   const so = startOpts(st),
@@ -910,7 +964,6 @@ $('chain').addEventListener('click', e => {
   });
   window.addEventListener('scroll', hide, { passive: true });
 }
-$('pplay').onclick = progPlay;
 $('chart').oninput = e => {
   st.chart = e.target.value;
   save();
@@ -924,13 +977,15 @@ $('pbpm').oninput = e => {
   $('pbpmv').textContent = st.pbpm;
   save();
 };
-$('pclick').onchange = e => {
-  st.pclick = e.target.checked;
+$('pclick').onclick = () => {
+  st.pclick = !st.pclick;
   save();
+  toolbar(false);
 };
-$('pback').onchange = e => {
-  st.pback = e.target.checked;
+$('pback').onclick = () => {
+  st.pback = !st.pback;
   save();
+  toolbar(false);
 };
 $('bars').addEventListener('click', e => {
   const c = e.target.closest('.card');
@@ -992,4 +1047,62 @@ $('neck').addEventListener('click', e => {
     }, 400);
   }
 });
+// Keyboard shortcuts. A key acts only when its control is shown (and enabled) in the current view, never while
+// typing in a text field or a select, nor with Ctrl, Cmd, Alt or Meta held. On a focused button or slider, Space
+// and the arrow keys keep their usual job; elsewhere (the page, the neck, the toolbar background) they are shortcuts.
+const shown = el => !!el && !el.disabled && el.getClientRects().length > 0;
+function openKeys() {
+  const d = $('keys');
+  if (!d.open) d.showModal();
+}
+$('keysbtn').onclick = openKeys;
+$('keysclose').onclick = () => $('keys').close();
+$('keys').addEventListener('click', e => {
+  if (e.target === $('keys')) $('keys').close(); // a click on the backdrop
+});
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  if ($('keys').open) return; // the help panel: Esc closes it (the browser does that for a modal dialog)
+  const t = e.target,
+    tag = t.tagName || '';
+  if (
+    tag === 'TEXTAREA' ||
+    tag === 'SELECT' ||
+    t.isContentEditable ||
+    (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes(t.type))
+  )
+    return;
+  const onCtl = !!(t.closest && t.closest('button, input, select, textarea, a[href]')),
+    k = e.key,
+    dig = /^(?:Digit|Numpad)([1-6])$/.exec(e.code || '');
+  let el = null;
+  if (k === ' ' || k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') {
+    if (onCtl) return;
+    if (k === ' ') el = $('play');
+    else if (k === 'ArrowLeft') el = $('cgprev');
+    else if (k === 'ArrowRight') el = $('cgnext');
+    else {
+      const r = [$('bpm'), $('pbpm')].find(shown);
+      if (!r) return;
+      e.preventDefault();
+      if (k === 'ArrowUp') r.stepUp();
+      else r.stepDown();
+      r.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+  } else if (k === 'b' || k === 'B') el = $('boxsw');
+  else if (k === 'l' || k === 'L') el = $('loop');
+  else if (k === 'd' || k === 'D') el = $('degsw');
+  else if (k === '?') {
+    e.preventDefault();
+    openKeys();
+    return;
+  } else if (dig || /^[1-6]$/.test(k)) el = document.querySelector(`#str button[data-v="${(dig ? dig[1] : k) - 1}"]`);
+  else return;
+  if (k === ' ') e.preventDefault(); // Space never scrolls the page when it is the Play shortcut
+  if (!shown(el)) return;
+  e.preventDefault();
+  el.click();
+});
+document.querySelectorAll('[data-ic]').forEach(el => (el.outerHTML = icon(el.dataset.ic)));
 ui();

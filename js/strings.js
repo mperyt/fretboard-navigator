@@ -48,8 +48,6 @@ export const STR = {
     chart: 'Chord chart',
     bpb: 'Beats per bar',
     tempo: 'Tempo',
-    bpm8: 'bpm, eighth notes',
-    sound: 'Sound',
     click: 'Click',
     backing: 'Backing',
     preset: 'Preset',
@@ -65,7 +63,6 @@ export const STR = {
     b3dn: 'Notes on each root’s string',
     nps: 'Notes per string, max',
     string: 'String',
-    cg: 'Shape',
     cgname: '{s} shape (pattern {p})',
     cgfrets: 'Frets {a} to {b}',
     cgprev: 'Previous shape, lower on the neck',
@@ -83,7 +80,6 @@ export const STR = {
     t_cg_run:
       'The CAGED shapes of the tonic that the run passes through, each named after the open chord shape it is built on. Use ◀ and ▶ to walk from one to the next. When you change the run, the shape moves to the nearest one the run passes through.',
     t_cg: 'The five CAGED shapes of the tonic, each named after the open chord shape it is built on. Use ◀ and ▶ to walk along the neck from the lowest shape to the highest. Neighbouring shapes share notes.',
-    listen: 'Listen',
     play: 'Play',
     stop: 'Stop',
     playchain: 'Play chain',
@@ -159,8 +155,6 @@ export const STR = {
       'One string only. Watch the step pattern of the scale repeat as you move along the neck, and say the note names aloud.',
     h_prog:
       'Your chords, bar by bar. Rings mark the notes of the chord now playing, and the thick ring is its root. On the last beat before a change, dashed rings show the next chord. Click a chord card to look at it while stopped.',
-    t_rdir:
-      'Up runs go from the low strings to the high e (warm red lines); down runs come back from the high strings (cold blue lines). When you switch, the new run starts on the note where the previous run ended, when it can.',
     t_start_up: 'Up runs start on a root on string 6 or 5, within the first 12 frets.',
     t_start_dn: 'Down runs start on a root on string 1 or 2, highest first.',
     t_b3_up:
@@ -172,9 +166,29 @@ export const STR = {
     t_chart:
       'Separate bars with |. Chords in one bar share it equally. A dot (.) holds the previous chord one more slot. Chord names like A, F#m, C#m7, E7, Bb, Dsus4 or D/F#.',
     t_chain:
-      'Runs played one after another. Add this run saves the run on screen (key, scale, direction, start, style). Play chain plays them in order, showing only the active run; tick Loop to repeat. When a run starts on the note the previous one ended on, that note is played once. Click a run in the list to load it onto the neck.',
-    t_sound:
-      'Click: a metronome with an accent on beat 1 (the count-in always clicks). Backing: a bass note and a soft chord on each chord change.',
+      'Runs played one after another. Add this run saves the run on screen (key, scale, direction, start, style). Play chain plays them in order, showing only the active run; turn on Loop, above the neck, to repeat. When a run starts on the note the previous one ended on, that note is played once. Click a run in the list to load it onto the neck.',
+    tbar: 'Playback and navigation',
+    kt: '{t} ({k})',
+    k_space: 'Space',
+    cgshort: '{s} {a}–{b}',
+    t_tempo8: 'Tempo in beats per minute; the notes are eighth notes',
+    t_ptempo: 'Tempo of the progression, in beats per minute',
+    t_str: 'String {n}: {s}',
+    t_click: 'Click: a metronome with an accent on beat 1 (the count-in always clicks).',
+    t_back: 'Backing: a bass note and a soft chord on each chord change.',
+    close: 'Close',
+    keys_h: 'Keyboard shortcuts',
+    ks_play: 'Play or stop',
+    ks_shape: 'Previous or next shape, with Box on',
+    ks_tempo: 'Tempo faster or slower',
+    ks_box: 'Box on or off (Neck map, Diagonal run)',
+    ks_loop: 'Loop on or off',
+    ks_deg: 'Degrees on or off',
+    ks_str: 'Choose the string (One string)',
+    ks_help: 'Show this list',
+    ks_esc: 'Close this list',
+    ks_note:
+      'A shortcut works only when its control is shown, and not while you type in a text field. On a focused button or slider, Space and the arrow keys keep their usual job.',
   },
   fr: {
     title: 'Neckster',
@@ -221,8 +235,6 @@ export const STR = {
     chart: 'Grille d’accords',
     bpb: 'Temps par mesure',
     tempo: 'Tempo',
-    bpm8: 'bpm, croches',
-    sound: 'Son',
     click: 'Clic',
     backing: 'Accompagnement',
     preset: 'Préréglage',
@@ -238,7 +250,6 @@ export const STR = {
     b3dn: 'Notes sur la corde de chaque fondamentale',
     nps: 'Notes par corde, max.',
     string: 'Corde',
-    cg: 'Forme',
     cgname: 'Forme de {s} (motif {p})',
     cgfrets: 'Cases {a} à {b}',
     cgprev: 'Forme précédente, plus bas sur le manche',
@@ -256,7 +267,6 @@ export const STR = {
     t_cg_run:
       'Les formes CAGED de la tonique que le trait traverse, chacune nommée d’après la forme d’accord ouvert sur laquelle elle repose. Utilisez ◀ et ▶ pour passer de l’une à l’autre. Quand vous changez de trait, la forme passe à la plus proche que le trait traverse.',
     t_cg: 'Les cinq formes CAGED de la tonique, chacune nommée d’après la forme d’accord ouvert sur laquelle elle repose. Utilisez ◀ et ▶ pour parcourir le manche de la forme la plus basse à la plus haute. Deux formes voisines partagent des notes.',
-    listen: 'Écouter',
     play: 'Jouer',
     stop: 'Arrêter',
     playchain: 'Jouer l’enchaînement',
@@ -332,8 +342,6 @@ export const STR = {
       'Une seule corde. Observez le motif d’écarts de la gamme se répéter le long du manche, et dites le nom des notes à voix haute.',
     h_prog:
       'Vos accords, mesure par mesure. Les cercles entourent les notes de l’accord en cours, le cercle épais sa fondamentale. Au dernier temps avant un changement, des cercles en pointillés montrent l’accord suivant. Cliquez sur une carte d’accord pour l’afficher à l’arrêt.',
-    t_rdir:
-      'En montée, le trait va des cordes graves vers le mi aigu (lignes rouges, chaudes) ; en descente, il revient depuis les cordes aiguës (lignes bleues, froides). Quand vous changez de sens, le nouveau trait part de la note où le précédent s’est arrêté, si possible.',
     t_start_up: 'Les traits en montée partent d’une fondamentale sur la corde 6 ou 5, dans les 12 premières cases.',
     t_start_dn:
       'Les traits en descente partent d’une fondamentale sur la corde 1 ou 2, de la plus haute à la plus basse.',
@@ -346,8 +354,28 @@ export const STR = {
     t_chart:
       'Séparez les mesures par |. Les accords d’une même mesure se la partagent à parts égales. Un point (.) prolonge l’accord précédent d’une case. Accords en lettres, par exemple A, F#m, C#m7, E7, Bb, Dsus4 ou D/F#.',
     t_chain:
-      'Des traits joués l’un après l’autre. « Ajouter ce trait » enregistre le trait affiché (tonalité, gamme, sens, départ, style). « Jouer l’enchaînement » les joue dans l’ordre en n’affichant que le trait en cours ; cochez « En boucle » pour répéter. Quand un trait commence sur la note où le précédent s’est arrêté, cette note n’est jouée qu’une fois. Cliquez sur un trait de la liste pour l’afficher sur le manche.',
-    t_sound:
-      'Clic : un métronome avec un accent sur le premier temps (le décompte clique toujours). Accompagnement : une note de basse et un accord doux à chaque changement d’accord.',
+      'Des traits joués l’un après l’autre. « Ajouter ce trait » enregistre le trait affiché (tonalité, gamme, sens, départ, style). « Jouer l’enchaînement » les joue dans l’ordre en n’affichant que le trait en cours ; activez « En boucle », au-dessus du manche, pour répéter. Quand un trait commence sur la note où le précédent s’est arrêté, cette note n’est jouée qu’une fois. Cliquez sur un trait de la liste pour l’afficher sur le manche.',
+    tbar: 'Lecture et navigation',
+    kt: '{t} ({k})',
+    k_space: 'Espace',
+    cgshort: '{s} {a}–{b}',
+    t_tempo8: 'Tempo en battements par minute ; les notes sont des croches',
+    t_ptempo: 'Tempo de la grille, en battements par minute',
+    t_str: 'Corde {n} : {s}',
+    t_click: 'Clic : un métronome avec un accent sur le premier temps (le décompte clique toujours).',
+    t_back: 'Accompagnement : une note de basse et un accord doux à chaque changement d’accord.',
+    close: 'Fermer',
+    keys_h: 'Raccourcis clavier',
+    ks_play: 'Jouer ou arrêter',
+    ks_shape: 'Forme précédente ou suivante, position activée',
+    ks_tempo: 'Tempo plus rapide ou plus lent',
+    ks_box: 'Afficher ou masquer la position (Plan du manche, Diagonale)',
+    ks_loop: 'Boucle activée ou non',
+    ks_deg: 'Degrés affichés ou non',
+    ks_str: 'Choisir la corde (Une corde)',
+    ks_help: 'Afficher cette liste',
+    ks_esc: 'Fermer cette liste',
+    ks_note:
+      'Un raccourci ne fonctionne que si sa commande est affichée, et pas pendant la saisie dans un champ de texte. Sur un bouton ou un curseur sélectionné, Espace et les flèches gardent leur rôle habituel.',
   },
 };

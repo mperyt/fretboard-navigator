@@ -325,8 +325,7 @@ test('the Box switch shows and hides the outline in Neck map and Diagonal run, e
     shown = id => page.isVisible(id);
   for (const v of ['map', 'run']) {
     await page.click(`#view button[data-v=${v}]`);
-    assert.equal(await sw.getAttribute('role'), 'switch');
-    assert.equal(await sw.getAttribute('aria-checked'), 'false', `${v}: off by default`);
+    assert.equal(await sw.getAttribute('aria-pressed'), 'false', `${v}: off by default`);
     assert.ok((await sw.boundingBox()).height >= 44, 'switch is at least 44 px tall');
     assert.ok((await sw.getAttribute('data-tip')).length > 40, 'switch has a tooltip');
     assert.equal(await outline(), 0);
@@ -336,18 +335,18 @@ test('the Box switch shows and hides the outline in Neck map and Diagonal run, e
   await page.click('#view button[data-v=map]');
   for (const id of ['#play', '#loop', '#bpm', '#dir']) assert.equal(await shown(id), false, `${id} hidden`);
   await sw.click();
-  assert.equal(await sw.getAttribute('aria-checked'), 'true');
+  assert.equal(await sw.getAttribute('aria-pressed'), 'true');
   assert.equal(await outline(), 1);
   for (const id of ['#play', '#loop', '#bpm', '#dir', '#cgprev', '#cgname', '#cgnext'])
     assert.equal(await shown(id), true, `${id} shown`);
   // the other view keeps its own setting
   await page.click('#view button[data-v=run]');
-  assert.equal(await sw.getAttribute('aria-checked'), 'false');
+  assert.equal(await sw.getAttribute('aria-pressed'), 'false');
   assert.equal(await outline(), 0);
   // keyboard: Space turns it on in Diagonal run
   await page.focus('#boxsw');
   await page.keyboard.press('Space');
-  assert.equal(await sw.getAttribute('aria-checked'), 'true');
+  assert.equal(await sw.getAttribute('aria-pressed'), 'true');
   assert.equal(await outline(), 1);
   assert.equal(await shown('#cgname'), true);
   await page.click('#lang button[data-v=fr]');
@@ -356,7 +355,7 @@ test('the Box switch shows and hides the outline in Neck map and Diagonal run, e
   await sw.click();
   assert.equal(await outline(), 0);
   await page.click('#view button[data-v=map]');
-  assert.equal(await sw.getAttribute('aria-checked'), 'true', 'Neck map box still on');
+  assert.equal(await sw.getAttribute('aria-pressed'), 'true', 'Neck map box still on');
   await sw.click();
   assert.equal(await outline(), 0);
   assert.equal(await shown('#play'), false);
@@ -521,13 +520,13 @@ test('a saved state from the old Box view opens Neck map with the box on, on the
   });
   const { page, errors } = await openPage(ctx);
   assert.equal(await page.getAttribute('#view button[data-v=map]', 'aria-pressed'), 'true');
-  assert.equal(await page.getAttribute('#boxsw', 'aria-checked'), 'true');
+  assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true');
   assert.equal(await page.locator('#boxshape').count(), 1);
   assert.equal(await page.innerText('#cgname'), 'E shape (pattern 1)');
   assert.equal(await page.innerText('#cgfrets'), 'Frets 7 to 10');
   assert.equal(await page.isVisible('#play'), true);
   await page.click('#view button[data-v=run]');
-  assert.equal(await page.getAttribute('#boxsw', 'aria-checked'), 'false', 'Diagonal run keeps the box off');
+  assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'false', 'Diagonal run keeps the box off');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -620,7 +619,7 @@ test('chain of an up run and a down run loops without repeating the joining note
   assert.equal(await page.locator('#chain .chip').count(), 2);
   await page.fill('#bpm', '200');
   await page.dispatchEvent('#bpm', 'input');
-  await page.check('#loop');
+  await page.click('#loop');
   await page.click('#cplay');
   await page.waitForFunction(() => window.__notes.length >= 36, null, { timeout: 15000 });
   await page.click('#cplay');
@@ -647,7 +646,9 @@ test('run notes are evenly spaced on the audio clock, even when the page is busy
     while (performance.now() - t < 90);
   }); // the page is busy for 90 ms
   assert.equal(await page.locator(`#neck ${playRing}`).count(), 1, 'ring on the note now playing');
-  await page.waitForFunction(() => document.getElementById('play').textContent === 'Play', null, { timeout: 15000 });
+  await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play', null, {
+    timeout: 15000,
+  });
   assert.equal(await page.locator(`#neck ${playRing}`).count(), 0, 'ring gone after the run ends');
   const { notes, times } = await page.evaluate(() => ({ notes: window.__notes, times: window.__times }));
   assert.deepEqual(notes, expected, 'plays the whole run once, then stops');
@@ -670,7 +671,7 @@ test('Stop ends a run at once, silencing notes already scheduled', async () => {
   const n = await page.evaluate(() => window.__notes.length);
   await page.waitForTimeout(600);
   assert.equal(await page.evaluate(() => window.__notes.length), n, 'no notes after Stop');
-  assert.equal(await page.innerText('#play'), 'Play');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
   assert.equal(await page.locator(`#neck ${playRing}`).count(), 0);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -683,9 +684,9 @@ test('progression clicks are evenly spaced, and Stop silences sounds already sch
   await page.fill('#chart', 'A | E');
   await page.fill('#pbpm', '200');
   await page.dispatchEvent('#pbpm', 'input');
-  await page.click('#pplay');
+  await page.click('#play');
   await page.waitForFunction(() => window.__osc.filter(x => x.type === 'square').length >= 8); // count-in and the first bar
-  const r = await page.evaluate(STOP_WHILE_SCHEDULED, ['square', 'pplay']);
+  const r = await page.evaluate(STOP_WHILE_SCHEDULED, ['square', 'play']);
   assert.ok(r.late > 0, 'a click was scheduled but not yet heard when Stop was pressed');
   assert.equal(r.silenced, r.late, 'every sound not yet heard is silenced');
   const clicks = await page.evaluate(() => window.__osc.filter(x => x.type === 'square').map(x => x.t));
@@ -694,7 +695,7 @@ test('progression clicks are evenly spaced, and Stop silences sounds already sch
       Math.abs(clicks[i] - clicks[i - 1] - 0.3) < 0.001,
       `beats at 200 bpm are 300 ms apart, got ${((clicks[i] - clicks[i - 1]) * 1000).toFixed(1)} ms`,
     );
-  assert.equal(await page.innerText('#pplay'), 'Play');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -706,7 +707,7 @@ test('in a hidden tab, playback is planned seconds ahead, so slow timers do not 
   await page.fill('#chart', 'A | E');
   await page.fill('#pbpm', '120');
   await page.dispatchEvent('#pbpm', 'input');
-  await page.click('#pplay');
+  await page.click('#play');
   const ahead = () => Math.max(...window.__osc.map(x => x.t)) - window.__ac.currentTime;
   assert.ok((await page.evaluate(ahead)) < 0.7, 'a visible tab plans only a short time ahead');
   await page.evaluate(() => {
@@ -717,8 +718,8 @@ test('in a hidden tab, playback is planned seconds ahead, so slow timers do not 
   const clicks = await page.evaluate(() => window.__osc.filter(x => x.type === 'square').map(x => x.t));
   for (let i = 1; i < clicks.length; i++)
     assert.ok(Math.abs(clicks[i] - clicks[i - 1] - 0.5) < 0.001, 'beats at 120 bpm stay 500 ms apart');
-  await page.click('#pplay');
-  assert.equal(await page.innerText('#pplay'), 'Play');
+  await page.click('#play');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -739,7 +740,7 @@ test('playback started just before the tab is hidden keeps its tempo when timers
     window.__slow = true;
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
   });
-  await page.click('#pplay');
+  await page.click('#play');
   const t0 = await page.evaluate(() => window.__ac.currentTime);
   await page.waitForFunction(t => window.__ac.currentTime > t + 6, t0, { timeout: 15000 });
   const r = await page.evaluate(() => ({
@@ -750,7 +751,7 @@ test('playback started just before the tab is hidden keeps its tempo when timers
   for (let i = 1; i < r.clicks.length; i++)
     assert.ok(Math.abs(r.clicks[i] - r.clicks[i - 1] - 0.5) < 0.001, 'beats stay 500 ms apart, with no gap');
   assert.ok(r.clicks.at(-1) > r.now + 1.5, 'the plan still reaches well ahead of now');
-  await page.click('#pplay');
+  await page.click('#play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -785,13 +786,13 @@ test('with a slow audio output, the page shows what is heard, not what is sent',
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
   const idle = await page.innerText('#pstat');
-  await page.click('#pplay');
+  await page.click('#play');
   await page.waitForFunction(() => window.__osc.length > 0 && window.__ac.currentTime > window.__osc[0].t + 0.3);
   assert.equal(await page.innerText('#pstat'), idle, 'the first count-in click is not heard yet');
   await page.waitForFunction(() => /1/.test(document.getElementById('pstat').textContent), null, { timeout: 3000 });
   const lag = await page.evaluate(() => window.__ac.currentTime - window.__osc[0].t);
   assert.ok(lag > 0.75, `the count-in shows when the first click is heard, ${lag.toFixed(2)} s after it was played`);
-  await page.click('#pplay');
+  await page.click('#play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -801,14 +802,14 @@ test('when the browser keeps audio blocked, playback stops and says why', async 
   await ctx.addInitScript(AUDIO_BLOCKED);
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
-  await page.click('#pplay');
+  await page.click('#play');
   await page.waitForFunction(() => !document.getElementById('sndmsg').hidden, null, { timeout: 3000 });
   await page.waitForTimeout(300);
-  assert.equal(await page.innerText('#pplay'), 'Play', 'progression stopped');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play', 'progression stopped');
   await page.click('#view button[data-v=run]');
   await page.click('#play');
   await page.waitForTimeout(800);
-  assert.equal(await page.innerText('#play'), 'Play', 'run stopped');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play', 'run stopped');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -818,10 +819,10 @@ test('when the browser never answers the request to start audio, playback stops 
   await ctx.addInitScript(AUDIO_HANGS);
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
-  await page.click('#pplay');
+  await page.click('#play');
   await page.waitForFunction(() => !document.getElementById('sndmsg').hidden, null, { timeout: 4000 });
   await page.waitForTimeout(300);
-  assert.equal(await page.innerText('#pplay'), 'Play', 'progression stopped');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play', 'progression stopped');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -863,11 +864,11 @@ test('progression view counts in and follows the chords', async () => {
   await page.fill('#chart', 'A | E | F#m | C#m | D | A | D | E');
   await page.fill('#pbpm', '220');
   await page.dispatchEvent('#pbpm', 'input');
-  await page.click('#pplay');
+  await page.click('#play');
   await page.waitForFunction(() => /Bar|Mesure/.test(document.getElementById('pstat').textContent), null, {
     timeout: 5000,
   });
-  await page.click('#pplay');
+  await page.click('#play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -892,6 +893,308 @@ test('installable and works offline after the first visit', async () => {
     '44px',
     'style.css loads offline',
   );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// ---------- The toolbar above the neck ----------
+const TOOLS = [
+  'boxsw',
+  'cgprev',
+  'cgname',
+  'cgnext',
+  'str',
+  'dir',
+  'rdir',
+  'play',
+  'loop',
+  'bpm',
+  'pbpm',
+  'pclick',
+  'pback',
+];
+const shownTools = page =>
+  page.evaluate(ids => ids.filter(id => document.getElementById(id).getClientRects().length > 0), TOOLS);
+const unfocus = page => page.evaluate(() => document.activeElement && document.activeElement.blur());
+const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1') || '{}'));
+
+test('the toolbar shows only the tools of the current view', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const expect = {
+    map: ['boxsw'],
+    mapbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'dir', 'play', 'loop', 'bpm'],
+    one: ['str', 'dir', 'play', 'loop', 'bpm'],
+    run: ['boxsw', 'rdir', 'play', 'loop', 'bpm'],
+    runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'bpm'],
+    prog: ['play', 'pbpm', 'pclick', 'pback'],
+  };
+  for (const v of ['map', 'one', 'run', 'prog']) {
+    await page.click(`#view button[data-v=${v}]`);
+    assert.deepEqual(await shownTools(page), expect[v], v);
+    // each tool exists once: none of them is left in the panel below the neck
+    assert.equal(await page.locator('#ctx #play, #ctx #bpm, #ctx #loop, #ctx #boxsw, #ctx #str').count(), 0);
+  }
+  // turning the box on adds the shape and playback tools in Neck map, and the shape tools in Diagonal run
+  await page.click('#view button[data-v=map]');
+  await page.click('#boxsw');
+  assert.deepEqual(await shownTools(page), expect.mapbox);
+  await page.click('#view button[data-v=run]');
+  await page.click('#boxsw');
+  assert.deepEqual(await shownTools(page), expect.runbox);
+  // Neck map and One string have nothing left below the neck
+  for (const v of ['map', 'one']) {
+    await page.click(`#view button[data-v=${v}]`);
+    assert.equal(await page.isVisible('#ctxband'), false, `${v}: no empty panel`);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('toolbar buttons are icon buttons at least 44 px tall, with a label and a tooltip in both languages', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  for (const lang of ['en', 'fr']) {
+    await page.click(`#lang button[data-v=${lang}]`);
+    for (const v of ['map', 'one', 'run', 'prog']) {
+      await page.click(`#view button[data-v=${v}]`);
+      if (v === 'map' && (await page.getAttribute('#boxsw', 'aria-pressed')) === 'false') await page.click('#boxsw');
+      const btns = await page.$$eval('#tbar button', bs =>
+        bs
+          .filter(b => b.getClientRects().length)
+          .map(b => ({
+            id: b.id || b.closest('[id]').id + ' ' + b.dataset.v,
+            h: b.getBoundingClientRect().height,
+            label: b.getAttribute('aria-label') || '',
+            tip: b.dataset.tip || '',
+            svg: !!b.querySelector('svg.ic') || /^[1-6]$/.test(b.textContent),
+          })),
+      );
+      assert.ok(btns.length >= 4, `${lang}/${v}: toolbar buttons`);
+      for (const b of btns) {
+        assert.ok(b.h >= 44, `${lang}/${v}: ${b.id} is ${b.h} px tall`);
+        assert.ok(b.label.length > 1, `${lang}/${v}: ${b.id} has a label`);
+        assert.ok(b.tip.length > 1, `${lang}/${v}: ${b.id} has a tooltip`);
+        assert.ok(b.svg, `${lang}/${v}: ${b.id} shows an icon`);
+      }
+    }
+  }
+  // the tooltips name the key
+  await page.click('#view button[data-v=run]');
+  assert.equal(await page.getAttribute('#play', 'data-tip'), 'Jouer (Espace)');
+  await page.click('#lang button[data-v=en]');
+  assert.equal(await page.getAttribute('#play', 'data-tip'), 'Play (Space)');
+  assert.equal(await page.getAttribute('#loop', 'data-tip'), 'Loop (L)');
+  assert.match(await page.getAttribute('#bpmwrap', 'data-tip'), /eighth notes \(↑ ↓\)$/);
+  await page.click('#view button[data-v=map]');
+  assert.match(await page.getAttribute('#cgnext', 'data-tip'), /\(→\)$/);
+  // toggle buttons show their state with aria-pressed
+  await page.click('#view button[data-v=run]');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'false');
+  await page.click('#loop');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'true');
+  assert.equal((await saved(page)).loop, true);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#pclick');
+  assert.equal(await page.getAttribute('#pclick', 'aria-pressed'), 'false');
+  assert.equal((await saved(page)).pclick, false);
+  // Play switches to Stop while playing
+  await page.click('#play');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await page.click('#play');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the toolbar fits at 400 px and 700 px wide, with nothing cut off', async () => {
+  for (const width of [400, 700]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+    const { page, errors } = await openPage(ctx);
+    for (const v of ['map', 'one', 'run', 'prog']) {
+      await page.click(`#view button[data-v=${v}]`);
+      if ((v === 'map' || v === 'run') && (await page.getAttribute('#boxsw', 'aria-pressed')) === 'false')
+        await page.click('#boxsw');
+      const r = await page.evaluate(() => {
+        const tb = document.getElementById('tbar'),
+          box = tb.getBoundingClientRect(),
+          out = [...tb.querySelectorAll('button, input, .cgname, .tb-v')]
+            .filter(el => el.getClientRects().length)
+            .filter(el => {
+              const b = el.getBoundingClientRect();
+              return b.left < box.left - 0.5 || b.right > box.right + 0.5 || b.right > innerWidth;
+            })
+            .map(el => el.id || el.className);
+        return { sw: tb.scrollWidth, cw: tb.clientWidth, out, lines: Math.round(box.height / 48) };
+      });
+      assert.ok(r.sw <= r.cw, `${width}/${v}: no horizontal overflow (${r.sw} > ${r.cw})`);
+      assert.deepEqual(r.out, [], `${width}/${v}: controls inside the toolbar`);
+      if (width === 400) assert.ok(r.lines <= 2, `${width}/${v}: at most two lines`);
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('keyboard shortcuts act in the views that show their control', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 600 } });
+  const { page, errors } = await openPage(ctx);
+  const key = async k => {
+    await unfocus(page);
+    await page.keyboard.press(k);
+  };
+  // Space: play and stop, without scrolling the page
+  await page.click('#view button[data-v=run]');
+  await page.evaluate(() => scrollTo(0, 100));
+  await key('Space');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await page.waitForFunction(() => window.__notes.length > 0);
+  await key('Space');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  assert.equal(await page.evaluate(() => scrollY), 100, 'Space did not scroll');
+  // ↑ ↓: one slider step (4 bpm for runs, 2 for progressions)
+  const bpm = (await saved(page)).bpm ?? 72;
+  await key('ArrowUp');
+  assert.equal((await saved(page)).bpm, bpm + 4);
+  assert.equal(await page.innerText('#bpmv'), String(bpm + 4));
+  await key('ArrowDown');
+  await key('ArrowDown');
+  assert.equal((await saved(page)).bpm, bpm - 4);
+  // L: loop
+  await key('l');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'true');
+  await key('L');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'false');
+  // D: degrees, in every view
+  await key('d');
+  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'true');
+  await key('d');
+  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  // B: box in Diagonal run; then ← → walk the shapes
+  await key('ArrowRight'); // box off: nothing
+  assert.equal((await saved(page)).rbox, false);
+  await key('b');
+  assert.equal((await saved(page)).rbox, true);
+  const first = await page.innerText('#cgname');
+  await key('ArrowRight');
+  const second = await page.innerText('#cgname');
+  assert.notEqual(second, first, '→ goes to the next shape');
+  await key('ArrowLeft');
+  assert.equal(await page.innerText('#cgname'), first, '← comes back');
+  await key('b');
+  assert.equal((await saved(page)).rbox, false);
+  // Neck map: B, then ← → and Space play the shape
+  await page.click('#view button[data-v=map]');
+  const n0 = await page.evaluate(() => window.__notes.length);
+  await key('Space'); // box off: no Play
+  await page.waitForTimeout(200);
+  assert.equal(await page.evaluate(() => window.__notes.length), n0, 'Space does nothing without Play');
+  await key('l'); // box off: no Loop
+  assert.equal((await saved(page)).loop, false);
+  await key('b');
+  assert.equal((await saved(page)).mbox, true);
+  const m1 = await page.innerText('#cgname');
+  await key('ArrowRight');
+  assert.notEqual(await page.innerText('#cgname'), m1);
+  await key('Space');
+  await page.waitForFunction(k => window.__notes.length > k, n0);
+  await key('Space');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  // One string: 1 to 6 choose the string; B and ← → do nothing
+  await page.click('#view button[data-v=one]');
+  for (const n of [1, 6, 3]) {
+    await key(String(n));
+    assert.equal((await saved(page)).str, n - 1, `key ${n}`);
+    assert.equal(await page.getAttribute(`#str button[data-v="${n - 1}"]`, 'aria-pressed'), 'true');
+  }
+  await key('b');
+  assert.equal((await saved(page)).mbox, true, 'B does nothing in One string');
+  // Progression: Space plays, ↑ ↓ change its own tempo; L, B and the string keys do nothing
+  await page.click('#view button[data-v=prog]');
+  const p0 = (await saved(page)).pbpm ?? 90;
+  await key('ArrowUp');
+  assert.equal((await saved(page)).pbpm, p0 + 2);
+  assert.equal((await saved(page)).bpm, bpm - 4, 'the run tempo is not changed');
+  await key('l');
+  await key('b');
+  await key('1');
+  const s = await saved(page);
+  assert.deepEqual([s.loop, s.rbox, s.str], [false, false, 2]);
+  await key('Space');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await key('Space');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  // In Diagonal run the string keys do nothing either
+  await page.click('#view button[data-v=run]');
+  await key('5');
+  assert.equal((await saved(page)).str, 2);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('shortcuts leave typing, focused controls and browser shortcuts alone', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  // typing in the chord chart: no shortcut acts, the text is typed
+  await page.fill('#chart', '');
+  await page.focus('#chart');
+  await page.keyboard.type('Dbl 1 ? ');
+  await page.keyboard.press('ArrowUp');
+  assert.equal(await page.inputValue('#chart'), 'Dbl 1 ? ');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  assert.equal(await page.evaluate(() => document.getElementById('keys').open), false);
+  const s = await saved(page);
+  assert.deepEqual([s.lab, s.pbpm ?? 90], ['n', 90]);
+  // the preset name field too
+  await page.focus('#pname');
+  await page.keyboard.type('d');
+  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  // a focused button keeps Space: it presses that button, not Play
+  await page.click('#view button[data-v=run]');
+  await page.focus('#loop');
+  await page.keyboard.press('Space');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  // a focused slider keeps the arrow keys: the browser moves it by one step
+  await page.focus('#bpm');
+  const v = +(await page.inputValue('#bpm'));
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(+(await page.inputValue('#bpm')), v - 4);
+  assert.equal((await saved(page)).rbox, false, '← on the slider does not reach the box');
+  // with Ctrl, Alt or Meta held, letters are left to the browser
+  await unfocus(page);
+  for (const m of ['Control', 'Alt', 'Meta']) await page.keyboard.press(`${m}+d`);
+  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('? opens the list of shortcuts in the current language, Esc closes it', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const open = () => page.evaluate(() => document.getElementById('keys').open);
+  await page.keyboard.press('?');
+  assert.equal(await open(), true);
+  assert.equal(await page.innerText('#keysh'), 'Keyboard shortcuts');
+  assert.ok((await page.locator('#keystab tr').count()) >= 8);
+  // while it is open, other shortcuts do nothing
+  await page.keyboard.press('d');
+  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  await page.keyboard.press('Escape');
+  assert.equal(await open(), false);
+  await page.click('#lang button[data-v=fr]');
+  await unfocus(page);
+  await page.keyboard.press('?');
+  assert.equal(await page.innerText('#keysh'), 'Raccourcis clavier');
+  assert.match(await page.innerText('#keystab'), /Espace/);
+  await page.click('#keysclose');
+  assert.equal(await open(), false);
+  // the keyboard button opens it too
+  await page.click('#keysbtn');
+  assert.equal(await open(), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await open(), false);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

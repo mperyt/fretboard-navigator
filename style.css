@@ -216,37 +216,9 @@ input[type='range'] {
   accent-color: #c0392b;
   min-height: 44px;
 }
-/* Box overlay: the switch, then the shape navigation when it is on */
-.boxrow {
-  align-items: center;
-  gap: 6px 14px;
-}
-#cgnav[hidden] {
-  display: none;
-}
-.row.cg {
-  align-items: center;
-  flex-wrap: nowrap;
-}
-.row.cg .btn {
-  min-width: 44px;
-  padding: 0;
-  font-size: 18px;
-}
 .btn:disabled {
   opacity: 0.4;
   cursor: default;
-}
-.cgname {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 190px;
-  font-size: 14px;
-  color: var(--mute);
-}
-.cgname b {
-  font-size: 16px;
 }
 .btn.play {
   background: #c0392b;
@@ -264,6 +236,239 @@ input[type='range'] {
     text-align: left;
     margin-top: 8px;
   }
+}
+
+/* ---------- Toolbar above the neck (Material 3 style, flat) ---------- */
+/* One row of icon buttons in groups split by thin dividers. ui() hides the controls that do not apply to the view. */
+.tb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 8px max(4vw, 16px) 0;
+  padding: 4px 6px;
+  border-radius: 16px;
+  background: var(--panel);
+}
+.tb [hidden] {
+  display: none !important;
+}
+.tb-g {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+}
+.tb-g:not([hidden]) ~ .tb-g:not([hidden]) {
+  border-left: 1px solid var(--line);
+}
+.tb-btn,
+.tb-seg button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 0.15s;
+}
+.tb-btn {
+  width: 44px;
+  padding: 0;
+}
+.tb-btn.tb-lab {
+  width: auto;
+  padding: 0 14px 0 10px;
+}
+.ic {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+/* state layer: hover 8 %, press 12 % of the ink colour */
+.tb-btn:hover:not(:disabled),
+.tb-seg button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.tb-btn:active:not(:disabled),
+.tb-seg button:active {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.tb-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.tb-tog[aria-pressed='true'],
+.tb-tog[aria-pressed='true']:hover,
+.tb-seg button[aria-pressed='true'],
+.tb-seg button[aria-pressed='true']:hover {
+  background: var(--sel);
+  color: var(--onsel);
+}
+.tb-btn.tb-play,
+.tb-btn.tb-play:hover {
+  background: #c0392b;
+  color: #fff;
+}
+.tb-btn.tb-play:hover {
+  background: color-mix(in srgb, #c0392b 88%, #000);
+}
+/* segmented buttons: string 1 to 6, direction */
+.tb-seg {
+  display: flex;
+  gap: 2px;
+}
+#str button {
+  min-width: 36px;
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.tb-cg {
+  display: flex;
+  align-items: center;
+}
+.cgname {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 150px;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.cgname b {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+#cgshort {
+  display: none;
+}
+.tb-tempo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-left: 4px;
+  color: var(--mute);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.tb-tempo input[type='range'] {
+  width: 140px;
+}
+.tb-v {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+.tb-v b {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* no keyboard on a touch screen, nor room on a phone-wide window: no shortcut list button (? still opens it) */
+@media (hover: none) and (pointer: coarse), (max-width: 500px) {
+  .tb-keys {
+    display: none !important;
+  }
+}
+/* narrow: icons only, the shape as a short name */
+@media (max-width: 700px) {
+  .tb-t,
+  #cgname,
+  #cgfrets {
+    display: none;
+  }
+  #cgshort {
+    display: block;
+  }
+  .cgname {
+    min-width: 64px;
+  }
+  .tb-btn.tb-lab {
+    width: 44px;
+    padding: 0;
+  }
+  .tb {
+    padding: 4px 2px;
+  }
+  .tb-tempo input[type='range'] {
+    width: 96px;
+  }
+  .tb-v {
+    min-width: 50px;
+  }
+  .tb-g {
+    padding: 0 4px;
+  }
+  #str button {
+    min-width: 32px;
+  }
+}
+/* Keyboard shortcut list */
+#keys {
+  width: min(460px, calc(100vw - 32px));
+  padding: 18px 20px 8px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+}
+#keys::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+.keyshead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.keyshead h2 {
+  margin: 0;
+  font-size: 24px;
+}
+#keystab {
+  width: 100%;
+  font-size: 15px;
+}
+#keystab th,
+#keystab td {
+  text-align: left;
+  white-space: normal;
+  padding: 6px 8px 6px 0;
+}
+#keystab th {
+  white-space: nowrap;
+}
+kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    500 14px/1.5 Barlow,
+    system-ui,
+    sans-serif;
+  text-align: center;
+}
+#keys p {
+  font-size: 14px;
 }
 
 /* ---------- Neck, legend and chord strip ---------- */
@@ -405,6 +610,9 @@ input[type='range'] {
 }
 [data-tip]:not(.tip) {
   cursor: help;
+}
+.tb [data-tip] {
+  cursor: pointer;
 }
 #tipbox {
   position: fixed;
