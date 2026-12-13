@@ -97,7 +97,7 @@ test('every view renders in English and French with no raw text keys', async () 
   await ctx.close();
 });
 
-test('the page is called Neckster, with its tagline, in English and French', async () => {
+test('the page is called Neckster in English and French, with no visible tagline', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   const seen = {};
@@ -105,19 +105,19 @@ test('the page is called Neckster, with its tagline, in English and French', asy
     await pickLang(page, lang);
     seen[lang] = await page.evaluate(() => ({
       h1: document.querySelector('h1').textContent,
-      tagline: document.querySelector('.tagline').textContent,
+      tagline: document.querySelectorAll('.tagline').length,
       title: document.title,
     }));
   }
   assert.deepEqual(seen, {
     en: {
       h1: 'Neckster',
-      tagline: 'Guitar fretboard trainer',
+      tagline: 0,
       title: 'Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes',
     },
     fr: {
       h1: 'Neckster',
-      tagline: 'Entraîneur de manche de guitare',
+      tagline: 0,
       title: 'Neckster – entraîneur de manche de guitare : gammes, traits en diagonale, positions CAGED',
     },
   });
@@ -190,24 +190,75 @@ test('top groups and View buttons come in the new order', async () => {
   await ctx.close();
 });
 
-test('the language menu sits at the bottom left, before the footer note, and works with mouse and keyboard', async () => {
+test('the header starts with a slim app bar: name, scale and notes (no notes on phones), language menu', async () => {
+  for (const [width, lang, sc] of [
+    [1280, 'en', 'mpent'],
+    [700, 'fr', 'hmin'],
+    [400, 'fr', 'hmin'],
+    [400, 'en', 'mpent'],
+  ]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+    const { page, errors } = await openPage(ctx);
+    await pickLang(page, lang);
+    await page.click(`#scale button[data-v=${sc}]`);
+    await page.click('#tonic button[data-v="3"]');
+    await page.click('#nn button[data-v=solf]');
+    const box = sel => page.locator(sel).boundingBox();
+    const bar = await box('.appbar'),
+      h1 = await box('h1'),
+      now = await box('#now'),
+      lb = await box('#langbtn');
+    assert.ok(bar.height >= 44 && bar.height <= 60, `${width}: one slim bar (${bar.height} px)`);
+    for (const [n, r] of [
+      ['name', h1],
+      ['scale', now],
+      ['language', lb],
+    ])
+      assert.ok(r.y >= bar.y && r.y + r.height <= bar.y + bar.height + 0.5, `${width}: ${n} inside the bar`);
+    assert.ok(
+      h1.x + h1.width <= now.x && now.x + now.width <= lb.x,
+      `${width}: name, scale, language from left to right`,
+    );
+    assert.ok(
+      lb.x + lb.width <= width && lb.x + lb.width >= width - Math.max(0.04 * width, 16) - 1,
+      `${width}: language at the right end`,
+    );
+    assert.ok(lb.height >= 44 && lb.width >= 44, `${width}: language button at least 44 px to tap`);
+    assert.ok((await page.innerText('#now')).length > 0);
+    const notes = await page.locator('#noteline').isVisible();
+    assert.equal(notes, width > 500, `${width}: notes line shown only above 500 px`);
+    if (notes) {
+      const nl = await box('#noteline');
+      assert.ok(Math.abs(nl.y + nl.height / 2 - (now.y + now.height / 2)) < 6, `${width}: notes on the scale's line`);
+      assert.ok(now.x + now.width <= nl.x, `${width}: notes after the scale name`);
+    }
+    assert.ok(await page.$eval('#now', e => e.scrollWidth <= e.clientWidth + 1), `${width}: scale name not cut`);
+    assert.ok(
+      (await box('header .ctl')).y < bar.y + bar.height + 24,
+      `${width}: the selectors follow right under the bar`,
+    );
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `${width}: no overflow`);
+    assert.equal(await page.locator('.foot #langbtn').count(), 0, 'no language menu in the footer');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('the language menu sits at the right end of the app bar and works with mouse and keyboard', async () => {
   for (const width of [1280, 700, 400]) {
     const ctx = await browser.newContext({ viewport: { width, height: 800 } });
     const { page, errors } = await openPage(ctx);
     const btn = page.locator('#langbtn'),
       menu = page.locator('#langmenu');
-    // bottom left: the first thing in the footer, on the same line as the footer note, left of it
+    // top right, in the app bar
     const b = await btn.boundingBox(),
-      note = await page.locator('.foot p').boundingBox(),
-      last = await page.locator('section.band').last().boundingBox();
+      bar = await page.locator('.appbar').boundingBox();
     assert.ok(b.height >= 44 && b.width >= 44, `${width}: button at least 44 px to tap`);
-    assert.ok(b.x <= Math.max(0.04 * width, 16), `${width}: button at the left edge`);
-    assert.ok(b.y >= last.y + last.height, `${width}: button below the rest of the page`);
-    assert.ok(b.x + b.width <= note.x, `${width}: button left of the footer note`);
-    assert.ok(Math.abs(b.y + b.height / 2 - (note.y + note.height / 2)) < note.height / 2 + 1, `${width}: same line`);
-    const fs = sel => page.$eval(sel, e => parseFloat(getComputedStyle(e).fontSize));
-    const [bf, nf] = [await fs('#langbtn'), await fs('.foot p')];
-    assert.ok(bf > nf && bf <= nf + 2, `${width}: button text a bit bigger than the note (${bf} vs ${nf})`);
+    assert.ok(
+      b.x + b.width >= width - Math.max(0.04 * width, 16) - 1 && b.x + b.width <= width,
+      `${width}: right edge`,
+    );
+    assert.ok(b.y >= bar.y && b.y + b.height <= bar.y + bar.height + 0.5, `${width}: in the app bar`);
     assert.equal(await btn.innerText(), 'EN');
     assert.equal(await btn.getAttribute('aria-label'), 'Language: English');
     assert.equal(await btn.getAttribute('aria-haspopup'), 'menu');
@@ -233,7 +284,8 @@ test('the language menu sits at the bottom left, before the footer note, and wor
       const r = await it.boundingBox();
       assert.ok(r.height >= 44, `${width}: menu item at least 44 px`);
       assert.ok(r.x >= 0 && r.x + r.width <= width, `${width}: menu item on screen`);
-      assert.ok(r.y >= 0 && r.y + r.height <= (await btn.boundingBox()).y, `${width}: menu opens above the button`);
+      const bb = await btn.boundingBox();
+      assert.ok(r.y >= bb.y + bb.height && r.y + r.height <= 800, `${width}: menu opens below the button`);
     }
     assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'en', 'focus on the current language');
     // a click outside closes it

@@ -30,7 +30,7 @@ Hosting: Cloudflare Pages, project `neckster`, connected to this repository. Clo
 
 The live site serves the source files as they are; the single file is at https://neckster.pages.dev/neckster.html.
 
-Page metadata (in `index.html`): the `<title>` and `<meta name="description">` (kept in the single file), and inside the first web-app part the Open Graph and Twitter card tags (absolute URLs on https://neckster.pages.dev, image `og-image.png`) and a JSON-LD `WebApplication` block. The manifest `description` and the JSON-LD `description` are the same text as the meta description; keep them in step (a browser test checks it). The page title follows the language at run time (`doctitle` in `STR`); `title` is the h1 and `tagline` the line under it.
+Page metadata (in `index.html`): the `<title>` and `<meta name="description">` (kept in the single file), and inside the first web-app part the Open Graph and Twitter card tags (absolute URLs on https://neckster.pages.dev, image `og-image.png`) and a JSON-LD `WebApplication` block. The manifest `description` and the JSON-LD `description` are the same text as the meta description; keep them in step (a browser test checks it). The page title follows the language at run time (`doctitle` in `STR`); `title` is the h1 in the app bar; `tagline` is no longer shown on the page (the link preview picture `og-image.png` still uses it).
 
 The app was called Fretboard navigator and hosted at fretwizz.pages.dev until December 2026. The `localStorage` key `fretnav.v1`, the repository name and the package name keep the old name on purpose: do not rename them (saved settings and presets would be lost).
 
@@ -64,10 +64,11 @@ Run `npm run format` and both test suites before every push. When you change run
 
 The controls follow one scheme:
 
+- **App bar** (`.appbar`, one line about 56 px, the top of the header): the name (h1) on the left, the current scale (`#now`) and its notes (`#noteline`, hidden at 500 px and below) on the right, the language menu at the right end.
 - **Header: what I study.** View, Scale, Tonic, Note names (with the Degrees switch).
 - **Toolbar: what I use while playing.** Playback, tempo, box and shape, run direction, style and its option, pick the start on the neck.
 
-Top to bottom: the header; in Progression the chord strip (`#stripwrap`: status line, the Preset, Transpose and Beats per bar menus and the Edit as text button; under them the Save as… form `#psavebox` and the chart as text `#chartbox` when open; the chord chips and the chip editor `#chipedit`); the toolbar (`#tbar`); the neck (`#neck`) and its legend; scale degrees and chords in the key; the footer with the language menu; the shortcut list (`<dialog id="keys">`). A setup panel under the toolbar and a run chain were tried in December 2026 and removed; the panel below the neck (`#ctxband`) went in December 2026 too: nothing sits between the neck and the scale degrees.
+Top to bottom: the header (the app bar, then the selectors); in Progression the chord strip (`#stripwrap`: status line, the Preset, Transpose and Beats per bar menus and the Edit as text button; under them the Save as… form `#psavebox` and the chart as text `#chartbox` when open; the chord chips and the chip editor `#chipedit`); the toolbar (`#tbar`); the neck (`#neck`) and its legend; scale degrees and chords in the key; the footer note; the shortcut list (`<dialog id="keys">`). A setup panel under the toolbar and a run chain were tried in December 2026 and removed; the panel below the neck (`#ctxband`) went in December 2026 too: nothing sits between the neck and the scale degrees.
 
 ### Toolbar above the neck
 
@@ -168,7 +169,7 @@ Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds b
 
 - `STR.en` and `STR.fr` in `js/strings.js` hold every visible string; both tables must always have the same keys. `L(key, {vars})` fills `{placeholders}`; `H(k)` = `L('h_'+k)` for the longer help texts.
 - Static HTML text uses `data-i="key"`, `data-i-aria`, `data-i-ph`; `applyStatic()` fills them on each `ui()`. **Never use a `data-i` attribute for anything else** (chips and chord cards use `data-ci`), or its text will be overwritten.
-- The language is chosen in the small menu at the bottom left of the page, before the footer note (`#langbtn` opens `#langmenu`, `role=menu` with `menuitemradio` items; arrow keys, Home/End, Escape). Languages are listed in `LANGS` in `js/app.js` (code, short text EN/FR, own name, inline SVG flag); a new language needs an entry there and a table in `STR`.
+- The language is chosen in the small menu at the right end of the app bar (`#langbtn` opens `#langmenu` below it, `role=menu` with `menuitemradio` items; arrow keys, Home/End, Escape). Languages are listed in `LANGS` in `js/app.js` (code, short text EN/FR, own name, inline SVG flag); a new language needs an entry there and a table in `STR`.
 - Note names go through `pretty()`, which follows the global `NN` (`abc` or `solf`). String labels use `strLab()`. Chord charts are always typed with letters.
 - French style used so far: run = *trait*, box = *position*, progression = *grille*, root = *fondamentale*; typographic apostrophe ’ and « » quotes.
 
