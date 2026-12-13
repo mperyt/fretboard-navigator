@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../js/music.js';
 import { STR } from '../js/strings.js';
+import { musicXML, xmlPitch, keyFifths } from '../js/musicxml.js';
 
 const plain = x => JSON.parse(JSON.stringify(x)); // plain arrays and objects, for deepEqual
 
@@ -381,4 +382,51 @@ test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next ch
   const all = F.tonesIn(ev[0].c, 0, 22),
     nx = F.tonesIn(ev[1].c, 0, 22);
   for (const [s, , s2] of F.guideMoves(ev[0].c, ev[1].c, all, nx, true)) assert.equal(s, s2);
+});
+
+test('MusicXML export: pitches spelled as in the scale, key signatures, bars of eighth notes, slides', () => {
+  const m = F.model(st({ t: 8, sc: 'hmin' })); // G# harmonic minor: F double sharp
+  assert.deepEqual(xmlPitch(55, m), { step: 'F', alter: 2, octave: 3 });
+  assert.deepEqual(xmlPitch(40, F.model(st({ t: 0, sc: 'maj' }))), { step: 'E', alter: 0, octave: 2 });
+  assert.deepEqual(xmlPitch(59, F.model(st({ t: 6, sc: 'maj' }))), { step: 'B', alter: 0, octave: 3 });
+  assert.deepEqual(
+    xmlPitch(60, F.model(st({ t: 1, sc: 'hmin' }))),
+    { step: 'B', alter: 1, octave: 3 },
+    'C# harmonic minor: B#3',
+  );
+  assert.deepEqual(
+    xmlPitch(59, F.model(st({ t: 3, sc: 'min' }))),
+    { step: 'C', alter: -1, octave: 4 },
+    'Eb minor: Cb4',
+  );
+  assert.equal(keyFifths(9, 'maj'), 3);
+  assert.equal(keyFifths(5, 'maj'), -1);
+  assert.equal(keyFifths(9, 'min'), 0);
+  assert.equal(keyFifths(9, 'hmin'), 0, 'harmonic minor keeps the natural minor key signature');
+  assert.equal(keyFifths(4, 'mpent'), 1, 'E minor pentatonic: the E minor key');
+  for (const sc of Object.keys(F.SC))
+    for (const rdir of ['up', 'down']) {
+      const s = st({ t: 9, sc, rdir, bpm: 96 }),
+        mm = F.model(s),
+        path = F.runPath(s, mm),
+        xml = musicXML(path, s, mm, { title: 'A & B <run>' });
+      const notes = [...xml.matchAll(/<string>(\d)<\/string><fret>(\d+)<\/fret>/g)].map(x => [x[1] - 1, +x[2]]);
+      const want = [];
+      for (let i = 0; i < path.length; i += 8) {
+        const bar = path.slice(i, i + 8).map(n => [n[0], n[1]]);
+        want.push(...bar, ...bar); // each bar: the notes, then the same notes on the TAB staff
+      }
+      assert.deepEqual(notes, want);
+      assert.equal((xml.match(/<measure /g) || []).length, Math.ceil(path.length / 8));
+      assert.ok(xml.includes('<work-title>A &amp; B &lt;run&gt;</work-title>'));
+      assert.ok(xml.includes('<sound tempo="96"/>'));
+      // every bar holds 8 eighths on each staff
+      for (const bar of xml.split('<backup>').slice(0, -1)) {
+        const last = bar.slice(bar.lastIndexOf('<measure '));
+        const d = [...last.matchAll(/<duration>(\d+)<\/duration>/g)].reduce((a, x) => a + +x[1], 0);
+        assert.equal(d, 8);
+      }
+      const slides = path.filter((n, i) => i > 0 && n[2] && path[i - 1][0] === n[0]).length;
+      assert.equal((xml.match(/<slide type="start"/g) || []).length, slides * 2);
+    }
 });

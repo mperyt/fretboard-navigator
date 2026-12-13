@@ -1030,6 +1030,7 @@ const TOOLS = [
   'rdir',
   'play',
   'loop',
+  'export',
   'bpm',
   'pbpm',
   'pclick',
@@ -1054,10 +1055,10 @@ test('the toolbar shows only the tools of the current view', async () => {
   const { page, errors } = await openPage(ctx);
   const expect = {
     map: ['boxsw'],
-    mapbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'dir', 'play', 'loop', 'bpm'],
-    one: ['str', 'dir', 'play', 'loop', 'bpm'],
-    run: ['boxsw', 'rdir', 'play', 'loop', 'bpm', 'rstyle', 'pick'],
-    runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'bpm', 'rstyle', 'pick'],
+    mapbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'dir', 'play', 'loop', 'export', 'bpm'],
+    one: ['str', 'dir', 'play', 'loop', 'export', 'bpm'],
+    run: ['boxsw', 'rdir', 'play', 'loop', 'export', 'bpm', 'rstyle', 'pick'],
+    runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'export', 'bpm', 'rstyle', 'pick'],
     prog: ['boxsw', 'play', 'pbpm', 'pclick', 'pback', 'ptones', 'pvoice', 'pguide', 'pnext'],
   };
   for (const v of ['map', 'one', 'run', 'prog']) {
@@ -1525,6 +1526,65 @@ test('run style and notes per string are set from the toolbar and change the run
   await page.click('#rstyle button[data-v=oct]');
   assert.equal(await page.isVisible('#nps'), false);
   assert.deepEqual(await runNow(page), oct);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// ---------- Export for Guitar Pro (MusicXML with tab) ----------
+// The notes of the exported file, as "string-fret" (strings 1-6), read from the TAB staff (staff 2).
+const tabNotes = xml =>
+  [...xml.matchAll(/<staff>2<\/staff><notations><technical><string>(\d)<\/string><fret>(\d+)<\/fret>/g)].map(
+    x => x[1] + '-' + x[2],
+  );
+const download = async (page, act) => {
+  const [d] = await Promise.all([page.waitForEvent('download'), act()]);
+  const chunks = [];
+  for await (const c of await d.createReadStream()) chunks.push(c);
+  return { name: d.suggestedFilename(), xml: Buffer.concat(chunks).toString('utf8') };
+};
+
+test('Export downloads the notes Play plays as MusicXML with tab, in every view that plays', async () => {
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const { page, errors } = await openPage(ctx);
+  // Diagonal run: the run, in order, with its slides, in 4/4 eighth notes at the tempo
+  await page.click('#view button[data-v=run]');
+  let f = await download(page, () => page.click('#export'));
+  assert.equal(f.name, 'neckster-a-maj-run-up.musicxml');
+  assert.match(f.xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
+  assert.match(f.xml, /<work-title>A major · Diagonal run · Up<\/work-title>/);
+  assert.match(f.xml, /<fifths>3<\/fifths><mode>major<\/mode>/);
+  assert.match(f.xml, /<sign>TAB<\/sign>/);
+  assert.match(f.xml, /<per-minute>72<\/per-minute>/);
+  assert.deepEqual(
+    tabNotes(f.xml),
+    (await runNow(page)).map(n => +n.split('-')[0] + 1 + '-' + n.split('-')[1]),
+  );
+  assert.ok(f.xml.includes('<slide type="start"'), 'the run slides into its roots');
+  // One string, in French: the file name stays plain, the title follows the language
+  await pickLang(page, 'fr');
+  await page.click('#view button[data-v=one]');
+  f = await download(page, () => page.click('#export'));
+  assert.match(f.name, /^neckster-a-maj-one-up\.musicxml$/);
+  const sn = /<work-title>A majeur · Une corde · Corde (\d) · Montée<\/work-title>/.exec(f.xml)[1],
+    one = tabNotes(f.xml);
+  assert.ok(one.length > 10 && one.every(n => n.startsWith(sn + '-')), 'every note on the string in the title');
+  // Neck map with the box on, with the E shortcut: one note per pitch, low to high
+  await page.click('#view button[data-v=map]');
+  assert.equal(await page.isVisible('#export'), false, 'no export with the box off');
+  await page.click('#boxsw');
+  await unfocus(page);
+  f = await download(page, () => page.keyboard.press('e'));
+  const OPEN = [64, 59, 55, 50, 45, 40],
+    midi = tabNotes(f.xml).map(n => OPEN[n.split('-')[0] - 1] + +n.split('-')[1]);
+  assert.ok(midi.length > 10);
+  assert.deepEqual(
+    midi,
+    [...midi].sort((a, b) => a - b),
+  );
+  assert.equal(new Set(midi).size, midi.length);
+  // Progression has no export
+  await page.click('#view button[data-v=prog]');
+  assert.equal(await page.isVisible('#export'), false);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
