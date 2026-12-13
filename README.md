@@ -31,7 +31,7 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | ← → | Previous or next shape, with Box on |
 | ↑ ↓ | Tempo faster or slower |
 | B | Box on or off (Neck map, Diagonal run) |
-| L | Loop on or off |
+| L | Loop on or off (also in Progression) |
 | D | Degrees on or off |
 | 1 … 6 | Choose the string (One string) |
 | S | Pick the run start on the neck (Diagonal run); Esc cancels |
