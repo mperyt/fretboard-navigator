@@ -39,6 +39,10 @@ import {
   boxNotes,
   boxAllowed,
   boxFit,
+  guideTones,
+  guideMoves,
+  progVoicings,
+  tonesIn,
   arpNotes,
 } from './music.js';
 import { STR } from './strings.js';
@@ -53,6 +57,9 @@ globalThis.__fn = {
   boxNotes,
   boxAllowed,
   boxFit,
+  guideTones,
+  guideMoves,
+  progVoicings,
   runOctDn,
   runFreeDn,
   spell,
@@ -91,6 +98,12 @@ const DEF = {
   pbpm: 90,
   pclick: true,
   pback: true,
+  ptones: false, // Progression: only the chord's notes (true) or the scale with the chord tones ringed
+  pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad, arp
+  pset: 0, // triad strings: 0 = strings 1-3, 1 = 2-4, 2 = 3-5, 3 = 4-6
+  pguide: false, // guide tones (3rd and 7th) and how they move to the next chord
+  pnext: true, // the next chord's tones during the whole chord (false: on its last beat only)
+  pbox: false, // box overlay on in Progression
   ploop: true,
   pcount: true,
   pmode: 'chord',
@@ -158,7 +171,8 @@ function applyStatic() {
   });
 }
 const LUP = '#ff6b4a',
-  LDN = '#5ec8ff';
+  LDN = '#5ec8ff',
+  GUIDE = '#d58cff'; // guide tones (3rd and 7th) in Progression
 const esc = x =>
   String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let playing = false,
@@ -570,7 +584,9 @@ function exportXML() {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox);
+const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox) || (S.view === 'prog' && S.pbox);
+// The Box switch of the current view.
+const boxSw = () => (st.view === 'run' ? st.rbox : st.view === 'prog' ? st.pbox : st.mbox);
 function draw() {
   drawNeck(st);
 }
@@ -636,35 +652,59 @@ function drawNeck(st) {
     }
     if (PK) h += '</g>';
   }
-  const pv = st.view === 'prog';
+  const pv = st.view === 'prog',
+    key = n => n[0] + '-' + n[1];
   let ch = st.chord >= 0 ? m.chords[st.chord] : null,
-    nx = null;
+    nx = null,
+    CP = null,
+    NP = null,
+    GT = null;
   if (pv) {
     ch = null;
     if (PROG && PROG.events.length) {
-      const i = P ? P.idx : Math.min(progSel, PROG.events.length - 1);
-      if (i >= 0) ch = PROG.events[i].c;
-      if (P && P.idx < 0) nx = PROG.events[0].c;
-      else if (P && P.last) nx = PROG.events[(P.idx + 1) % PROG.events.length].c;
+      const E = PROG.events,
+        i = P ? P.idx : Math.min(progSel, E.length - 1),
+        ni = (i + 1) % E.length;
+      if (i >= 0) ch = E[i].c;
+      // the next chord: during the count-in, then during the whole chord (st.pnext) or on its last beat only
+      if ((P && P.idx < 0) || (i >= 0 && E.length > 1 && (st.pnext || (P && P.last)))) nx = E[ni].c;
+      // where each chord is played: its voicing, or every chord tone (inside the box when it is on)
+      const V = progVoicings(E, st, BW),
+        at = (c, v) => v || (BW ? tonesIn(c, BW.lo, BW.hi) : tonesIn(c, 0, FMAX)),
+        cp = ch ? at(ch, V[i]) : [],
+        np = nx ? at(nx, V[ni]) : [];
+      CP = new Set(cp.map(key));
+      NP = new Set(np.map(key));
+      if (st.pguide && ch) {
+        GT = new Set(guideTones(ch).map(x => x.pc));
+        // how the guide tones move to the next chord: a line from each to where it goes
+        if (nx)
+          guideMoves(ch, nx, cp, np, !V[i]).forEach(
+            ([s1, f1, s2, f2]) =>
+              (h += `<line class="gmove" x1="${fx(f1)}" y1="${sy(s1)}" x2="${fx(f2)}" y2="${sy(s2)}" stroke="${GUIDE}" stroke-width="4" stroke-linecap="round"/>`),
+          );
+      }
     }
   }
-  const ring = (s, f, w, dash) =>
-    `<circle cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="${w}"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
+  const ring = (s, f, w, dash, col = '#ffffff') =>
+    `<circle cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
   for (let s = 0; s < 6; s++)
     for (let f = 0; f <= FMAX; f++) {
       const pc = (OPEN[s] + f) % 12,
         d = m.deg[pc],
         k = s + '-' + f,
         inP = onP.has(k);
-      const inC = !!(ch && ch.pcs.includes(pc)),
-        inN = !!(nx && nx.pcs.includes(pc) && !inC);
-      if (inN) h += ring(s, f, 2, true);
+      const inC = pv ? !!(CP && CP.has(k)) : !!(ch && ch.pcs.includes(pc)),
+        inN = pv ? !!(NP && NP.has(k) && !inC) : false;
+      if (inN) h += ring(s, f, 2, true, f === 0 ? 'var(--ink)' : '#ffffff');
+      if (pv && st.ptones && ch && !inC) continue; // chord tones only
       if (!d && !(pv && inC)) continue;
       let op = 1;
       if (st.view === 'run' && !inP) op = 0.22;
       if (st.view === 'one' && s !== st.str) op = 0.22;
       if (BW && st.view === 'map' && !inBox.has(k)) op = 0.22;
       if (pv && ch && !inC) op = 0.4;
+      if (BW && pv && !inC && !inBox.has(k)) op = 0.22;
       const pk = PK ? PK.get(k) : undefined;
       if (PK) op = pk != null ? 1 : 0.22;
       const c = d ? COL[d.role] : ['#8f8880', '#ffffff'];
@@ -672,7 +712,17 @@ function drawNeck(st) {
       h += `<g data-s="${s}" data-f="${f}"${pk != null ? ` data-pick="${pk}"` : ''} style="cursor:${PK && pk == null ? 'default' : 'pointer'}" opacity="${op}">`;
       if (pk != null)
         h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5"/>`;
-      if (inC) h += ring(s, f, pv && pc === ch.pcs[0] ? 4.5 : 2.5, false);
+      if (inC) {
+        const g = !!(GT && GT.has(pc));
+        // in front of the nut the ring is on the page, not on the neck: drawn in the ink colour
+        h += ring(
+          s,
+          f,
+          g ? 4 : pv && pc === ch.root ? 4.5 : 2.5,
+          false,
+          g ? GUIDE : f === 0 ? 'var(--ink)' : '#ffffff',
+        );
+      }
       h += `<circle cx="${fx(f)}" cy="${sy(s)}" r="13" fill="${c[0]}"/><text x="${fx(f)}" y="${sy(s) + 4.5}" font-size="${lab.length >= 4 ? 10 : lab.length === 3 ? 11.5 : 13}" font-weight="600" text-anchor="middle" fill="${c[1]}" style="pointer-events:none">${lab}</text></g>`;
     }
   if (cur) h += `<circle cx="${fx(cur[1])}" cy="${sy(cur[0])}" r="18" fill="none" stroke="#ffffff" stroke-width="3"/>`;
@@ -691,7 +741,8 @@ function toolbar(bon) {
       ('mapbox' in el.dataset && st.view === 'map' && !st.mbox) ||
       ('boxon' in el.dataset && !bon) ||
       ('free' in el.dataset && st.rstyle !== 'free') ||
-      ('oct' in el.dataset && (st.rstyle !== 'oct' || model(st).s.idx.length === 7));
+      ('oct' in el.dataset && (st.rstyle !== 'oct' || model(st).s.idx.length === 7)) ||
+      ('triad' in el.dataset && st.pvoice !== 'triad');
   });
   tb.querySelectorAll('.tb-g').forEach(g => (g.hidden = ![...g.querySelectorAll('[data-for]')].some(el => !el.hidden)));
   const tog = (id, on, k, key, tip) => {
@@ -701,6 +752,10 @@ function toolbar(bon) {
     b.dataset.tip = key ? L('kt', { t: L(k), k: key }) : L(tip);
   };
   tog('loop', st.view === 'prog' ? st.ploop : st.loop, 'loop', 'L');
+  tog('ptones', st.ptones, 'ptones', 'T');
+  tog('pguide', st.pguide, 'pguide', 'G');
+  tog('pnext', st.pnext, 'pnext', 'N');
+  ['ptones', 'pguide', 'pnext'].forEach(id => ($(id).dataset.tip += '. ' + L('t_' + id)));
   tog('pick', picking, 'pick', 'S');
   $('export').setAttribute('aria-label', L('export'));
   $('export').dataset.tip = L('kt', { t: L('export'), k: 'E' });
@@ -721,7 +776,7 @@ function toolbar(bon) {
     onSelect: v => {
       st.pmode = v;
       save();
-      toolbar(false);
+      toolbar(boxSw());
     },
   });
   $('bpmwrap').dataset.tip = L('kt', { t: L('t_tempo8'), k: '↑ ↓' });
@@ -738,6 +793,9 @@ function toolbar(bon) {
     [kbd('D'), 'ks_deg'],
     [kbd('1') + ' … ' + kbd('6'), 'ks_str'],
     [kbd('S'), 'ks_pick'],
+    [kbd('T'), 'ks_tones'],
+    [kbd('G'), 'ks_guide'],
+    [kbd('N'), 'ks_next'],
     [kbd('E'), 'ks_export'],
     [kbd('?'), 'ks_help'],
     [kbd('Esc'), 'ks_esc'],
@@ -865,6 +923,24 @@ function ui() {
     chip: true,
     onSelect: v => set({ b3: v }),
   });
+  // Progression: how the chords show on the neck. These change the drawing only, so playback goes on (look()).
+  menu($('pvoice'), {
+    items: ['all', 'caged', 'triad', 'arp'].map(v => [v, L('pv_' + v)]),
+    value: st.pvoice,
+    label: L('pvoice'),
+    tip: L('t_pvoice'),
+    chip: true,
+    onSelect: v => look({ pvoice: v }),
+  });
+  menu($('pset'), {
+    items: [0, 1, 2, 3].map(v => [v, L('pset_n', { a: v + 1, b: v + 3 })]),
+    value: st.pset,
+    short: `${st.pset + 1}–${st.pset + 3}`,
+    label: L('pset'),
+    tip: L('t_pset'),
+    chip: true,
+    onSelect: v => look({ pset: +v }),
+  });
   seg(
     'rdir',
     [
@@ -933,13 +1009,17 @@ function ui() {
   if (st.start >= startOpts(st).length) st.start = 0;
   // The box overlay: one switch per view (st.mbox, st.rbox), one shape for both (st.cg). In Diagonal run only the
   // shapes that overlap the run are allowed: when the run changes, the shape moves to the nearest allowed one.
-  const bon = st.view === 'run' ? st.rbox : st.mbox,
+  const bon = boxSw(),
     bsw = $('boxsw');
   if (st.view === 'run' && st.rbox) st.cg = boxFit(st, m);
   bsw.setAttribute('aria-pressed', String(!!bon));
   bsw.setAttribute('aria-label', L('box'));
-  bsw.dataset.tip = L('kt', { t: L('box'), k: 'B' }) + '. ' + L(st.view === 'run' ? 't_box_run' : 't_box_map');
+  bsw.dataset.tip =
+    L('kt', { t: L('box'), k: 'B' }) +
+    '. ' +
+    L(st.view === 'run' ? 't_box_run' : st.view === 'prog' ? 't_box_prog' : 't_box_map');
   bsw.onclick = () => {
+    if (st.view === 'prog') return set({ pbox: !st.pbox });
     if (st.view !== 'run') return set({ mbox: !st.mbox });
     if (st.rbox) return set({ rbox: false });
     // turning the box on in Diagonal run: the allowed shape nearest the nut for an up run, nearest the bridge going down
@@ -992,7 +1072,7 @@ function ui() {
   else if (st.view === 'run')
     lh += `<span><span class="lsw" style="background:${st.rdir === 'down' ? LDN : LUP}"></span>${esc(L(st.rdir === 'down' ? 'goingdown' : 'goingup'))}</span><span>${esc(L('dashed'))}</span>`;
   if (st.view === 'prog')
-    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span><span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
+    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
   else if (st.chord >= 0) lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
   $('legend').innerHTML = lh;
   const idx = m.s.idx;
@@ -1065,7 +1145,7 @@ $('loop').onclick = () => {
   else st.loop = !st.loop;
   save();
   if (!P) $('pstat').textContent = idleText();
-  toolbar(st.view === 'run' ? st.rbox : st.mbox);
+  toolbar(boxSw());
 };
 {
   const box = $('tipbox');
@@ -1136,21 +1216,28 @@ $('pbpm').oninput = e => {
   $('pbpmv').textContent = st.pbpm;
   save();
 };
+// Settings of the Progression drawing: saved and drawn again without stopping what plays.
+function look(p) {
+  Object.assign(st, p);
+  save();
+  ui();
+}
+['ptones', 'pguide', 'pnext'].forEach(id => ($(id).onclick = () => look({ [id]: !st[id] })));
 $('pclick').onclick = () => {
   st.pclick = !st.pclick;
   save();
-  toolbar(false);
+  toolbar(boxSw());
 };
 $('pcount').onclick = () => {
   st.pcount = !st.pcount;
   save();
   if (!P) $('pstat').textContent = idleText();
-  toolbar(false);
+  toolbar(boxSw());
 };
 $('pback').onclick = () => {
   st.pback = !st.pback;
   save();
-  toolbar(false);
+  toolbar(boxSw());
 };
 // Chips: a tap shows the chord on the neck and opens its editor (a second tap closes it); × removes it;
 // + adds a copy of the open chip (or I) at the end. Dragging a chip sideways moves it.
@@ -1380,6 +1467,9 @@ document.addEventListener('keydown', e => {
   else if (k === 'l' || k === 'L') el = $('loop');
   else if (k === 'd' || k === 'D') el = $('degsw');
   else if (k === 's' || k === 'S') el = $('pick');
+  else if (k === 't' || k === 'T') el = $('ptones');
+  else if (k === 'g' || k === 'G') el = $('pguide');
+  else if (k === 'n' || k === 'N') el = $('pnext');
   else if (k === 'e' || k === 'E') el = $('export');
   else if (k === '?') {
     e.preventDefault();

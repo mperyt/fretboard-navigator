@@ -35,6 +35,9 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | D | Degrees on or off |
 | 1 … 6 | Choose the string (One string) |
 | S | Pick the run start on the neck (Diagonal run); Esc cancels |
+| T | Chord tones only (Progression) |
+| G | Guide tones (Progression) |
+| N | Next chord all the time (Progression) |
 | E | Export the notes for Guitar Pro (MusicXML with tab) |
 | ? | Show the list of shortcuts; Esc closes it |
 

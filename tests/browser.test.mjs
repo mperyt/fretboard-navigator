@@ -1047,6 +1047,84 @@ test('an older saved state with typed chord charts loads as chips', async () => 
   await ctx.close();
 });
 
+test('progression: chord tones only, voicings, guide tones, next chord and the box', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#tonic button[data-v="0"]');
+  await page.fill('#chart', 'Dm7 | G7 | Cmaj7');
+  const dots = () => page.locator('#neck g[data-s]').count(),
+    ringed = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('#neck g[data-s]')]
+          .filter(g =>
+            [...g.querySelectorAll('circle')].some(
+              c => c.getAttribute('r') === '17.5' && !c.getAttribute('stroke-dasharray'),
+            ),
+          )
+          .map(g => g.dataset.s + '-' + g.dataset.f),
+      );
+  const scaleDots = await dots();
+  // T: only the chord's notes
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('t');
+  assert.equal(await page.getAttribute('#ptones', 'aria-pressed'), 'true');
+  const tones = await dots();
+  assert.ok(tones < scaleDots, `${tones} < ${scaleDots}`);
+  assert.equal((await ringed()).length, tones, 'every note shown is a chord tone');
+  // CAGED shape: Dm7 as the A-form at fret 5 (x 5 7 5 6 5)
+  assert.ok(await page.isHidden('#pset'), 'no string set menu before Triad');
+  await page.click('#pvoice .mk-mbtn');
+  await page.click('#pvoice [role=option][data-v=caged]');
+  assert.deepEqual((await ringed()).sort(), ['0-5', '1-6', '2-5', '3-7', '4-5']);
+  // Triad on strings 2 to 4: every D F A triad along the neck, from D3 G2 B3 to D19 G19 B18
+  await page.click('#pvoice .mk-mbtn');
+  await page.click('#pvoice [role=option][data-v=triad]');
+  assert.ok(await page.isVisible('#pset'));
+  await page.click('#pset .mk-mbtn');
+  await page.click('#pset [role=option][data-v="1"]');
+  assert.deepEqual((await ringed()).sort(), [
+    '1-10',
+    '1-15',
+    '1-18',
+    '1-3',
+    '1-6',
+    '2-10',
+    '2-14',
+    '2-19',
+    '2-2',
+    '2-7',
+    '3-12',
+    '3-15',
+    '3-19',
+    '3-3',
+    '3-7',
+  ]);
+  // G: guide tones ringed in purple, with a line to where they go
+  await page.click('#pvoice .mk-mbtn');
+  await page.click('#pvoice [role=option][data-v=caged]');
+  await page.keyboard.press('g');
+  assert.equal(await page.locator('#neck circle[stroke="#d58cff"]').count(), 2, 'F and C of Dm7');
+  assert.equal(await page.locator('#neck .gmove').count(), 1, 'C moves down to B; F stays');
+  // N off: no next chord when nothing plays (it shows on the last beat only)
+  assert.ok((await page.locator('#neck circle[stroke-dasharray="4 3"]').count()) > 0);
+  await page.keyboard.press('n');
+  assert.equal(await page.locator('#neck circle[stroke-dasharray="4 3"]').count(), 0);
+  // the box: shape outline, every chord inside the shape where it can be
+  await page.keyboard.press('b');
+  assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true');
+  assert.equal(await page.locator('#boxshape').count(), 1);
+  assert.ok(await page.isVisible('#cgnav'));
+  // the settings are saved
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
+  assert.deepEqual(
+    [saved.ptones, saved.pvoice, saved.pset, saved.pguide, saved.pnext, saved.pbox],
+    [true, 'caged', 1, true, false, true],
+  );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('Progression toolbar: Loop, Count-in and Arpeggio change the playback, without stopping it', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -1140,6 +1218,11 @@ const TOOLS = [
   'pbpm',
   'pclick',
   'pback',
+  'ptones',
+  'pvoice',
+  'pset',
+  'pguide',
+  'pnext',
   'pcount',
   'pmode',
   'rstyle',
@@ -1161,7 +1244,20 @@ test('the toolbar shows only the tools of the current view', async () => {
     one: ['str', 'dir', 'play', 'loop', 'export', 'bpm'],
     run: ['boxsw', 'rdir', 'play', 'loop', 'export', 'bpm', 'rstyle', 'pick'],
     runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'export', 'bpm', 'rstyle', 'pick'],
-    prog: ['play', 'loop', 'pbpm', 'pclick', 'pback', 'pcount', 'pmode'],
+    prog: [
+      'boxsw',
+      'play',
+      'loop',
+      'pbpm',
+      'pclick',
+      'pback',
+      'ptones',
+      'pvoice',
+      'pguide',
+      'pnext',
+      'pcount',
+      'pmode',
+    ],
   };
   for (const v of ['map', 'one', 'run', 'prog']) {
     await page.click(`#view button[data-v=${v}]`);
@@ -1257,9 +1353,13 @@ test('the toolbar fits at 400 px and 700 px wide, with nothing cut off', async (
     const { page, errors } = await openPage(ctx);
     for (const v of ['map', 'one', 'run', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
-      if ((v === 'map' || v === 'run') && (await page.getAttribute('#boxsw', 'aria-pressed')) === 'false')
-        await page.click('#boxsw');
+      if ((await page.getAttribute('#boxsw', 'aria-pressed')) === 'false' && v !== 'one') await page.click('#boxsw');
       if (v === 'run') await page.click('#rstyle button[data-v=free]'); // the most tools: the notes-per-string chip too
+      if (v === 'prog') {
+        // the most tools: the string set chip of the triads too
+        await page.click('#pvoice .mk-mbtn');
+        await page.click('#pvoice [role=option][data-v=triad]');
+      }
       const r = await page.evaluate(() => {
         const tb = document.getElementById('tbar'),
           box = tb.getBoundingClientRect(),
@@ -1274,8 +1374,10 @@ test('the toolbar fits at 400 px and 700 px wide, with nothing cut off', async (
       });
       assert.ok(r.sw <= r.cw, `${width}/${v}: no horizontal overflow (${r.sw} > ${r.cw})`);
       assert.deepEqual(r.out, [], `${width}/${v}: controls inside the toolbar`);
-      // Diagonal run has the most tools: three lines at 400 px with the box on
-      if (width === 400) assert.ok(r.lines <= (v === 'run' ? 3 : 2), `${width}/${v}: ${r.lines} lines`);
+      // Diagonal run and Progression have the most tools: at 400 px three lines in Diagonal run with the box on,
+      // four in Progression with the box on and Triad (the chord display and the playback controls)
+      if (width === 400)
+        assert.ok(r.lines <= (v === 'run' ? 3 : v === 'prog' ? 4 : 2), `${width}/${v}: ${r.lines} lines`);
     }
     // nothing wider than the page in Diagonal run (with the root-string menu open) and Progression
     await page.click('#view button[data-v=run]');
