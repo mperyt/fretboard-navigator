@@ -810,23 +810,20 @@ export function tonesIn(c, lo, hi) {
   return n;
 }
 const meanFret = n => n.reduce((a, x) => a + x[1], 0) / n.length;
-// The position of an arpeggio when the box is off: five frets from one fret below the root on string 6.
-export const arpPos = c => Math.max(0, ((c.root - (OPEN[5] % 12) + 12) % 12) - 1);
 // The voicing of every chord of a progression, in order: [[string, fret], ...] each, or null for "all chord tones".
-// st.pvoice: all, caged, triad, arp; st.pset: triad string set; box: the box window {lo, hi} or null.
+// st.pvoice: all, caged, triad; st.pset: triad string set; box: the box window {lo, hi} or null.
 // CAGED shapes and triads: every one, all along the neck; with the box on, every one inside the box, or if none
-// fits, the one with the fewest notes outside it (then the one nearest its middle). An arpeggio: every chord tone
-// in the position of the first chord (or the box). A chord with no voicing of that kind (CAGED: sus, aug, 6th, 9th
-// chords...; triad: power chords) shows its tones in the same position.
+// fits, the one with the fewest notes outside it (then the one nearest its middle). A chord with no voicing of that
+// kind (CAGED: sus, aug, 6th, 9th chords...; triad: power chords) shows all its tones (inside the box when it is on).
 export function progVoicings(events, st, box) {
   const v = st.pvoice || 'all';
   if (v === 'all' || !events.length) return events.map(() => null);
-  const lo = box ? box.lo : arpPos(events[0].c),
-    hi = box ? box.hi : lo + 4,
+  const lo = box ? box.lo : 0,
+    hi = box ? box.hi : FMAX,
     out = n => (box ? n.filter(([, f]) => f < box.lo || f > box.hi).length : 0),
     mid = box && (box.lo + box.hi) / 2;
   return events.map(({ c }) => {
-    const cand = v === 'caged' ? cagedVoicings(c) : v === 'triad' ? triadVoicings(c, st.pset | 0) : [];
+    const cand = v === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
     if (!cand.length) return tonesIn(c, lo, hi);
     if (!box || cand.some(x => !out(x.n))) return cand.filter(x => !out(x.n)).flatMap(x => x.n);
     return cand.reduce((b, x) => {

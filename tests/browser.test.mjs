@@ -1192,6 +1192,11 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   assert.ok(await page.isHidden('#pset'), 'no string set menu before Triad');
   assert.equal(await page.locator('#neck .boxall').count(), 0, 'no box outlines with All chord tones');
   await page.click('#pvoice .mk-mbtn');
+  assert.deepEqual(
+    await page.$$eval('#pvoice [role=option]', o => o.map(x => x.dataset.v)),
+    ['all', 'caged', 'triad'],
+    'no Arpeggio voicing',
+  );
   await page.click('#pvoice [role=option][data-v=caged]');
   const dm7 = [...new Set(M.cagedVoicings(M.parseChord('Dm7')).flatMap(x => x.n.map(n => n[0] + '-' + n[1])))];
   assert.deepEqual((await ringed()).sort(), dm7.sort());
@@ -1245,6 +1250,13 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
     [saved.ptones, saved.pvoice, saved.pset, saved.pguide, saved.pnext, saved.pbox],
     [true, 'caged', 1, true, false, true],
   );
+  // a saved state from before the Arpeggio voicing was removed loads with All chord tones
+  await page.evaluate(() => {
+    const o = JSON.parse(localStorage.getItem('fretnav.v1'));
+    localStorage.setItem('fretnav.v1', JSON.stringify(Object.assign(o, { pvoice: 'arp' })));
+  });
+  await page.reload();
+  assert.match(await page.innerText('#pvoice .mk-mbtn'), /All chord tones/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

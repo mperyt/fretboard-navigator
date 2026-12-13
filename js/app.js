@@ -99,7 +99,7 @@ const DEF = {
   pclick: true,
   pback: true,
   ptones: false, // Progression: only the chord's notes (true) or the scale with the chord tones ringed
-  pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad, arp
+  pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad
   pset: 0, // triad strings: 0 = strings 1-3, 1 = 2-4, 2 = 3-5, 3 = 4-6
   pguide: false, // guide tones (3rd and 7th) and how they move to the next chord
   pnext: true, // the next chord's tones during the whole chord (false: on its last beat only)
@@ -134,6 +134,7 @@ try {
     .filter(Boolean);
 } catch (e) {}
 if (!Array.isArray(st.chips)) st.chips = CANON;
+if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed (December 2026)
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
 const save = () => {
@@ -953,7 +954,7 @@ function ui() {
   });
   // Progression: how the chords show on the neck. These change the drawing only, so playback goes on (look()).
   menu($('pvoice'), {
-    items: ['all', 'caged', 'triad', 'arp'].map(v => [v, L('pv_' + v)]),
+    items: ['all', 'caged', 'triad'].map(v => [v, L('pv_' + v)]),
     value: st.pvoice,
     label: L('pvoice'),
     tip: L('t_pvoice'),

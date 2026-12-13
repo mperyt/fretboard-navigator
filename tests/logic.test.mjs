@@ -456,11 +456,11 @@ test('progression voicings: every one across the neck, inside the box when it is
   assert.ok(
     F.triadVoicings(chord('Dm7'), 0).every(x => x.n.every(n => all[0].some(m => m[0] === n[0] && m[1] === n[1]))),
   );
-  // arpeggio: every chord tone in one position (five frets from one below the first chord's root on string 6)
-  const arp = F.progVoicings(ev, { pvoice: 'arp' }, null);
-  for (const n of arp) for (const [, f] of n) assert.ok(f >= 9 && f <= 13);
-  assert.equal(arp[0].length, F.tonesIn(chord('Dm7'), 9, 13).length);
-  // a chord with no CAGED shape shows its tones in the position
+  // a chord with no CAGED shape shows all its tones: across the neck, or inside the box
+  assert.deepEqual(
+    F.progVoicings(F.parseChart('Csus4', 4).events, { pvoice: 'caged' }, null)[0],
+    F.tonesIn(chord('Csus4'), 0, 22),
+  );
   assert.deepEqual(
     F.progVoicings(F.parseChart('Csus4', 4).events, { pvoice: 'caged' }, box)[0],
     F.tonesIn(chord('Csus4'), 5, 8),
