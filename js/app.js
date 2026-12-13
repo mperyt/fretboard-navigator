@@ -596,6 +596,17 @@ function draw() {
   drawNeck(st);
 }
 // Draws the neck for the state passed in, which hides the app state of the same name.
+// One colour per CAGED shape, for the box outlines and fills: C blue, A green, G amber, E orange, D violet.
+const SHAPECOL = { C: '#4fb3ff', A: '#4cc38a', G: '#f5b83d', E: '#ff7a45', D: '#b48cff' };
+// The boxes drawn in Progression with the box off (CAGED shape or Triad): those of the key that hold a whole
+// voicing of the current chord, lowest first.
+function shownBoxes(st) {
+  if (st.view !== 'prog' || st.pbox || (st.pvoice !== 'caged' && st.pvoice !== 'triad')) return [];
+  const E = PROG && PROG.events.length ? PROG.events : [],
+    ci = P ? P.idx : Math.min(progSel, E.length - 1),
+    wins = cagedWindows(st.t, st.sc);
+  return ci >= 0 && E[ci] ? voicingBoxes(E[ci].c, st, wins).map(k => wins[k]) : [];
+}
 function drawNeck(st) {
   const m = model(st),
     NUT = 70,
@@ -632,27 +643,18 @@ function drawNeck(st) {
   if (BW) {
     const pts = boxPts(BW);
     if (pts)
-      h += `<polygon id="boxshape" points="${pts}" fill="#f5b83d" fill-opacity=".16" stroke="#f5b83d" stroke-width="2" stroke-linejoin="miter"/>`;
+      h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity=".16" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
   }
   let boxAll = '';
-  if (!BW && st.view === 'prog' && (st.pvoice === 'caged' || st.pvoice === 'triad')) {
-    // Progression, CAGED shape or Triad with the box off: the boxes of the key that hold a whole voicing of the
-    // current chord, so each voicing is seen inside its box. The neck is a little lighter inside the boxes, as with one box: the fills sit in one group whose opacity
-    // applies once, so overlapping boxes are no lighter. The outlines (every other one teal and dashed, where
-    // neighbours overlap) are drawn over the frets and strings, as their edges lie on the fret wires.
-    let fill = '';
-    const E = PROG && PROG.events.length ? PROG.events : [],
-      ci = P ? P.idx : Math.min(progSel, E.length - 1),
-      wins = cagedWindows(st.t, st.sc),
-      keep = ci >= 0 && E[ci] ? voicingBoxes(E[ci].c, st, wins) : [];
-    keep.forEach((k, i) => {
-      const pts = boxPts(wins[k]);
-      if (!pts) return;
-      fill += `<polygon points="${pts}" fill="#f5b83d"/>`;
-      boxAll += `<polygon class="boxall" points="${pts}" fill="none" stroke="${i % 2 ? '#7fd1c7' : '#f5b83d'}" stroke-opacity=".9" stroke-width="2.5" stroke-linejoin="miter"${i % 2 ? ' stroke-dasharray="7 5"' : ''}/>`;
-    });
-    h += `<g class="boxfill" opacity=".16">${fill}</g>`;
-  }
+  // Progression, CAGED shape or Triad with the box off: the boxes of the key that hold a whole voicing of the
+  // current chord, so each voicing is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light
+  // fill under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires.
+  shownBoxes(st).forEach(w => {
+    const pts = boxPts(w);
+    if (!pts) return;
+    h += `<polygon class="boxfill" points="${pts}" fill="${SHAPECOL[w.shape]}" fill-opacity=".14"/>`;
+    boxAll += `<polygon class="boxall" data-shape="${w.shape}" points="${pts}" fill="none" stroke="${SHAPECOL[w.shape]}" stroke-opacity=".95" stroke-width="2.5" stroke-linejoin="miter"/>`;
+  });
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
   );
@@ -1111,7 +1113,14 @@ function ui() {
   else if (st.view === 'run')
     lh += `<span><span class="lsw" style="background:${st.rdir === 'down' ? LDN : LUP}"></span>${esc(L(st.rdir === 'down' ? 'goingdown' : 'goingup'))}</span><span>${esc(L('dashed'))}</span>`;
   if (st.view === 'prog')
-    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
+    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>${[
+      ...new Set(shownBoxes(st).map(w => w.shape)),
+    ]
+      .map(
+        k =>
+          `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`,
+      )
+      .join('')}`;
   else if (st.chord >= 0) lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
   $('legend').innerHTML = lh;
   const idx = m.s.idx;

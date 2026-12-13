@@ -1204,6 +1204,13 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const holds = M.voicingBoxes(M.parseChord('Dm7'), { pvoice: 'caged' }, M.cagedWindows(0, 'maj'));
   assert.ok(holds.length > 0 && holds.length < M.cagedWindows(0, 'maj').length, 'only the boxes that hold a Dm7 shape');
   assert.equal(await page.locator('#neck .boxall').count(), holds.length);
+  const shapes = await page.$$eval('#neck .boxall', e => e.map(x => [x.dataset.shape, x.getAttribute('stroke')]));
+  assert.deepEqual(
+    shapes.map(x => x[0]),
+    holds.map(k => M.cagedWindows(0, 'maj')[k].shape),
+  );
+  assert.equal(new Set(shapes.map(x => x[1])).size, new Set(shapes.map(x => x[0])).size, 'one colour per shape');
+  assert.match(await page.textContent('#legend'), new RegExp(shapes[0][0] + ' shape'));
   // Triad on strings 2 to 4: every D F A triad along the neck, from D3 G2 B3 to D19 G19 B18
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=triad]');
