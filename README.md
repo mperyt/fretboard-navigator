@@ -31,6 +31,9 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | D | Degrees on or off |
 | 1 … 6 | Choose the string (One string) |
 | S | Pick the run start on the neck (Diagonal run); Esc cancels |
+| T | Chord tones only (Progression) |
+| G | Guide tones (Progression) |
+| N | Next chord all the time (Progression) |
 | ? | Show the list of shortcuts; Esc closes it |
 
 A key works only when its control is shown in the current view. Keys are ignored while you type in a text field (such as the chord chart) or move in an open menu, and when Ctrl, Cmd, Alt or Meta is held. When a button or slider has the focus, Space and the arrow keys keep their usual job for it.

@@ -381,10 +381,12 @@ input[type='range'] {
 .tb-keys {
   margin-left: auto;
 }
-/* the menu chips of the run style, each right after its button: notes on each root's string (Octave diagonal),
-   notes per string (Free) */
+/* the menu chips, each right after its button: notes on each root's string (Octave diagonal), notes per string
+   (Free); in Progression the voicing and the triad's strings, after Chord tones */
 #nps,
-#b3 {
+#b3,
+#pvoice,
+#pset {
   margin: 0 4px;
 }
 /* no keyboard on a touch screen, nor room on a phone-wide window: no shortcut list button (? still opens it) */
@@ -654,6 +656,10 @@ kbd {
 .ring {
   background: transparent;
   border: 2.5px solid var(--ink);
+}
+.ring.guide {
+  border-color: #d58cff;
+  border-width: 3px;
 }
 .ring.next {
   border-style: dashed;

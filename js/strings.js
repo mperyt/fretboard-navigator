@@ -75,6 +75,29 @@ export const STR = {
     box: 'Box',
     t_box_map:
       'Show the scale in one CAGED shape at a time: about four frets, the notes you reach without moving the hand. Notes outside the shape are dimmed, and Play plays the shape. Use ◀ and ▶ to move to the next shape, and see how each shape shares notes with the next one.',
+    t_box_prog:
+      'Voice every chord inside one CAGED shape of the key, so you play the whole progression without moving the hand. Notes outside the shape are dimmed. Use ◀ and ▶ to move to another shape.',
+    ptones: 'Chord tones',
+    t_ptones: 'Show only the notes of the chord. Off: the scale too, with the chord tones ringed',
+    pvoice: 'Voicing',
+    t_pvoice:
+      'Where each chord is played. All chord tones: everywhere on the neck. CAGED shape: the full movable chord shape (E-form and A-form only for seventh chords). Triad: root, 3rd and 5th on three strings. Arpeggio: every chord tone in one position. Each chord takes the voicing nearest the chord before, or the one inside the box when it is on.',
+    pv_all: 'All chord tones',
+    pv_caged: 'CAGED shape',
+    pv_triad: 'Triad',
+    pv_arp: 'Arpeggio',
+    pset: 'Strings',
+    t_pset: 'The three strings the triads are played on',
+    pset_n: 'Strings {a}–{b}',
+    pguide: 'Guide tones',
+    t_pguide:
+      'Ring the 3rd and the 7th of each chord in purple (the 3rd only in a triad), with a line to the note each one moves to in the next chord',
+    pnext: 'Next chord',
+    t_pnext: 'Show the next chord’s notes as dashed rings during the whole chord. Off: on its last beat only',
+    guidetones: 'Guide tone (3rd, 7th)',
+    ks_tones: 'Chord tones only (Progression)',
+    ks_guide: 'Guide tones (Progression)',
+    ks_next: 'Next chord all the time (Progression)',
     t_box_run:
       'Outline a CAGED shape around the run, to see which shape each part of the run passes through. The run keeps its own highlighting and Play still plays the run. ◀ and ▶ only reach the shapes the run passes through.',
     t_cg_run:
@@ -255,6 +278,30 @@ export const STR = {
     box: 'Position',
     t_box_map:
       'Afficher la gamme dans une forme CAGED à la fois : environ quatre cases, les notes que la main atteint sans se déplacer. Les notes hors de la forme sont estompées, et le bouton Jouer fait entendre la forme. Utilisez ◀ et ▶ pour passer à la forme suivante et voyez comment chaque forme partage des notes avec la suivante.',
+    t_box_prog:
+      'Placer chaque accord dans une seule forme CAGED de la tonalité, pour jouer toute la grille sans déplacer la main. Les notes hors de la forme sont estompées. Utilisez ◀ et ▶ pour passer à une autre forme.',
+    ptones: 'Notes de l’accord',
+    t_ptones: 'N’afficher que les notes de l’accord. Désactivé : la gamme aussi, avec les notes de l’accord entourées',
+    pvoice: 'Voicing',
+    t_pvoice:
+      'Où chaque accord est joué. Toutes les notes : partout sur le manche. Forme CAGED : la forme d’accord mobile complète (formes de mi et de la seulement pour les accords de septième). Triade : fondamentale, tierce et quinte sur trois cordes. Arpège : toutes les notes de l’accord dans une position. Chaque accord prend le voicing le plus proche de l’accord précédent, ou celui qui est dans la position quand elle est affichée.',
+    pv_all: 'Toutes les notes',
+    pv_caged: 'Forme CAGED',
+    pv_triad: 'Triade',
+    pv_arp: 'Arpège',
+    pset: 'Cordes',
+    t_pset: 'Les trois cordes sur lesquelles les triades sont jouées',
+    pset_n: 'Cordes {a} à {b}',
+    pguide: 'Notes guides',
+    t_pguide:
+      'Entourer en violet la tierce et la septième de chaque accord (la tierce seule dans une triade), avec un trait vers la note où chacune va dans l’accord suivant',
+    pnext: 'Accord suivant',
+    t_pnext:
+      'Afficher les notes de l’accord suivant en cercles pointillés pendant tout l’accord. Désactivé : sur son dernier temps seulement',
+    guidetones: 'Note guide (tierce, septième)',
+    ks_tones: 'Notes de l’accord seulement (Grille)',
+    ks_guide: 'Notes guides (Grille)',
+    ks_next: 'Accord suivant tout le temps (Grille)',
     t_box_run:
       'Entourer le trait d’une forme CAGED, pour voir dans quelle forme passe chaque partie du trait. Le trait garde sa mise en évidence et le bouton Jouer fait toujours entendre le trait. ◀ et ▶ ne vont qu’aux formes que le trait traverse.',
     t_cg_run:
