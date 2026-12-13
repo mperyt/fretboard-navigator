@@ -971,6 +971,14 @@ test('progression presets and transpose', async () => {
     'true',
     'major preset switches to major',
   );
+  assert.equal(await page.textContent('#pnote'), 'This preset is written for another scale: switched to A major.');
+  await page.click('#bars .card[data-ci="0"]');
+  assert.equal(await page.textContent('#pnote'), 'This preset is written for another scale: switched to A major.');
+  await page.click('#cebeats button[data-v="2"]');
+  assert.equal(await page.textContent('#pnote'), '', 'the notice goes at the next change');
+  await page.click('#preset button');
+  await page.click('#preset [role=option][data-v="b:iiVI"]');
+  assert.equal(await page.textContent('#pnote'), '', 'no notice when the scale stays');
   const syms = () => page.$$eval('#bars .card .cs', b => b.map(x => x.firstChild.textContent).join(' '));
   assert.equal(await syms(), 'Bm7 E7 Amaj7');
   await page.click('#ptrans button');

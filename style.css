@@ -816,6 +816,13 @@ kbd {
   align-items: center;
   gap: 4px;
 }
+/* the notice after a preset changed the scale */
+.pnote {
+  margin: 10px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.pnote:empty,
 #perr:empty {
   display: none;
 }

@@ -260,6 +260,7 @@ function langUi() {
   });
 }
 function set(p) {
+  $('pnote').textContent = ''; // the preset notice lasts until the next change
   // A new tonic or scale keeps the box near the same frets: the shape whose window starts closest.
   if (('t' in p || 'sc' in p) && !('cg' in p)) {
     const lo = boxWin(st).lo,
@@ -1189,8 +1190,11 @@ function pickPreset(v) {
   if (String(v).startsWith('b:')) {
     const b = BUILTIN.find(x => 'b:' + x.id === v);
     if (b) {
-      const sc = presetScale(b, st.sc);
+      const sc = presetScale(b, st.sc),
+        was = st.sc;
       set({ psel: v, chips: presetChips(b, sc), sc, chord: -1 });
+      // say so when the preset changed the scale (a minor preset in a major scale, or the other way round)
+      if (sc !== was) $('pnote').textContent = L('pr_scale', { s: $('now').textContent });
     }
     return;
   }
