@@ -263,7 +263,7 @@ input[type='range'] {
   border-left: 1px solid var(--line);
 }
 .tb-btn,
-.tb-seg button {
+.tb-seg > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -298,11 +298,11 @@ input[type='range'] {
 }
 /* state layer: hover 8 %, press 12 % of the ink colour */
 .tb-btn:hover:not(:disabled),
-.tb-seg button:hover {
+.tb-seg > button:hover {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .tb-btn:active:not(:disabled),
-.tb-seg button:active {
+.tb-seg > button:active {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .tb-btn:disabled {
@@ -311,8 +311,8 @@ input[type='range'] {
 }
 .tb-tog[aria-pressed='true'],
 .tb-tog[aria-pressed='true']:hover,
-.tb-seg button[aria-pressed='true'],
-.tb-seg button[aria-pressed='true']:hover {
+.tb-seg > button[aria-pressed='true'],
+.tb-seg > button[aria-pressed='true']:hover {
   background: var(--sel);
   color: var(--onsel);
 }
@@ -381,10 +381,11 @@ input[type='range'] {
 .tb-keys {
   margin-left: auto;
 }
-/* the menu chips of the run style: notes on each root's string (Octave diagonal), notes per string (Free) */
+/* the menu chips of the run style, each right after its button: notes on each root's string (Octave diagonal),
+   notes per string (Free) */
 #nps,
 #b3 {
-  margin-left: 4px;
+  margin: 0 4px;
 }
 /* no keyboard on a touch screen, nor room on a phone-wide window: no shortcut list button (? still opens it) */
 @media (hover: none) and (pointer: coarse), (max-width: 500px) {

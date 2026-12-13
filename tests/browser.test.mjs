@@ -1294,6 +1294,11 @@ test('the root-string menu works with the keyboard only, and changes the run', a
   assert.equal(await page.getAttribute(btn, 'aria-haspopup'), 'listbox');
   assert.equal(await page.locator('select#start, #start').count(), 0, 'no Run starts on menu');
   assert.equal(await page.innerText(btn), 'On root string');
+  // right after the Octave diagonal button it belongs to, before Free
+  const [o, b, f] = await Promise.all(
+    ['#rstyle button[data-v=oct]', btn, '#rstyle button[data-v=free]'].map(x => page.locator(x).boundingBox()),
+  );
+  assert.ok(o.x + o.width <= b.x && b.x - (o.x + o.width) < 12 && b.x + b.width <= f.x, 'Octave diagonal, menu, Free');
   assert.match(await page.getAttribute(btn, 'aria-label'), /^Note after each new root: /);
   const up = await runNow(page);
   await page.focus(btn);

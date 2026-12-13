@@ -700,15 +700,20 @@ function ui() {
       set({ rdir: v, start });
     },
   );
-  seg(
-    'rstyle',
-    [
-      ['oct', icon('trending_up'), L('oct') + '. ' + (st.rdir === 'down' ? H('octdn') : H('oct')), L('oct')],
-      ['free', icon('gesture'), L('free') + '. ' + (st.rdir === 'down' ? H('freedn') : H('run')), L('free')],
-    ],
-    st.rstyle,
-    v => set({ rstyle: v }),
-  );
+  // Run style: two toggle buttons, each followed by the menu of its option (the root-string chip after Octave
+  // diagonal, the notes-per-string chip after Free); the buttons stay in the page so the menus keep their DOM.
+  const rst = {
+    oct: [L('oct'), st.rdir === 'down' ? H('octdn') : H('oct')],
+    free: [L('free'), st.rdir === 'down' ? H('freedn') : H('run')],
+  };
+  $('rstyle')
+    .querySelectorAll(':scope > button[data-v]')
+    .forEach(b => {
+      const [n, t] = rst[b.dataset.v];
+      b.setAttribute('aria-pressed', String(st.rstyle === b.dataset.v));
+      b.setAttribute('aria-label', n);
+      b.dataset.tip = n + '. ' + t;
+    });
   seg(
     'str',
     [5, 4, 3, 2, 1, 0].map(s => {
@@ -822,6 +827,10 @@ function setPick(on) {
   ui();
 }
 $('pick').onclick = () => setPick(!picking);
+$('rstyle').onclick = e => {
+  const b = e.target.closest('button[data-v]');
+  if (b && b.parentElement === $('rstyle') && b.dataset.v !== st.rstyle) set({ rstyle: b.dataset.v });
+};
 // On a narrow screen the neck scrolls sideways: bring the new shape into view.
 function showBox() {
   const el = $('boxshape'),
