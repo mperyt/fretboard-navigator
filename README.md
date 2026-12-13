@@ -41,7 +41,7 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | E | Export the notes for Guitar Pro (MusicXML with tab) |
 | ? | Show the list of shortcuts; Esc closes it |
 
-A key works only when its control is shown in the current view. Keys are ignored while you type in a text field (such as the chord chart) or move in an open menu, and when Ctrl, Cmd, Alt or Meta is held. When a button or slider has the focus, Space and the arrow keys keep their usual job for it.
+A key works only when its control is shown in the current view. Keys are ignored while you type in a text field (such as the typed chord chart) or move in an open menu, and when Ctrl, Cmd, Alt or Meta is held. When a button or slider has the focus, Space and the arrow keys keep their usual job for it.
 
 ## Credits
 

@@ -83,6 +83,99 @@ test('chord parser and chart parser', () => {
   assert.equal(F.parseChart('A | Hm', 4).err, 'e_bad');
 });
 
+test('chips: Roman numerals follow the tonic and the scale', () => {
+  const ev = (chips, t, sc) => plain(F.chipEvents(chips, t, sc, 4).events.map(e => e.c.rn + ' ' + e.c.sym));
+  const iiVI = F.BUILTIN.find(b => b.id === 'iiVI').chips;
+  assert.deepEqual(ev(iiVI, 0, 'maj'), ['ii7 Dm7', 'V7 G7', 'Imaj7 Cmaj7']);
+  assert.deepEqual(ev(iiVI, 2, 'maj'), ['ii7 Em7', 'V7 A7', 'Imaj7 Dmaj7'], 'transposed by the tonic');
+  assert.deepEqual(ev(iiVI, 9, 'hmin'), ['iiø7 Bm7♭5', 'V7 E7', 'i(maj7) Am(maj7)']);
+  const tri = [0, 1, 2, 3, 4, 5, 6].map(d => ({ d, a: 0, q: 'tri', b: 4 }));
+  assert.deepEqual(plain(F.chipEvents(tri, 9, 'min', 4).events.map(e => e.c.rn)), [
+    'i',
+    'ii°',
+    'III',
+    'iv',
+    'v',
+    'VI',
+    'VII',
+  ]);
+  assert.deepEqual(
+    ev(
+      [
+        { d: 6, a: -1, q: '', b: 4 },
+        { d: 1, a: 0, q: '7', b: 2 },
+      ],
+      0,
+      'maj',
+    ),
+    ['♭VII B♭', 'II7 D7'],
+    'chromatic chips',
+  );
+  const blues = F.chipEvents(F.BUILTIN.find(b => b.id === 'blues').chips, 7, 'maj', 4);
+  assert.equal(blues.bars, 12);
+  assert.deepEqual(plain(blues.events.map(e => e.c.sym)).join(' '), 'G7 G7 G7 G7 C7 C7 G7 G7 D7 C7 G7 D7');
+  const p = F.chipEvents(
+    [
+      { d: 0, a: 0, q: 'tri', b: 2 },
+      { d: 4, a: 0, q: 'tri', b: 6 },
+    ],
+    0,
+    'maj',
+    4,
+  );
+  assert.deepEqual(plain(p.events.map(e => [e.start, e.beats, e.bar])), [
+    [0, 2, 0],
+    [2, 6, 0],
+  ]);
+  assert.equal(p.total, 8);
+  assert.equal(F.chipEvents([], 0, 'maj', 4).err, 'e_empty');
+});
+
+test('chips: typed charts turn into chips and back', () => {
+  const c = F.chartChips('A | E | F#m | C#m | D | A | D | E', 4, 9, 'maj');
+  assert.deepEqual(plain(c.map(x => [x.d, x.a, x.q, x.b])).slice(0, 4), [
+    [0, 0, 'tri', 4],
+    [4, 0, 'tri', 4],
+    [5, 0, 'tri', 4],
+    [2, 0, 'tri', 4],
+  ]);
+  assert.equal(F.chipsChart(c, 9, 'maj', 4), 'A | E | F#m | C#m | D | A | D | E');
+  const d = F.chartChips('Bb E7 | Fm7 . . G | Cmaj7', 4, 0, 'maj');
+  assert.deepEqual(plain(d.map(x => [x.d, x.a, x.q, x.b])), [
+    [6, -1, '', 2],
+    [2, 0, '7', 2],
+    [3, 0, 'm7', 3],
+    [4, 0, 'tri', 1],
+    [0, 0, '7th', 4],
+  ]);
+  assert.equal(F.chipsChart(d, 0, 'maj', 4), 'Bb E7 | Fm7 . . G | Cmaj7');
+  assert.equal(F.chartChips('A | Hm', 4, 9, 'maj'), null);
+});
+
+test('chips: a built-in preset keeps the scale of its family', () => {
+  const b = F.BUILTIN[0];
+  assert.equal(F.presetScale(b, 'Mpent'), 'Mpent');
+  assert.equal(F.presetScale(b, 'min'), 'maj');
+  assert.equal(F.presetScale(b, 'hmin'), 'maj');
+  const mb = F.BUILTIN.find(x => x.id === 'iiVi');
+  assert.equal(F.presetScale(mb, 'maj'), 'min');
+  assert.equal(F.presetScale(mb, 'hmin'), 'hmin');
+  const rn = sc => plain(F.chipEvents(F.presetChips(mb, sc), 9, sc, 4).events.map(e => e.c.rn + ' ' + e.c.sym));
+  assert.deepEqual(rn('min'), ['iiø7 Bm7♭5', 'V7 E7', 'i7 Am7']);
+  assert.deepEqual(plain(F.presetChips(mb, 'min').map(c => c.q)), ['7th', '7', '7th'], 'own chords show as Seventh');
+  assert.deepEqual(plain(F.presetChips(mb, 'hmin').map(c => c.q)), ['7th', '7th', 'm7']);
+  const bl = F.chipEvents(
+    F.presetChips(
+      F.BUILTIN.find(x => x.id === 'mblues'),
+      'min',
+    ),
+    4,
+    'min',
+    4,
+  );
+  assert.equal(plain(bl.events.map(e => e.c.sym)).join(' '), 'Em7 Em7 Em7 Em7 Am7 Am7 Em7 Em7 Bm7 Am7 Em7 Bm7');
+});
+
 test('octave diagonal up, G minor pentatonic, matches the Breakthrough Guitar example', () => {
   // start on G, string 6 fret 3 (first start option for G)
   assert.equal(fmt(run({ t: 7, sc: 'mpent' })), 'E3 E6 A3 A5 D3 D5 D8 G5 G7 B6 B8 B11 e8 e10 e13 e15');
