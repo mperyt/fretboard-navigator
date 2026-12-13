@@ -263,7 +263,7 @@ input[type='range'] {
   border-left: 1px solid var(--line);
 }
 .tb-btn,
-.tb-seg button {
+.tb-seg > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -298,11 +298,11 @@ input[type='range'] {
 }
 /* state layer: hover 8 %, press 12 % of the ink colour */
 .tb-btn:hover:not(:disabled),
-.tb-seg button:hover {
+.tb-seg > button:hover {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
 .tb-btn:active:not(:disabled),
-.tb-seg button:active {
+.tb-seg > button:active {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .tb-btn:disabled {
@@ -311,8 +311,8 @@ input[type='range'] {
 }
 .tb-tog[aria-pressed='true'],
 .tb-tog[aria-pressed='true']:hover,
-.tb-seg button[aria-pressed='true'],
-.tb-seg button[aria-pressed='true']:hover {
+.tb-seg > button[aria-pressed='true'],
+.tb-seg > button[aria-pressed='true']:hover {
   background: var(--sel);
   color: var(--onsel);
 }
@@ -377,6 +377,16 @@ input[type='range'] {
   color: var(--ink);
   font-weight: 600;
 }
+/* the shortcut list button sits at the right end */
+.tb-keys {
+  margin-left: auto;
+}
+/* the menu chips of the run style, each right after its button: notes on each root's string (Octave diagonal),
+   notes per string (Free) */
+#nps,
+#b3 {
+  margin: 0 4px;
+}
 /* no keyboard on a touch screen, nor room on a phone-wide window: no shortcut list button (? still opens it) */
 @media (hover: none) and (pointer: coarse), (max-width: 500px) {
   .tb-keys {
@@ -416,6 +426,146 @@ input[type='range'] {
     min-width: 32px;
   }
 }
+/* phone width: the groups dissolve and the controls flow over two or three lines, without dividers */
+@media (max-width: 500px) {
+  .tb {
+    gap: 4px 2px;
+  }
+  .tb-g,
+  .tb-seg,
+  .tb-cg {
+    display: contents;
+  }
+  .tb-tempo input[type='range'] {
+    width: 80px;
+  }
+  .tb-v {
+    min-width: 46px;
+  }
+}
+/* ---------- Building blocks (js/ui-kit.js): menu ---------- */
+.mk-menu {
+  position: relative;
+  display: inline-block;
+}
+.mk-mbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 6px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+  text-align: left;
+}
+.mk-mbtn:hover {
+  border-color: var(--mute);
+}
+.mk-mval {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mk-short {
+  display: none;
+}
+@media (max-width: 700px) {
+  .mk-long {
+    display: none;
+  }
+  .mk-short {
+    display: inline;
+  }
+}
+.mk-mbtn[aria-expanded='true'] .ic {
+  transform: rotate(180deg);
+}
+.mk-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 25;
+  min-width: max(100%, 200px);
+  max-width: calc(100vw - 32px);
+  max-height: min(340px, 60vh);
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.15),
+    0 8px 24px rgb(0 0 0 / 0.18);
+}
+.mk-menu.up .mk-list {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.mk-list[hidden] {
+  display: none;
+}
+.mk-list [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 16px 0 10px;
+  font-size: 16px;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+}
+.mk-list [role='option'] .ic {
+  visibility: hidden;
+  width: 20px;
+  height: 20px;
+}
+.mk-list [role='option'][aria-selected='true'] .ic {
+  visibility: visible;
+}
+.mk-list [role='option'][aria-selected='true'] {
+  font-weight: 600;
+}
+.mk-list [role='option']:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.mk-list [role='option']:focus {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--focus);
+}
+/* a menu button drawn as a chip (in the toolbar) */
+.mk-mbtn.mk-chipbtn {
+  height: 44px;
+  padding: 0 4px 0 12px;
+  border-radius: 22px;
+  background: none;
+  font-size: 15px;
+  font-weight: 500;
+}
+/* pick mode: the roots that can start a run pulse */
+.pickring {
+  animation: pick 1.2s ease-in-out infinite alternate;
+}
+@keyframes pick {
+  from {
+    stroke-opacity: 1;
+  }
+  to {
+    stroke-opacity: 0.25;
+  }
+}
+.pickmsg {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 /* Keyboard shortcut list */
 #keys {
   width: min(460px, calc(100vw - 32px));
@@ -626,48 +776,6 @@ kbd {
   font-size: 14px;
   line-height: 1.45;
   pointer-events: none;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-.chip {
-  display: flex;
-  align-items: stretch;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel);
-  overflow: hidden;
-}
-.chip.on {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
-}
-.chip button {
-  background: none;
-  border: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  cursor: pointer;
-  font-size: 15px;
-  text-align: left;
-}
-.chip .cx {
-  border-left: 1px solid var(--line);
-  font-size: 19px;
-  color: var(--mute);
-  padding: 0 13px;
-}
-.chip button:hover {
-  background: var(--line);
-}
-.empty {
-  color: var(--mute);
-  font-size: 15px;
-  margin: 4px 0 0;
-  max-width: 70ch;
 }
 .lsw {
   display: inline-block;

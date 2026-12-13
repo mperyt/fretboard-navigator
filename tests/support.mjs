@@ -52,3 +52,9 @@ export const pickLang = async (page, lang) => {
   await page.click('#langbtn');
   await page.click(`#langmenu [data-v=${lang}]`);
 };
+
+// Chooses the run start by its place among the starts (0 = first): the pin, then the ringed root on the neck.
+export const chooseStart = async (page, i) => {
+  await page.click('#pick');
+  await page.click(`#neck g[data-pick="${i}"]`);
+};
