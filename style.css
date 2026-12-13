@@ -677,17 +677,15 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 .bars {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(26px, 1fr));
   gap: 8px;
-  align-items: stretch;
 }
-/* one bar: the chips that start in it, as wide as their beats */
+/* one bar: the chips that start in it; it spans one grid column per beat (at least 4, set in app.js) */
 .bar {
   display: flex;
   gap: 4px;
-  flex: 1 1 0;
-  min-width: 132px;
+  min-width: 0;
   padding-left: 8px;
   border-left: 2px solid var(--line);
 }
@@ -751,7 +749,7 @@ kbd {
   color: var(--ink);
 }
 .cadd {
-  min-width: 56px;
+  grid-column: span 2;
   min-height: 74px;
   border: 1px dashed var(--mute);
   background: none;

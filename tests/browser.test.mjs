@@ -917,6 +917,128 @@ test('progression view counts in and follows the chords', async () => {
   await ctx.close();
 });
 
+test('progression chips: add, change, chromatic, beats, move, remove', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  const rns = () => page.$$eval('#bars .card .cn', b => b.map(x => x.textContent).join(' '));
+  assert.equal(await rns(), 'I V vi iii IV I IV V', 'the Christmas Canon as numerals');
+  await page.click('#bars .card[data-ci="2"]');
+  assert.equal(await page.isVisible('#chipedit'), true);
+  await page.click('#cedeg button[data-v="1"]');
+  await page.click('#cekind button[data-v="7th"]');
+  assert.equal(await page.textContent('#bars .card[data-ci="2"] .cs'), 'Bm74 beats');
+  await page.click('#cekind button[data-v=chr]');
+  await page.click('#ceacc button[data-v="-1"]');
+  await page.click('#ceq button');
+  await page.click('#ceq [role=option][data-v="7"]');
+  assert.match(await page.textContent('#bars .card[data-ci="2"] .cn'), /^♭II7$/);
+  await page.click('#cebeats button[data-v="2"]');
+  assert.equal(await page.inputValue('#chart'), 'A | E | Bb7 C#m | . . D . | . . A . | . . D . | . . E . | . .');
+  await page.click('#celeft');
+  assert.equal(await rns(), 'I ♭II7 V iii IV I IV V');
+  await page.click('#cedel');
+  assert.equal(await rns(), 'I V iii IV I IV V');
+  assert.equal(await page.isVisible('#chipedit'), false);
+  await page.click('#bars .cx[data-ci="0"]');
+  assert.equal(await rns(), 'V iii IV I IV V');
+  await page.click('#chipadd');
+  assert.equal(await rns(), 'V iii IV I IV V V', '+ copies the last chord');
+  // drag the first chip onto the fourth place
+  const a = await page.locator('#bars .card[data-ci="0"]').boundingBox(),
+    b = await page.locator('#bars .card[data-ci="3"]').boundingBox();
+  await page.mouse.move(a.x + 20, a.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 60, a.y + 40, { steps: 4 });
+  await page.mouse.move(b.x + 10, b.y + 40, { steps: 6 });
+  await page.mouse.up();
+  assert.equal(await rns(), 'iii IV V I IV V V');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
+  assert.equal(s.chips.length, 7);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('progression presets and transpose', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#scale button[data-v=min]');
+  await page.click('#preset button');
+  await page.click('#preset [role=option][data-v="b:iiVI"]');
+  assert.equal(
+    await page.getAttribute('#scale button[data-v=maj]', 'aria-pressed'),
+    'true',
+    'major preset switches to major',
+  );
+  const syms = () => page.$$eval('#bars .card .cs', b => b.map(x => x.firstChild.textContent).join(' '));
+  assert.equal(await syms(), 'Bm7 E7 Amaj7');
+  await page.click('#ptrans button');
+  await page.click('#ptrans [role=option][data-v="-2"]');
+  assert.equal(await page.getAttribute('#tonic button[data-v="7"]', 'aria-pressed'), 'true');
+  assert.equal(await syms(), 'Am7 D7 Gmaj7');
+  // save, then pick it back from the menu
+  await page.fill('#pname', 'Jazz in G');
+  await page.click('#psave');
+  await page.click('#preset button');
+  await page.click('#preset [role=option][data-v="b:blues"]');
+  assert.equal(await page.locator('#bars .card').count(), 12);
+  await page.click('#tonic button[data-v="0"]');
+  await page.click('#preset button');
+  await page.click('#preset [role=option]:has-text("Jazz in G")');
+  assert.equal(await page.getAttribute('#tonic button[data-v="7"]', 'aria-pressed'), 'true');
+  assert.equal(await syms(), 'Am7 D7 Gmaj7');
+  await pickLang(page, 'fr');
+  await page.click('#preset button');
+  assert.match(await page.innerText('#preset [role=listbox]'), /Blues 12 mesures/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('an older saved state with typed chord charts loads as chips', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem(
+        'fretnav.v1',
+        JSON.stringify({
+          t: 7,
+          sc: 'maj',
+          view: 'prog',
+          chart: 'G Em | C D7',
+          bpb: 4,
+          psel: 1,
+          presets: [
+            { name: 'Canon', chart: 'A | E', bpb: 4, bpm: 90, t: 9, sc: 'maj' },
+            { name: 'Blues in E', chart: 'E7 | A7 | E7 | B7', bpb: 4, bpm: 100, t: 4, sc: 'maj' },
+            { name: 'Broken', chart: 'A | Hm', bpb: 4, bpm: 90, t: 9, sc: 'maj' },
+          ],
+        }),
+      );
+    }
+  });
+  const { page, errors } = await openPage(ctx);
+  const rns = () => page.$$eval('#bars .card .cn', b => b.map(x => x.textContent).join(' '));
+  assert.equal(await rns(), 'I vi IV V7');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1') || '{}'));
+  await page.click('#preset button');
+  assert.deepEqual(
+    await page.$$eval('#preset [role=option]', o => o.slice(4).map(x => x.textContent)),
+    ['Canon', 'Blues in E'],
+    'the preset that does not parse is dropped',
+  );
+  await page.click('#preset [role=option]:has-text("Blues in E")');
+  assert.equal(await rns(), 'I7 IV7 I7 V7');
+  assert.equal(await page.getAttribute('#tonic button[data-v="4"]', 'aria-pressed'), 'true');
+  const t = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
+  assert.equal('chart' in t, false);
+  assert.ok(t.presets.every(p => Array.isArray(p.chips) && !('chart' in p)));
+  assert.ok(s);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('installable and works offline after the first visit', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);

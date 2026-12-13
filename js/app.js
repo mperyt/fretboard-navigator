@@ -297,11 +297,11 @@ function renderStrip() {
     by
       .map(g =>
         g
-          ? `<div class="bar" style="flex-grow:${g.reduce((a, e) => a + e.beats, 0)}">${g.map(chip).join('')}</div>`
+          ? `<div class="bar" style="grid-column:span ${Math.min(16, Math.max(4, Math.round(g.reduce((a, e) => a + e.beats, 0))))}">${g.map(chip).join('')}</div>`
           : '',
       )
       .join('') +
-    `<button type="button" class="cadd" id="cadd" aria-label="${esc(L('chip_add'))}" data-tip="${esc(L('chip_add'))}">${icon('add')}</button>`;
+    `<button type="button" class="cadd" id="chipadd" aria-label="${esc(L('chip_add'))}" data-tip="${esc(L('chip_add'))}">${icon('add')}</button>`;
   if (!PROG) $('perr').textContent = L('e_nochips');
   chipEditor();
   markStrip();
@@ -740,6 +740,7 @@ function ui() {
     label: L('preset'),
     chip: true,
     tip: L('t_preset'),
+    always: true, // picking the same preset again brings it back as saved
     onSelect: v => pickPreset(v),
   });
   $('pdel').disabled = !st.presets[st.psel];
@@ -1080,7 +1081,7 @@ $('pback').onclick = () => {
 // + adds a copy of the open chip (or I) at the end. Dragging a chip sideways moves it.
 $('bars').addEventListener('click', e => {
   if (dragged) return;
-  if (e.target.closest('#cadd')) {
+  if (e.target.closest('#chipadd')) {
     const base = st.chips[edit] || st.chips[st.chips.length - 1],
       ch = base ? Object.assign({}, base) : { d: 0, a: 0, q: 'tri', b: st.bpb };
     if (!base) ch.b = st.bpb;
@@ -1145,7 +1146,7 @@ let dragged = false;
     }
     d.to = to;
     chipsEls().forEach(c => c.classList.toggle('dropat', +c.dataset.ci === to && c !== d.el));
-    $('cadd').classList.toggle('dropat', to === st.chips.length);
+    $('chipadd').classList.toggle('dropat', to === st.chips.length);
   });
   const end = e => {
     if (!d || e.pointerId !== d.id) return;

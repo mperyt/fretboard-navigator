@@ -11,7 +11,8 @@ let uid = 0;
 //   items: [[value, text], ...]; value: the selected value; label: what is chosen (the list's name, and the
 //   button's name before the value); text: the button's text (default: the selected item's text); short: a
 //   shorter text shown instead at 700 px wide and below;
-//   tip: tooltip of the button; chip: draw the button as a chip; onSelect(value): called when a new value is picked.
+//   tip: tooltip of the button; chip: draw the button as a chip; onSelect(value): called when a new value is picked
+//   (always: also when the selected one is picked again).
 // Mouse: click the button, then an item; a click outside closes it. Keyboard: ↓ ↑ Enter or Space open the list on
 // the selected item; ↓ ↑ Home End move; Enter or Space pick; Esc closes; a letter jumps to the next item starting
 // with it (type several letters quickly to match more); Tab closes and moves on.
@@ -65,7 +66,7 @@ function makeMenu(host) {
   const pick = li => {
     close();
     const v = o.items[opts().indexOf(li)];
-    if (v && String(v[0]) !== String(o.value) && o.onSelect) o.onSelect(v[0]);
+    if (v && (o.always || String(v[0]) !== String(o.value)) && o.onSelect) o.onSelect(v[0]);
   };
   btn.onclick = () => (isOpen() ? close() : open());
   btn.onkeydown = e => {
