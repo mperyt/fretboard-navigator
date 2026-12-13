@@ -615,7 +615,7 @@ export function tonesIn(c, lo, hi) {
 }
 const meanFret = n => n.reduce((a, x) => a + x[1], 0) / n.length;
 // The position of an arpeggio when the box is off: five frets from one fret below the root on string 6.
-export const arpPos = c => Math.max(0, ((c.root - OPEN[5] + 12) % 12) - 1);
+export const arpPos = c => Math.max(0, ((c.root - (OPEN[5] % 12) + 12) % 12) - 1);
 // The voicing of every chord of a progression, in order: [[string, fret], ...] each, or null for "all chord tones".
 // st.pvoice: all, caged, triad, arp; st.pset: triad string set; box: the box window {lo, hi} or null.
 // With the box on, each chord takes the voicing with the fewest notes outside the box (then the one nearest its
