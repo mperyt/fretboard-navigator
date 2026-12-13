@@ -980,6 +980,7 @@ test('progression chips: add, change, chromatic, beats, move, remove', async () 
   const rns = () => page.$$eval('#bars .card .cn', b => b.map(x => x.textContent).join(' '));
   assert.equal(await rns(), 'I V vi iii IV I IV V', 'the Christmas Canon as numerals');
   await page.click('#bars .card[data-ci="2"]');
+  await page.click('#bars .ced[data-ci="2"]');
   assert.equal(await page.isVisible('#chipedit'), true);
   await page.click('#cedeg button[data-v="1"]');
   await page.click('#cekind button[data-v="7th"]');
@@ -1015,6 +1016,60 @@ test('progression chips: add, change, chromatic, beats, move, remove', async () 
   await ctx.close();
 });
 
+test('a tap on a chord chip selects it; editing is a separate step', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  const pressed = () => page.$$eval('#bars .card', b => b.map(x => x.getAttribute('aria-pressed')).join(' '));
+  assert.equal(await pressed(), 'true false false false false false false false');
+  // only the selected chip has a pencil
+  assert.equal(await page.isVisible('#bars .ced[data-ci="0"]'), true);
+  assert.equal(await page.isVisible('#bars .ced[data-ci="2"]'), false);
+  // a tap selects and shows the chord on the neck, without the editor
+  const neck = () => page.innerHTML('#neck');
+  const before = await neck();
+  await page.click('#bars .card[data-ci="2"]');
+  assert.notEqual(await neck(), before, 'the neck shows the selected chord');
+  assert.equal(await pressed(), 'false false true false false false false false');
+  assert.equal(await page.isVisible('#chipedit'), false);
+  assert.equal(await page.isVisible('#bars .ced[data-ci="2"]'), true);
+  assert.equal(await page.isVisible('#bars .ced[data-ci="0"]'), false);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.ci), '2', 'focus stays on the chip');
+  // a second tap on the same chip leaves it selected and the editor closed
+  await page.click('#bars .card[data-ci="2"]');
+  assert.equal(await page.isVisible('#chipedit'), false);
+  // the pencil opens the editor, and closes it again
+  await page.click('#bars .ced[data-ci="2"]');
+  assert.equal(await page.isVisible('#chipedit'), true);
+  assert.equal(await page.getAttribute('#bars .ced[data-ci="2"]', 'aria-expanded'), 'true');
+  assert.match(await page.textContent('#cehead'), /^Chord 3 of 8/);
+  await page.click('#bars .ced[data-ci="2"]');
+  assert.equal(await page.isVisible('#chipedit'), false);
+  // selecting another chord while editing closes the editor
+  await page.click('#bars .ced[data-ci="2"]');
+  await page.click('#bars .card[data-ci="4"]');
+  assert.equal(await page.isVisible('#chipedit'), false);
+  assert.equal(await pressed(), 'false false false false true false false false');
+  // a double click opens the editor on any chip
+  await page.dblclick('#bars .card[data-ci="1"]');
+  assert.equal(await page.isVisible('#chipedit'), true);
+  assert.match(await page.textContent('#cehead'), /^Chord 2 of 8/);
+  // the close button gives the focus back to the pencil
+  await page.click('#ceclose');
+  assert.equal(await page.isVisible('#chipedit'), false);
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'ced');
+  // French
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('fretnav.v1'));
+    s.lang = 'fr';
+    localStorage.setItem('fretnav.v1', JSON.stringify(s));
+  });
+  await page.reload();
+  assert.equal(await page.getAttribute('#bars .ced[data-ci="0"]', 'aria-label'), 'Modifier l’accord 1');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('progression presets and transpose', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -1028,7 +1083,7 @@ test('progression presets and transpose', async () => {
     'major preset switches to major',
   );
   assert.equal(await page.textContent('#pnote'), 'This preset is written for another scale: switched to A major.');
-  await page.click('#bars .card[data-ci="0"]');
+  await page.click('#bars .ced[data-ci="0"]');
   assert.equal(await page.textContent('#pnote'), 'This preset is written for another scale: switched to A major.');
   await page.click('#cebeats button[data-v="2"]');
   assert.equal(await page.textContent('#pnote'), '', 'the notice goes at the next change');

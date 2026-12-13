@@ -781,15 +781,17 @@ kbd {
   cursor: pointer;
   text-align: left;
   overflow: hidden;
-  min-height: 74px;
+  min-height: 88px;
   font: inherit;
 }
 .chip.edit .card {
   border-color: var(--sel);
   box-shadow: inset 0 0 0 2px var(--sel);
 }
-/* × on a chip: 44 px tall touch target in the top-right corner */
-.cx {
+/* × on a chip: 44 px tall touch target in the top-right corner; under it, on the selected chip only, the pencil
+   that opens the editor */
+.cx,
+.ced {
   position: absolute;
   top: 0;
   right: 0;
@@ -804,16 +806,29 @@ kbd {
   align-items: center;
   justify-content: center;
 }
-.cx .ic {
+.cx .ic,
+.ced .ic {
   width: 18px;
   height: 18px;
 }
-.cx:hover {
+.cx:hover,
+.ced:hover {
+  color: var(--ink);
+}
+.ced {
+  top: auto;
+  bottom: 0;
+  display: none;
+}
+.chip.sel .ced {
+  display: flex;
+}
+.chip.edit .ced {
   color: var(--ink);
 }
 .cadd {
   grid-column: span 2;
-  min-height: 74px;
+  min-height: 88px;
   border: 1px dashed var(--mute);
   background: none;
   color: var(--ink);
