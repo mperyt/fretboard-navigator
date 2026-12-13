@@ -156,6 +156,23 @@ test('chips: a built-in preset keeps the scale of its family', () => {
   assert.equal(F.presetScale(b, 'Mpent'), 'Mpent');
   assert.equal(F.presetScale(b, 'min'), 'maj');
   assert.equal(F.presetScale(b, 'hmin'), 'maj');
+  const mb = F.BUILTIN.find(x => x.id === 'iiVi');
+  assert.equal(F.presetScale(mb, 'maj'), 'min');
+  assert.equal(F.presetScale(mb, 'hmin'), 'hmin');
+  const rn = sc => plain(F.chipEvents(F.presetChips(mb, sc), 9, sc, 4).events.map(e => e.c.rn + ' ' + e.c.sym));
+  assert.deepEqual(rn('min'), ['iiø7 Bm7♭5', 'V7 E7', 'i7 Am7']);
+  assert.deepEqual(plain(F.presetChips(mb, 'min').map(c => c.q)), ['7th', '7', '7th'], 'own chords show as Seventh');
+  assert.deepEqual(plain(F.presetChips(mb, 'hmin').map(c => c.q)), ['7th', '7th', 'm7']);
+  const bl = F.chipEvents(
+    F.presetChips(
+      F.BUILTIN.find(x => x.id === 'mblues'),
+      'min',
+    ),
+    4,
+    'min',
+    4,
+  );
+  assert.equal(plain(bl.events.map(e => e.c.sym)).join(' '), 'Em7 Em7 Em7 Em7 Am7 Am7 Em7 Em7 Bm7 Am7 Em7 Bm7');
 });
 
 test('octave diagonal up, G minor pentatonic, matches the Breakthrough Guitar example', () => {

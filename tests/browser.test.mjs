@@ -1024,7 +1024,7 @@ test('an older saved state with typed chord charts loads as chips', async () => 
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1') || '{}'));
   await page.click('#preset button');
   assert.deepEqual(
-    await page.$$eval('#preset [role=option]', o => o.slice(4).map(x => x.textContent)),
+    await page.$$eval('#preset [role=option]', o => o.slice(6).map(x => x.textContent)),
     ['Canon', 'Blues in E'],
     'the preset that does not parse is dropped',
   );

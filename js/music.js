@@ -355,14 +355,31 @@ export function chartChips(text, bpb, t, sc) {
   return p.err ? null : p.events.map(e => chordChip(e.c, t, sc, e.beats));
 }
 // Built-in progressions. sc: the scale family they are written for ('maj' or 'min'); picking one keeps the tonic
-// and switches to that family's scale when the current scale is of the other.
+// and switches to that family's scale when the current scale is of the other. Their qualities are written out;
+// presetChips() turns the ones that are the scale's own chord into 'tri' or '7th'.
 const ch = (d, q, b = 4, a = 0) => ({ d, a, q, b });
 export const BUILTIN = [
   { id: 'iiVI', sc: 'maj', chips: [ch(1, '7th'), ch(4, '7th'), ch(0, '7th', 8)] },
   { id: 'IVviIV', sc: 'maj', chips: [ch(0, 'tri'), ch(4, 'tri'), ch(5, 'tri'), ch(3, 'tri')] },
   { id: 'IviiiV', sc: 'maj', chips: [ch(0, 'tri'), ch(5, 'tri'), ch(1, 'tri'), ch(4, 'tri')] },
   { id: 'blues', sc: 'maj', chips: [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4].map(d => ch(d, '7')) },
+  { id: 'iiVi', sc: 'min', chips: [ch(1, 'm7b5'), ch(4, '7'), ch(0, 'm7', 8)] },
+  { id: 'mblues', sc: 'min', chips: [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4].map(d => ch(d, 'm7')) },
 ];
+// The chips of built-in preset p in scale sc: a quality that is the scale's own triad or seventh becomes 'tri' or
+// '7th', so the chip editor shows it as Triad or Seventh, not Chromatic.
+export const presetChips = (p, sc) =>
+  p.chips.map(c => {
+    const q =
+      c.a || ['tri', '7th'].includes(c.q)
+        ? c.q
+        : c.q === diaQ(sc, c.d, false)
+          ? 'tri'
+          : c.q === diaQ(sc, c.d, true)
+            ? '7th'
+            : c.q;
+    return Object.assign({}, c, { q });
+  });
 // The scale to use for built-in preset p when the current scale is sc: sc itself when it belongs to p's family
 // (major and major pentatonic; natural minor, harmonic minor and minor pentatonic), else p's scale.
 export const presetScale = (p, sc) => ((SC[sc].par === 'maj') === (p.sc === 'maj') ? sc : p.sc);

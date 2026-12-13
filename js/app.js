@@ -25,6 +25,7 @@ import {
   QPICK,
   BUILTIN,
   presetScale,
+  presetChips,
   startOpts,
   runOctDn,
   runFreeDn,
@@ -1187,7 +1188,10 @@ function pickPreset(v) {
   edit = -1;
   if (String(v).startsWith('b:')) {
     const b = BUILTIN.find(x => 'b:' + x.id === v);
-    if (b) set({ psel: v, chips: b.chips.map(c => Object.assign({}, c)), sc: presetScale(b, st.sc), chord: -1 });
+    if (b) {
+      const sc = presetScale(b, st.sc);
+      set({ psel: v, chips: presetChips(b, sc), sc, chord: -1 });
+    }
     return;
   }
   const p = st.presets[+v];
