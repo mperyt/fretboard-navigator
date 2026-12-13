@@ -317,8 +317,10 @@ function renderStrip() {
   if (PROG && progSel >= PROG.events.length) progSel = 0;
   const by = [];
   if (PROG) PROG.events.forEach(e => (by[e.bar] = by[e.bar] || []).push(e));
+  // A tap on a card selects the chord (the neck shows it); the pencil on the selected chip (or a double click on any
+  // chip) opens the editor.
   const chip = e =>
-    `<div class="chip${e.i === edit ? ' edit' : ''}" data-ci="${e.i}" style="flex-grow:${e.beats}"><button type="button" class="card" data-ci="${e.i}" aria-label="${esc(L('chip_aria', { n: e.i + 1, rn: e.c.rn, c: e.c.sym, b: e.beats }))}" aria-expanded="${e.i === edit}"><span class="cn">${esc(e.c.rn)}</span><span class="cs">${esc(e.c.sym)}<small>${esc(L('beats_n', { n: +e.beats.toFixed(2) }))}</small></span><span class="ct">${esc(e.c.notes.join(' '))}</span><span class="pr"></span></button><button type="button" class="cx" data-ci="${e.i}" aria-label="${esc(L('chip_del', { n: e.i + 1 }))}" data-tip="${esc(L('chip_del', { n: e.i + 1 }))}">${icon('close')}</button></div>`;
+    `<div class="chip${e.i === edit ? ' edit' : ''}${e.i === progSel ? ' sel' : ''}" data-ci="${e.i}" style="flex-grow:${e.beats}"><button type="button" class="card" data-ci="${e.i}" aria-label="${esc(L('chip_aria', { n: e.i + 1, rn: e.c.rn, c: e.c.sym, b: e.beats }))}" aria-pressed="${e.i === progSel}"><span class="cn">${esc(e.c.rn)}</span><span class="cs">${esc(e.c.sym)}<small>${esc(L('beats_n', { n: +e.beats.toFixed(2) }))}</small></span><span class="ct">${esc(e.c.notes.join(' '))}</span><span class="pr"></span></button><button type="button" class="cx" data-ci="${e.i}" aria-label="${esc(L('chip_del', { n: e.i + 1 }))}" data-tip="${esc(L('chip_del', { n: e.i + 1 }))}">${icon('close')}</button><button type="button" class="ced" data-ci="${e.i}" aria-label="${esc(L('chip_edit', { n: e.i + 1 }))}" data-tip="${esc(L('chip_edit', { n: e.i + 1 }))}" aria-expanded="${e.i === edit}" aria-controls="chipedit">${icon('edit')}</button></div>`;
   $('bars').innerHTML =
     by
       .map(g =>
@@ -408,6 +410,8 @@ function markStrip() {
     c.classList.toggle('on', i === on);
     if (i !== on || !P) c.querySelector('.pr').style.width = '0';
   });
+  // no editing while the progression plays
+  document.querySelectorAll('#bars .ced').forEach(b => (b.disabled = !!P));
 }
 // Progression: one scheduler event per beat; one bar of count-in (always clicked) if st.pcount, then the chart,
 // looped if st.ploop. Backing: a strum (bass and soft chord) or, with st.pmode 'arp', the chord tones as an arpeggio
@@ -432,6 +436,7 @@ function progPlay() {
     return;
   }
   syncPlay();
+  markStrip();
 }
 function progStep(time) {
   const spb = 60 / st.pbpm,
@@ -1315,12 +1320,13 @@ $('pback').onclick = () => {
   save();
   toolbar(boxSw());
 };
-// Chips: a tap shows the chord on the neck and opens its editor (a second tap closes it); × removes it;
-// + adds a copy of the open chip (or I) at the end. Dragging a chip sideways moves it.
+// Chips: a tap selects the chord and shows it on the neck; the pencil on the selected chip, or a double click,
+// opens its editor (the pencil again closes it); × removes it; + adds a copy of the selected chip at the end and
+// opens its editor. Dragging a chip sideways moves it.
 $('bars').addEventListener('click', e => {
   if (dragged) return;
   if (e.target.closest('#chipadd')) {
-    const base = st.chips[edit] || st.chips[st.chips.length - 1],
+    const base = st.chips[edit] || st.chips[progSel] || st.chips[st.chips.length - 1],
       ch = base ? Object.assign({}, base) : { d: 0, a: 0, q: 'tri', b: st.bpb };
     if (!base) ch.b = st.bpb;
     edit = progSel = st.chips.length;
@@ -1338,14 +1344,41 @@ $('bars').addEventListener('click', e => {
     set({ chips });
     return;
   }
+  const ed = e.target.closest('.ced');
+  if (ed) {
+    if (P) return;
+    const i = +ed.dataset.ci;
+    edit = edit === i ? -1 : i;
+    progSel = i;
+    renderStrip();
+    draw();
+    focusChip(i, edit === i ? '.ced' : '.card');
+    return;
+  }
   const c = e.target.closest('.card');
   if (!c || P) return;
   const i = +c.dataset.ci;
-  edit = edit === i ? -1 : i;
+  if (i === progSel) return;
+  // another chord: the editor, if open, closes (editing is a separate step)
+  edit = -1;
   progSel = i;
   renderStrip();
   draw();
+  focusChip(i, '.card');
 });
+$('bars').addEventListener('dblclick', e => {
+  const c = e.target.closest('.card');
+  if (!c || P || dragged) return;
+  const i = +c.dataset.ci;
+  edit = progSel = i;
+  renderStrip();
+  draw();
+});
+// renderStrip() rebuilds the chips: give the focus back to the control that had it.
+function focusChip(i, sel) {
+  const el = document.querySelector(`#bars ${sel}[data-ci="${i}"]`);
+  if (el) el.focus();
+}
 let dragged = false;
 {
   // Drag to reorder: after the pointer moves 8 px sideways from a chip, the chip follows it; on release it
@@ -1415,8 +1448,7 @@ $('ceclose').onclick = () => {
   const i = edit;
   edit = -1;
   renderStrip();
-  const c = document.querySelector(`#bars .card[data-ci="${i}"]`);
-  if (c) c.focus();
+  focusChip(i, '.ced');
 };
 // A built-in preset keeps the tonic (and the scale when it is of the preset's family); a saved one brings back
 // its key, beats per bar and tempo.
