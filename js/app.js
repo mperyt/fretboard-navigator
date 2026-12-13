@@ -706,12 +706,17 @@ function drawNeck(st) {
       NP = new Set(np.map(key));
       if (st.pguide && ch) {
         GT = new Set(guideTones(ch).map(x => x.pc));
-        // how the guide tones move to the next chord: a line from each to where it goes
-        if (nx)
-          guideMoves(ch, nx, cp, np, !V[i]).forEach(
+        // how the guide tones move to the next chord: a line from each to where it goes, whether or not the next
+        // chord is shown. With every chord tone shown, to the same or an adjacent string; with the box on, the
+        // target may be one fret outside the box.
+        if (E.length > 1 && i >= 0) {
+          const gn = E[ni].c,
+            to = V[ni] || (BW ? tonesIn(gn, BW.lo - 1, BW.hi + 1) : tonesIn(gn, 0, FMAX));
+          guideMoves(ch, gn, cp, to, !V[i]).forEach(
             ([s1, f1, s2, f2]) =>
               (h += `<line class="gmove" x1="${fx(f1)}" y1="${sy(s1)}" x2="${fx(f2)}" y2="${sy(s2)}" stroke="${GUIDE}" stroke-width="4" stroke-linecap="round"/>`),
           );
+        }
       }
     }
   }

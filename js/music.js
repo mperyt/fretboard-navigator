@@ -834,9 +834,10 @@ export function progVoicings(events, st, box) {
 }
 // How the guide tones move from one chord to the next: from each guide tone of c at a position of cur to the
 // guide tone of the next chord n, at a position of nxt, nearest in pitch (one or two semitones away, nearest on the
-// neck first): [[s, f, s2, f2], ...]. same: only on the same string (used when every chord tone is shown).
+// neck first): [[s, f, s2, f2], ...]. near: only on the same string or an adjacent one (used when every chord tone
+// is shown, so the lines stay short).
 // A guide tone that is also a guide tone of the next chord stays and gets no line.
-export function guideMoves(c, n, cur, nxt, same) {
+export function guideMoves(c, n, cur, nxt, near) {
   const g = guideTones(c).map(x => x.pc),
     gn = guideTones(n).map(x => x.pc),
     pitch = ([s, f]) => OPEN[s] + f,
@@ -849,7 +850,7 @@ export function guideMoves(c, n, cur, nxt, same) {
       bd = 1e9;
     for (const q of to) {
       const dp = Math.abs(pitch(q) - pitch(p));
-      if (dp < 1 || dp > 2 || (same && q[0] !== p[0])) continue;
+      if (dp < 1 || dp > 2 || (near && Math.abs(q[0] - p[0]) > 1)) continue;
       const d = dp * 100 + Math.abs(q[0] - p[0]) * 10 + Math.abs(q[1] - p[1]);
       if (d < bd) [best, bd] = [q, d];
     }

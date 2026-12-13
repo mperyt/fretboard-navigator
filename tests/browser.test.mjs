@@ -1236,11 +1236,13 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
     return [5, 0].includes((M.OPEN[st] + f) % 12);
   });
   assert.equal(await page.locator('#neck circle[stroke="#d58cff"]').count(), fc.length, 'every F and C of Dm7');
-  assert.ok((await page.locator('#neck .gmove').count()) >= 1, 'C moves down to B; F stays');
+  const lines = await page.locator('#neck .gmove').count();
+  assert.ok(lines >= 1, 'C moves down to B; F stays');
   // N off: no next chord when nothing plays (it shows on the last beat only)
   assert.ok((await page.locator('#neck circle[stroke-dasharray="4 3"]').count()) > 0);
   await page.keyboard.press('n');
   assert.equal(await page.locator('#neck circle[stroke-dasharray="4 3"]').count(), 0);
+  assert.equal(await page.locator('#neck .gmove').count(), lines, 'the guide tone lines stay with Next chord off');
   // the box: shape outline, every chord inside the shape where it can be
   await page.keyboard.press('b');
   assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true');
