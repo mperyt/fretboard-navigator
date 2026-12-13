@@ -603,7 +603,7 @@ function draw() {
 // Draws the neck for the state passed in, which hides the app state of the same name.
 // One colour per CAGED shape, for the box outlines and fills: C blue, A green, G amber, E orange, D violet.
 const SHAPECOL = { C: '#4fb3ff', A: '#4cc38a', G: '#f5b83d', E: '#ff7a45', D: '#b48cff' };
-// The boxes drawn in Progression with the box off (CAGED shape or Triad): those of the key that hold a whole
+// The boxes drawn in Progression with the box off (CAGED forms or Triads): those of the key that hold a whole
 // voicing of the current chord, lowest first.
 function shownBoxes(st) {
   if (st.view !== 'prog' || st.pbox || (st.pvoice !== 'caged' && st.pvoice !== 'triad')) return [];
@@ -627,13 +627,21 @@ function drawNeck(st) {
   // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
   // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
   const boxPts = w => {
+    const N = boxNotes(st, m, w);
+    if (w === BW) N.forEach(([s, f]) => inBox.add(s + '-' + f));
+    return notePts(N);
+  };
+  // The same outline around any notes ([string, fret]); a string with no note between two that have one takes the
+  // band of the string above it, so the outline stays in one piece.
+  const notePts = N => {
     const B = [];
-    boxNotes(st, m, w).forEach(([s, f]) => {
-      if (w === BW) inBox.add(s + '-' + f);
+    N.forEach(([s, f]) => {
       const b = B[s] || (B[s] = [f, f]);
       b[0] = Math.min(b[0], f);
       b[1] = Math.max(b[1], f);
     });
+    const hasB = B.map((b, s) => s).filter(s => B[s]);
+    if (hasB.length) for (let s = hasB[0] + 1; s < hasB[hasB.length - 1]; s++) if (!B[s]) B[s] = B[s - 1].slice();
     const xl = s => (B[s][0] === 0 ? NUT - 46 : NUT + (B[s][0] - 1) * FW),
       xr = s => NUT + B[s][1] * FW,
       top = s => sy(s) - SP / 2,
@@ -652,20 +660,19 @@ function drawNeck(st) {
       h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity=".16" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
   }
   let boxAll = '';
-  // Progression, CAGED shape or Triad with the box off: the boxes of the key that hold a whole voicing of the
-  // current chord, so each voicing is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light
-  // fill under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires.
-  // Where two outlines run along the same edge, the later one (drawn on top) is dashed with the earlier one's
-  // colour, so the shared edge shows both colours in turn.
+  // Progression with the box off, CAGED forms or Triads: the boxes of the key that hold a whole voicing of the
+  // current chord, so each voicing is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light fill
+  // under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires. Where two
+  // outlines run along the same edge, the later one (drawn on top) is dashed with the earlier one's colour, so the
+  // shared edge shows both colours in turn.
   const drawn = [];
-  shownBoxes(st).forEach(w => {
-    const Q = boxPts(w);
+  const outline = (Q, shape, cls) => {
     if (!Q.length) return;
     const pts = ptsStr(Q),
-      col = SHAPECOL[w.shape],
+      col = SHAPECOL[shape],
       segs = Q.map((p, i) => [p, Q[(i + 1) % Q.length]]).filter(([a, b]) => a[0] !== b[0] || a[1] !== b[1]);
     h += `<polygon class="boxfill" points="${pts}" fill="${col}" fill-opacity=".14"/>`;
-    boxAll += `<polygon class="boxall" data-shape="${w.shape}" points="${pts}" fill="none" stroke="${col}" stroke-opacity=".95" stroke-width="2.5" stroke-linejoin="miter"/>`;
+    boxAll += `<polygon class="${cls}" data-shape="${shape}" points="${pts}" fill="none" stroke="${col}" stroke-opacity=".95" stroke-width="2.5" stroke-linejoin="miter"/>`;
     drawn.forEach(o =>
       segs.forEach(([a, b]) =>
         o.segs.forEach(([c, d]) => {
@@ -687,7 +694,8 @@ function drawNeck(st) {
       ),
     );
     drawn.push({ segs, col });
-  });
+  };
+  shownBoxes(st).forEach(w => outline(boxPts(w), w.shape, 'boxall'));
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
   );
@@ -1155,6 +1163,11 @@ function ui() {
       )
       .join('')}`;
   else if (st.chord >= 0) lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
+  // with the box on: the key's box shown, in its colour, so it is told apart from a chord's form
+  if (boxOn(st) && !(st.view === 'run' && picking)) {
+    const k = boxWin(st).shape;
+    lh += `<span class="legbox"><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`;
+  }
   $('legend').innerHTML = lh;
   const idx = m.s.idx;
   $('deg').innerHTML =

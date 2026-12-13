@@ -465,6 +465,17 @@ test('progression voicings: every one across the neck, inside the box when it is
     F.progVoicings(F.parseChart('Csus4', 4).events, { pvoice: 'caged' }, box)[0],
     F.tonesIn(chord('Csus4'), 5, 8),
   );
+  // each form whole, for its outline: the Dm7 forms with their letters, the box-on pick, none for All or Csus4
+  assert.deepEqual(
+    F.chordVoicings(chord('Dm7'), { pvoice: 'caged' }, null).map(x => x.shape),
+    F.cagedVoicings(chord('Dm7')).map(x => x.shape),
+  );
+  assert.deepEqual(
+    F.chordVoicings(chord('G7'), { pvoice: 'caged' }, abox).map(x => x.shape),
+    ['E'],
+  );
+  assert.equal(F.chordVoicings(chord('Dm7'), { pvoice: 'all' }, null), null);
+  assert.equal(F.chordVoicings(chord('Csus4'), { pvoice: 'caged' }, null), null);
 });
 
 test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next chord, common tones stay', () => {

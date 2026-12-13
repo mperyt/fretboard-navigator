@@ -435,12 +435,12 @@ test('Neck map with the box on outlines the current CAGED shape, and the arrows 
     'E shape (pattern 1)',
   ]);
   await pickLang(page, 'fr');
-  assert.equal(await page.innerText('#cgname'), 'Forme de mi (motif 1)');
+  assert.equal(await page.innerText('#cgname'), 'Position de mi (motif 1)');
   assert.equal(await page.innerText('#cgfrets'), 'Cases 19 à 22');
   // minor scales name the shapes after the minor tonic (C minor, then A minor: the shape nearest frets 17-20)
   await page.click('#scale button[data-v=mpent]');
   await page.click('#tonic button[data-v="9"]');
-  assert.equal(await page.innerText('#cgname'), 'Forme de mi (motif 1)');
+  assert.equal(await page.innerText('#cgname'), 'Position de mi (motif 1)');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1226,7 +1226,7 @@ test('progression: neighbouring boxes share their edges in both colours', async 
   await fillChart(page, 'C');
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=caged]');
-  // C major, I chord: every box holds a C shape, and each one overlaps the next
+  // C major, I chord: every box holds a C chord form, and each one overlaps the next
   const outs = await page.$$eval('#neck .boxall', e => e.map(x => x.getAttribute('stroke')));
   assert.deepEqual(outs.slice(0, 5), ['#4fb3ff', '#4cc38a', '#f5b83d', '#ff7a45', '#b48cff'], 'C A G E D colours');
   const shared = await page.$$eval('#neck .boxshare', e =>
@@ -1266,7 +1266,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const tones = await dots();
   assert.ok(tones < scaleDots, `${tones} < ${scaleDots}`);
   assert.equal((await ringed()).length, tones, 'every note shown is a chord tone');
-  // CAGED shape, box off: every Dm7 shape across the neck, and the boxes of the key that hold one outlined
+  // CAGED forms, box off: every Dm7 form across the neck, and the boxes of the key that hold one outlined
   assert.ok(await page.isHidden('#pset'), 'no string set menu before Triad');
   assert.equal(await page.locator('#neck .boxall').count(), 0, 'no box outlines with All chord tones');
   await page.click('#pvoice .mk-mbtn');
@@ -1279,22 +1279,30 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const dm7 = [...new Set(M.cagedVoicings(M.parseChord('Dm7')).flatMap(x => x.n.map(n => n[0] + '-' + n[1])))];
   assert.deepEqual((await ringed()).sort(), dm7.sort());
   assert.ok(dm7.includes('0-5') && dm7.includes('3-7') && dm7.includes('5-10'), 'A-form at 5 and E-form at 10');
-  const holds = M.voicingBoxes(M.parseChord('Dm7'), { pvoice: 'caged' }, M.cagedWindows(0, 'maj'));
-  assert.ok(holds.length > 0 && holds.length < M.cagedWindows(0, 'maj').length, 'only the boxes that hold a Dm7 shape');
-  assert.equal(await page.locator('#neck .boxall').count(), holds.length);
+  const holdsC = M.voicingBoxes(M.parseChord('Dm7'), { pvoice: 'caged' }, M.cagedWindows(0, 'maj'));
+  assert.ok(
+    holdsC.length > 0 && holdsC.length < M.cagedWindows(0, 'maj').length,
+    'only the boxes that hold a Dm7 form',
+  );
+  assert.equal(await page.locator('#neck .boxall').count(), holdsC.length);
   const shapes = await page.$$eval('#neck .boxall', e => e.map(x => [x.dataset.shape, x.getAttribute('stroke')]));
   assert.deepEqual(
     shapes.map(x => x[0]),
-    holds.map(k => M.cagedWindows(0, 'maj')[k].shape),
+    holdsC.map(k => M.cagedWindows(0, 'maj')[k].shape),
   );
-  assert.equal(new Set(shapes.map(x => x[1])).size, new Set(shapes.map(x => x[0])).size, 'one colour per shape');
-  assert.match(await page.textContent('#legend'), new RegExp(shapes[0][0] + ' shape'));
+  assert.equal(new Set(shapes.map(x => x[1])).size, new Set(shapes.map(x => x[0])).size, 'one colour per box');
+  assert.match(await page.textContent('#legend'), new RegExp(shapes[0][0] + ' box'));
+  assert.doesNotMatch(await page.textContent('#legend'), /form/, 'no chord form in the legend');
   // Triad on strings 2 to 4: every D F A triad along the neck, from D3 G2 B3 to D19 G19 B18
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=triad]');
   assert.ok(await page.isVisible('#pset'));
   await page.click('#pset .mk-mbtn');
   await page.click('#pset [role=option][data-v="1"]');
+  // Triads: the key's boxes that hold a triad, named as boxes in the legend
+  const holds = M.voicingBoxes(M.parseChord('Dm7'), { pvoice: 'triad', pset: 1 }, M.cagedWindows(0, 'maj'));
+  assert.equal(await page.locator('#neck .boxall').count(), holds.length);
+  assert.match(await page.textContent('#legend'), new RegExp(M.cagedWindows(0, 'maj')[holds[0]].shape + ' box'));
   assert.deepEqual((await ringed()).sort(), [
     '1-10',
     '1-15',
@@ -1333,6 +1341,11 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true');
   assert.equal(await page.locator('#boxshape').count(), 1);
   assert.ok(await page.isVisible('#cgnav'));
+  // the legend names the key's box, apart from the chord's forms
+  const bshape = await page.getAttribute('#boxshape', 'stroke');
+  assert.equal(await page.locator('#legend .legbox').count(), 1);
+  assert.match(await page.textContent('#legend .legbox'), /^[CAGED] box$/);
+  assert.match(await page.getAttribute('#legend .legbox .lbox', 'style'), new RegExp('border-color: ?' + bshape, 'i'));
   // the settings are saved
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
   assert.deepEqual(
@@ -1345,7 +1358,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
     localStorage.setItem('fretnav.v1', JSON.stringify(Object.assign(o, { pvoice: 'arp' })));
   });
   await page.reload();
-  assert.match(await page.innerText('#pvoice .mk-mbtn'), /All chord tones/);
+  assert.match(await page.innerText('#pvoice .mk-mbtn'), /No shape/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
