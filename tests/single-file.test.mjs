@@ -74,7 +74,8 @@ test('opened from disk, the toolbar icons render', async () => {
   const { ctx, page, errors } = await openFile();
   for (const v of ['map', 'one', 'run', 'prog']) {
     await page.click(`#view button[data-v=${v}]`);
-    const icons = await page.$$eval('#tbar button:not([hidden]) svg.ic path', ps =>
+    // the menu chips' drop-down arrow is a small triangle by design: left out
+    const icons = await page.$$eval('#tbar button:not([hidden]):not(.mk-mbtn) svg.ic path', ps =>
       ps
         .filter(p => p.getClientRects().length)
         .map(p => {

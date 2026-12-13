@@ -173,7 +173,8 @@ export function buildChord(rn, q, bassName) {
       notes.push(n);
     }
   });
-  let bass = null;
+  let bass = null,
+    tones = pcs.length;
   if (bassName) {
     bass = pcOf(bassName);
     if (!pcs.includes(bass)) {
@@ -182,7 +183,16 @@ export function buildChord(rn, q, bassName) {
       notes.push(nm[bass]);
     }
   }
-  return { sym: pretty(rn) + (QS[q] ?? q) + (bassName ? '/' + pretty(bassName) : ''), root, pcs, nm, notes, bass, q };
+  return {
+    sym: pretty(rn) + (QS[q] ?? q) + (bassName ? '/' + pretty(bassName) : ''),
+    root,
+    pcs,
+    nm,
+    notes,
+    bass,
+    q,
+    tones,
+  };
 }
 export function parseChord(tok) {
   const r = /^([A-G])([#b♯♭]?)([^/]*)(?:\/([A-G])([#b♯♭]?))?$/.exec(tok);
@@ -707,4 +717,20 @@ export function seqFor(st, m) {
   if (st.dir === 'down') return b.slice().reverse();
   if (st.dir === 'both') return b.concat(b.slice().reverse().slice(1));
   return b;
+}
+// Arpeggio of chord c (from parseChord) for the Progression backing: n notes (MIDI), one per eighth note.
+// The chord tones from the root upward (root in the bass octave, E2 to D♯3), then the octave, then back down, and
+// again: R 3 5 8 5 3 R 3 … for a triad, R 3 5 7 8 7 5 3 … for a seventh chord. A slash chord's bass starts each pass,
+// below the root.
+export function arpNotes(c, n) {
+  let r = 36 + c.root;
+  if (r < 40) r += 12;
+  const up = c.pcs
+    .slice(0, c.tones ?? c.pcs.length)
+    .map(pc => r + ((pc - c.root + 12) % 12))
+    .sort((a, b) => a - b);
+  up.push(r + 12);
+  if (c.bass != null && c.bass !== c.root) up.unshift(r - ((c.root - c.bass + 12) % 12));
+  const cyc = up.concat(up.slice(1, -1).reverse());
+  return Array.from({ length: n }, (_, i) => cyc[i % cyc.length]);
 }

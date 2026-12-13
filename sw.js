@@ -13,6 +13,7 @@ const CORE = [
   './js/app.js',
   './js/icons.js',
   './js/ui-kit.js',
+  './js/musicxml.js',
   './manifest.webmanifest',
   './og-image.png',
   './icons/icon-192.png',

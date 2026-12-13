@@ -1047,6 +1047,59 @@ test('an older saved state with typed chord charts loads as chips', async () => 
   await ctx.close();
 });
 
+test('Progression toolbar: Loop, Count-in and Arpeggio change the playback, without stopping it', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.fill('#chart', 'A | E');
+  await page.fill('#pbpm', '220');
+  await page.dispatchEvent('#pbpm', 'input');
+  // the defaults keep the old behaviour: count-in on, loop on, strummed chords
+  assert.equal(await page.getAttribute('#pcount', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'true');
+  assert.match(await page.innerText('#pmode .mk-mbtn'), /Chord/);
+  // Loop in Progression has its own setting: the runs keep theirs
+  await page.click('#loop');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'false');
+  let s = await saved(page);
+  assert.equal(s.ploop, false);
+  assert.equal(s.loop, false);
+  await page.click('#pcount');
+  await page.click('#pclick');
+  await page.click('#pmode .mk-mbtn');
+  await page.click('#pmode [role=option][data-v=arp]');
+  s = await saved(page);
+  assert.deepEqual([s.pcount, s.pclick, s.pmode], [false, false, 'arp']);
+  assert.equal(await page.innerText('#pstat'), 'The chart plays once, with no count-in.');
+  // no count-in, no click, no loop: two bars of arpeggios in eighth notes, then playback ends by itself
+  await page.click('#play');
+  await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play', null, {
+    timeout: 6000,
+  });
+  const r = await page.evaluate(() => ({
+    notes: window.__notes,
+    times: window.__times,
+    clicks: window.__osc.filter(x => x.type === 'square').length,
+    strum: window.__osc.filter(x => x.type === 'triangle').length,
+  }));
+  assert.deepEqual(r.notes, [45, 49, 52, 57, 52, 49, 45, 49, 40, 44, 47, 52, 47, 44, 40, 44]);
+  assert.equal(r.clicks, 0, 'no count-in and no click');
+  assert.equal(r.strum, 0, 'no strummed chord in Arpeggio mode');
+  for (let i = 1; i < r.times.length; i++)
+    assert.ok(Math.abs(r.times[i] - r.times[i - 1] - 30 / 220) < 0.001, 'eighth notes at 220 bpm');
+  assert.equal(await page.innerText('#pstat'), 'The chart plays once, with no count-in.');
+  // the play mode changes while playing, without stopping
+  await page.click('#loop');
+  await page.click('#play');
+  await page.click('#pmode .mk-mbtn');
+  await page.click('#pmode [role=option][data-v=chord]');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await page.waitForFunction(() => __osc.some(x => x.type === 'triangle'), null, { timeout: 6000 });
+  await page.click('#play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('installable and works offline after the first visit', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -1082,10 +1135,13 @@ const TOOLS = [
   'rdir',
   'play',
   'loop',
+  'export',
   'bpm',
   'pbpm',
   'pclick',
   'pback',
+  'pcount',
+  'pmode',
   'rstyle',
   'b3',
   'nps',
@@ -1101,11 +1157,11 @@ test('the toolbar shows only the tools of the current view', async () => {
   const { page, errors } = await openPage(ctx);
   const expect = {
     map: ['boxsw'],
-    mapbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'dir', 'play', 'loop', 'bpm'],
-    one: ['str', 'dir', 'play', 'loop', 'bpm'],
-    run: ['boxsw', 'rdir', 'play', 'loop', 'bpm', 'rstyle', 'pick'],
-    runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'bpm', 'rstyle', 'pick'],
-    prog: ['play', 'pbpm', 'pclick', 'pback'],
+    mapbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'dir', 'play', 'loop', 'export', 'bpm'],
+    one: ['str', 'dir', 'play', 'loop', 'export', 'bpm'],
+    run: ['boxsw', 'rdir', 'play', 'loop', 'export', 'bpm', 'rstyle', 'pick'],
+    runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'export', 'bpm', 'rstyle', 'pick'],
+    prog: ['play', 'loop', 'pbpm', 'pclick', 'pback', 'pcount', 'pmode'],
   };
   for (const v of ['map', 'one', 'run', 'prog']) {
     await page.click(`#view button[data-v=${v}]`);
@@ -1568,6 +1624,65 @@ test('run style and notes per string are set from the toolbar and change the run
   await page.click('#rstyle button[data-v=oct]');
   assert.equal(await page.isVisible('#nps'), false);
   assert.deepEqual(await runNow(page), oct);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// ---------- Export for Guitar Pro (MusicXML with tab) ----------
+// The notes of the exported file, as "string-fret" (strings 1-6), read from the TAB staff (staff 2).
+const tabNotes = xml =>
+  [...xml.matchAll(/<staff>2<\/staff><notations><technical><string>(\d)<\/string><fret>(\d+)<\/fret>/g)].map(
+    x => x[1] + '-' + x[2],
+  );
+const download = async (page, act) => {
+  const [d] = await Promise.all([page.waitForEvent('download'), act()]);
+  const chunks = [];
+  for await (const c of await d.createReadStream()) chunks.push(c);
+  return { name: d.suggestedFilename(), xml: Buffer.concat(chunks).toString('utf8') };
+};
+
+test('Export downloads the notes Play plays as MusicXML with tab, in every view that plays', async () => {
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const { page, errors } = await openPage(ctx);
+  // Diagonal run: the run, in order, with its slides, in 4/4 eighth notes at the tempo
+  await page.click('#view button[data-v=run]');
+  let f = await download(page, () => page.click('#export'));
+  assert.equal(f.name, 'neckster-a-maj-run-up.musicxml');
+  assert.match(f.xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
+  assert.match(f.xml, /<work-title>A major · Diagonal run · Up<\/work-title>/);
+  assert.match(f.xml, /<fifths>3<\/fifths><mode>major<\/mode>/);
+  assert.match(f.xml, /<sign>TAB<\/sign>/);
+  assert.match(f.xml, /<per-minute>72<\/per-minute>/);
+  assert.deepEqual(
+    tabNotes(f.xml),
+    (await runNow(page)).map(n => +n.split('-')[0] + 1 + '-' + n.split('-')[1]),
+  );
+  assert.ok(f.xml.includes('<slide type="start"'), 'the run slides into its roots');
+  // One string, in French: the file name stays plain, the title follows the language
+  await pickLang(page, 'fr');
+  await page.click('#view button[data-v=one]');
+  f = await download(page, () => page.click('#export'));
+  assert.match(f.name, /^neckster-a-maj-one-up\.musicxml$/);
+  const sn = /<work-title>A majeur · Une corde · Corde (\d) · Montée<\/work-title>/.exec(f.xml)[1],
+    one = tabNotes(f.xml);
+  assert.ok(one.length > 10 && one.every(n => n.startsWith(sn + '-')), 'every note on the string in the title');
+  // Neck map with the box on, with the E shortcut: one note per pitch, low to high
+  await page.click('#view button[data-v=map]');
+  assert.equal(await page.isVisible('#export'), false, 'no export with the box off');
+  await page.click('#boxsw');
+  await unfocus(page);
+  f = await download(page, () => page.keyboard.press('e'));
+  const OPEN = [64, 59, 55, 50, 45, 40],
+    midi = tabNotes(f.xml).map(n => OPEN[n.split('-')[0] - 1] + +n.split('-')[1]);
+  assert.ok(midi.length > 10);
+  assert.deepEqual(
+    midi,
+    [...midi].sort((a, b) => a - b),
+  );
+  assert.equal(new Set(midi).size, midi.length);
+  // Progression has no export
+  await page.click('#view button[data-v=prog]');
+  assert.equal(await page.isVisible('#export'), false);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

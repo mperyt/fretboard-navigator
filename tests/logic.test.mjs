@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../js/music.js';
 import { STR } from '../js/strings.js';
+import { musicXML, xmlPitch, keyFifths } from '../js/musicxml.js';
 
 const plain = x => JSON.parse(JSON.stringify(x)); // plain arrays and objects, for deepEqual
 
@@ -370,4 +371,67 @@ test('Diagonal run: the box may only show shapes that overlap the run, and moves
   assert.deepEqual(F.boxAllowed(a, am).map(win), ['G2-5', 'E4-7', 'D6-10', 'C9-12', 'A11-14', 'G14-17', 'E16-19']);
   assert.equal(win(8), 'D18-22');
   assert.equal(win(F.boxFit(Object.assign({}, a, { cg: 8 }), am)), 'D6-10');
+});
+
+test('MusicXML export: pitches spelled as in the scale, key signatures, bars of eighth notes, slides', () => {
+  const m = F.model(st({ t: 8, sc: 'hmin' })); // G# harmonic minor: F double sharp
+  assert.deepEqual(xmlPitch(55, m), { step: 'F', alter: 2, octave: 3 });
+  assert.deepEqual(xmlPitch(40, F.model(st({ t: 0, sc: 'maj' }))), { step: 'E', alter: 0, octave: 2 });
+  assert.deepEqual(xmlPitch(59, F.model(st({ t: 6, sc: 'maj' }))), { step: 'B', alter: 0, octave: 3 });
+  assert.deepEqual(
+    xmlPitch(60, F.model(st({ t: 1, sc: 'hmin' }))),
+    { step: 'B', alter: 1, octave: 3 },
+    'C# harmonic minor: B#3',
+  );
+  assert.deepEqual(
+    xmlPitch(59, F.model(st({ t: 3, sc: 'min' }))),
+    { step: 'C', alter: -1, octave: 4 },
+    'Eb minor: Cb4',
+  );
+  assert.equal(keyFifths(9, 'maj'), 3);
+  assert.equal(keyFifths(5, 'maj'), -1);
+  assert.equal(keyFifths(9, 'min'), 0);
+  assert.equal(keyFifths(9, 'hmin'), 0, 'harmonic minor keeps the natural minor key signature');
+  assert.equal(keyFifths(4, 'mpent'), 1, 'E minor pentatonic: the E minor key');
+  for (const sc of Object.keys(F.SC))
+    for (const rdir of ['up', 'down']) {
+      const s = st({ t: 9, sc, rdir, bpm: 96 }),
+        mm = F.model(s),
+        path = F.runPath(s, mm),
+        xml = musicXML(path, s, mm, { title: 'A & B <run>' });
+      const notes = [...xml.matchAll(/<string>(\d)<\/string><fret>(\d+)<\/fret>/g)].map(x => [x[1] - 1, +x[2]]);
+      const want = [];
+      for (let i = 0; i < path.length; i += 8) {
+        const bar = path.slice(i, i + 8).map(n => [n[0], n[1]]);
+        want.push(...bar, ...bar); // each bar: the notes, then the same notes on the TAB staff
+      }
+      assert.deepEqual(notes, want);
+      assert.equal((xml.match(/<measure /g) || []).length, Math.ceil(path.length / 8));
+      assert.ok(xml.includes('<work-title>A &amp; B &lt;run&gt;</work-title>'));
+      assert.ok(xml.includes('<sound tempo="96"/>'));
+      // every bar holds 8 eighths on each staff
+      for (const bar of xml.split('<backup>').slice(0, -1)) {
+        const last = bar.slice(bar.lastIndexOf('<measure '));
+        const d = [...last.matchAll(/<duration>(\d+)<\/duration>/g)].reduce((a, x) => a + +x[1], 0);
+        assert.equal(d, 8);
+      }
+      const slides = path.filter((n, i) => i > 0 && n[2] && path[i - 1][0] === n[0]).length;
+      assert.equal((xml.match(/<slide type="start"/g) || []).length, slides * 2);
+    }
+});
+
+test('arpeggios go up from the root to the octave and back down, in eighth notes', () => {
+  const arp = (c, n = 8) => F.arpNotes(F.parseChord(c), n).map(m => NM[m % 12] + (Math.floor(m / 12) - 1));
+  assert.deepEqual(arp('A'), ['A2', 'C#3', 'E3', 'A3', 'E3', 'C#3', 'A2', 'C#3']);
+  assert.deepEqual(arp('C'), ['C3', 'E3', 'G3', 'C4', 'G3', 'E3', 'C3', 'E3']);
+  // a seventh chord: R 3 5 7 8 7 5 3
+  assert.deepEqual(arp('G7'), ['G2', 'B2', 'D3', 'F3', 'G3', 'F3', 'D3', 'B2']);
+  // the root sits in the bass octave, E2 to D#3
+  assert.deepEqual(arp('E', 4), ['E2', 'G#2', 'B2', 'E3']);
+  assert.deepEqual(arp('D#m', 1), ['D#3']);
+  // a slash chord's bass starts each pass, below the root
+  assert.deepEqual(arp('C/E', 8), ['E2', 'C3', 'E3', 'G3', 'C4', 'G3', 'E3', 'C3']);
+  assert.deepEqual(arp('Am/G', 5), ['G2', 'A2', 'C3', 'E3', 'A3']);
+  // two beats: four notes
+  assert.equal(F.arpNotes(F.parseChord('Dm'), 4).length, 4);
 });

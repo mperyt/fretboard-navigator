@@ -39,8 +39,10 @@ import {
   boxNotes,
   boxAllowed,
   boxFit,
+  arpNotes,
 } from './music.js';
 import { STR } from './strings.js';
+import { musicXML } from './musicxml.js';
 import { pluck, clickAt, backAt, startScheduler, setOnBlocked } from './audio.js';
 import { icon } from './icons.js';
 import { menu } from './ui-kit.js';
@@ -89,6 +91,9 @@ const DEF = {
   pbpm: 90,
   pclick: true,
   pback: true,
+  ploop: true,
+  pcount: true,
+  pmode: 'chord',
   psel: 0,
   presets: [{ name: 'Christmas Canon (A major)', chips: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
 };
@@ -385,7 +390,9 @@ function markStrip() {
     if (i !== on || !P) c.querySelector('.pr').style.width = '0';
   });
 }
-// Progression: one scheduler event per beat; one bar of count-in (always clicked), then the chart loops.
+// Progression: one scheduler event per beat; one bar of count-in (always clicked) if st.pcount, then the chart,
+// looped if st.ploop. Backing: a strum (bass and soft chord) or, with st.pmode 'arp', the chord tones as an arpeggio
+// in eighth notes (arpNotes).
 function progPlay() {
   if (P) {
     progStop();
@@ -399,7 +406,7 @@ function progPlay() {
   stop();
   PROG = p;
   chipEditor();
-  P = { b: -st.bpb, idx: -1, last: false };
+  P = { b: st.pcount ? -st.bpb : 0, idx: -1, last: false };
   P.sched = startScheduler({ lead: 0.12, step: progStep, show: progShow, done: progStop });
   if (!P.sched) {
     P = null;
@@ -412,11 +419,16 @@ function progStep(time) {
     tot = PROG.total,
     b = P.b,
     pos = b < 0 ? -1 : b % tot;
+  if (b >= tot && !st.ploop) return null;
   if (b < 0) clickAt(time, b === -st.bpb);
   else if (st.pclick) clickAt(time, pos % st.bpb === 0);
   if (st.pback && b >= 0)
     PROG.events.forEach(e => {
-      if (e.start >= pos && e.start < pos + 1) backAt(time + (e.start - pos) * spb, e.c, e.beats * spb);
+      if (e.start < pos || e.start >= pos + 1) return;
+      const t0 = time + (e.start - pos) * spb;
+      if (st.pmode === 'arp')
+        arpNotes(e.c, Math.max(1, Math.round(e.beats * 2))).forEach((m, j) => pluck(m, t0 + (j * spb) / 2));
+      else backAt(t0, e.c, e.beats * spb);
     });
   P.b++;
   return { dur: spb, mark: { b, spb } };
@@ -452,12 +464,14 @@ function progStop() {
     q.sched.stop();
   }
   syncPlay();
-  $('pstat').textContent = L('pstat_idle');
+  $('pstat').textContent = idleText();
   markStrip();
   chipEditor();
   draw();
 }
 const pitch = n => OPEN[n[0]] + n[1];
+// The status line before Play: what will happen (count-in or not, loop or once).
+const idleText = () => L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once'));
 function stop() {
   if (R) {
     const r = R;
@@ -525,6 +539,36 @@ function play() {
   const q = seqFor(st, model(st));
   if (!q.length) return;
   startSteps(q.map(n => ({ n })));
+}
+// The toolbar's Export button: the notes Play plays, as a MusicXML file with tab (Guitar Pro, MuseScore, TuxGuitar).
+function exportName() {
+  const parts = [pretty(spell(st.t, st.sc)[0]) + ' ' + L('scl_' + st.sc), L('v_' + st.view)];
+  if (st.view === 'run') parts.push(L(st.rdir));
+  else {
+    if (st.view === 'one') parts.push(L('string') + ' ' + (st.str + 1));
+    else {
+      const cw = boxWin(st);
+      if (cw) parts.push(L('cgshort', { s: L('cg_' + cw.shape), a: cw.lo, b: cw.hi }));
+    }
+    parts.push(L(st.dir));
+  }
+  return parts.join(' · ');
+}
+function exportXML() {
+  const m = model(st),
+    q = seqFor(st, m);
+  if (!q.length) return;
+  const xml = musicXML(q, st, m, { title: exportName() }),
+    slug = [spell(st.t, st.sc)[0].replace('#', 's'), st.sc, st.view, st.view === 'run' ? st.rdir : st.dir]
+      .join('-')
+      .toLowerCase(),
+    a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }));
+  a.download = `neckster-${slug}.musicxml`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox);
 function draw() {
@@ -656,10 +700,30 @@ function toolbar(bon) {
     b.setAttribute('aria-label', L(k));
     b.dataset.tip = key ? L('kt', { t: L(k), k: key }) : L(tip);
   };
-  tog('loop', st.loop, 'loop', 'L');
+  tog('loop', st.view === 'prog' ? st.ploop : st.loop, 'loop', 'L');
   tog('pick', picking, 'pick', 'S');
+  $('export').setAttribute('aria-label', L('export'));
+  $('export').dataset.tip = L('kt', { t: L('export'), k: 'E' });
   tog('pclick', st.pclick, 'click', '', 't_click');
+  tog('pcount', st.pcount, 'count', '', 't_count');
   tog('pback', st.pback, 'backing', '', 't_back');
+  // Play mode of the backing, right after the Backing button: strummed chords or arpeggios. It changes without
+  // stopping playback, like Click and Backing.
+  menu($('pmode'), {
+    items: [
+      ['chord', L('pm_chord')],
+      ['arp', L('pm_arp')],
+    ],
+    value: st.pmode,
+    label: L('pmode'),
+    tip: L('t_pmode'),
+    chip: true,
+    onSelect: v => {
+      st.pmode = v;
+      save();
+      toolbar(false);
+    },
+  });
   $('bpmwrap').dataset.tip = L('kt', { t: L('t_tempo8'), k: '↑ ↓' });
   $('pbpmwrap').dataset.tip = L('kt', { t: L('t_ptempo'), k: '↑ ↓' });
   $('keysbtn').setAttribute('aria-label', L('keys_h'));
@@ -674,6 +738,7 @@ function toolbar(bon) {
     [kbd('D'), 'ks_deg'],
     [kbd('1') + ' … ' + kbd('6'), 'ks_str'],
     [kbd('S'), 'ks_pick'],
+    [kbd('E'), 'ks_export'],
     [kbd('?'), 'ks_help'],
     [kbd('Esc'), 'ks_esc'],
   ]
@@ -903,7 +968,7 @@ function ui() {
   $('ctxband').hidden = ![...document.querySelectorAll('#ctx [data-for]')].some(g => g.style.display !== 'none');
   toolbar(bon);
   applyStatic();
-  if (!P) $('pstat').textContent = L('pstat_idle');
+  if (!P) $('pstat').textContent = idleText();
   syncPlay();
   const TT = {
     view: st.view === 'run' ? H('runview') : H(st.view),
@@ -996,8 +1061,10 @@ $('bpm').oninput = e => {
 $('play').onclick = () => (st.view === 'prog' ? progPlay() : play());
 // Loop, Click and Backing change the setting without stopping what plays.
 $('loop').onclick = () => {
-  st.loop = !st.loop;
+  if (st.view === 'prog') st.ploop = !st.ploop;
+  else st.loop = !st.loop;
   save();
+  if (!P) $('pstat').textContent = idleText();
   toolbar(st.view === 'run' ? st.rbox : st.mbox);
 };
 {
@@ -1072,6 +1139,12 @@ $('pbpm').oninput = e => {
 $('pclick').onclick = () => {
   st.pclick = !st.pclick;
   save();
+  toolbar(false);
+};
+$('pcount').onclick = () => {
+  st.pcount = !st.pcount;
+  save();
+  if (!P) $('pstat').textContent = idleText();
   toolbar(false);
 };
 $('pback').onclick = () => {
@@ -1262,6 +1335,7 @@ function openKeys() {
   if (!d.open) d.showModal();
 }
 $('keysbtn').onclick = openKeys;
+$('export').onclick = exportXML;
 $('keysclose').onclick = () => $('keys').close();
 $('keys').addEventListener('click', e => {
   if (e.target === $('keys')) $('keys').close(); // a click on the backdrop
@@ -1306,6 +1380,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'l' || k === 'L') el = $('loop');
   else if (k === 'd' || k === 'D') el = $('degsw');
   else if (k === 's' || k === 'S') el = $('pick');
+  else if (k === 'e' || k === 'E') el = $('export');
   else if (k === '?') {
     e.preventDefault();
     openKeys();
