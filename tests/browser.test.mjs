@@ -1163,6 +1163,29 @@ test('an older saved state with typed chord charts loads as chips', async () => 
   await ctx.close();
 });
 
+test('progression: neighbouring boxes share their edges in both colours', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#tonic button[data-v="0"]');
+  await fillChart(page, 'C');
+  await page.click('#pvoice .mk-mbtn');
+  await page.click('#pvoice [role=option][data-v=caged]');
+  // C major, I chord: every box holds a C shape, and each one overlaps the next
+  const outs = await page.$$eval('#neck .boxall', e => e.map(x => x.getAttribute('stroke')));
+  assert.deepEqual(outs.slice(0, 5), ['#4fb3ff', '#4cc38a', '#f5b83d', '#ff7a45', '#b48cff'], 'C A G E D colours');
+  const shared = await page.$$eval('#neck .boxshare', e =>
+    e.map(x => [x.getAttribute('stroke'), x.getAttribute('stroke-dasharray')]),
+  );
+  assert.ok(shared.length > 0, 'shared edges drawn');
+  assert.ok(
+    shared.every(([c, d]) => outs.includes(c) && d),
+    'dashed in a box colour',
+  );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('progression: chord tones only, voicings, guide tones, next chord and the box', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);

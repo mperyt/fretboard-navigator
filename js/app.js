@@ -638,10 +638,11 @@ function drawNeck(st) {
     ss.slice()
       .reverse()
       .forEach(s => pts.push([xl(s), top(s) + SP], [xl(s), top(s)]));
-    return pts.map(p => p.join(',')).join(' ');
+    return pts;
   };
+  const ptsStr = pts => pts.map(p => p.join(',')).join(' ');
   if (BW) {
-    const pts = boxPts(BW);
+    const pts = ptsStr(boxPts(BW));
     if (pts)
       h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity=".16" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
   }
@@ -649,11 +650,38 @@ function drawNeck(st) {
   // Progression, CAGED shape or Triad with the box off: the boxes of the key that hold a whole voicing of the
   // current chord, so each voicing is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light
   // fill under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires.
+  // Where two outlines run along the same edge, the later one (drawn on top) is dashed with the earlier one's
+  // colour, so the shared edge shows both colours in turn.
+  const drawn = [];
   shownBoxes(st).forEach(w => {
-    const pts = boxPts(w);
-    if (!pts) return;
-    h += `<polygon class="boxfill" points="${pts}" fill="${SHAPECOL[w.shape]}" fill-opacity=".14"/>`;
-    boxAll += `<polygon class="boxall" data-shape="${w.shape}" points="${pts}" fill="none" stroke="${SHAPECOL[w.shape]}" stroke-opacity=".95" stroke-width="2.5" stroke-linejoin="miter"/>`;
+    const Q = boxPts(w);
+    if (!Q.length) return;
+    const pts = ptsStr(Q),
+      col = SHAPECOL[w.shape],
+      segs = Q.map((p, i) => [p, Q[(i + 1) % Q.length]]).filter(([a, b]) => a[0] !== b[0] || a[1] !== b[1]);
+    h += `<polygon class="boxfill" points="${pts}" fill="${col}" fill-opacity=".14"/>`;
+    boxAll += `<polygon class="boxall" data-shape="${w.shape}" points="${pts}" fill="none" stroke="${col}" stroke-opacity=".95" stroke-width="2.5" stroke-linejoin="miter"/>`;
+    drawn.forEach(o =>
+      segs.forEach(([a, b]) =>
+        o.segs.forEach(([c, d]) => {
+          // both horizontal on one line, or both vertical on one line: draw the part they share
+          const k =
+            a[1] === b[1] && c[1] === d[1] && a[1] === c[1]
+              ? 0
+              : a[0] === b[0] && c[0] === d[0] && a[0] === c[0]
+                ? 1
+                : -1;
+          if (k < 0) return;
+          const lo = Math.max(Math.min(a[k], b[k]), Math.min(c[k], d[k])),
+            hi = Math.min(Math.max(a[k], b[k]), Math.max(c[k], d[k]));
+          if (hi - lo < 1) return;
+          const q = a[1 - k],
+            [x1, y1, x2, y2] = k ? [q, lo, q, hi] : [lo, q, hi, q];
+          boxAll += `<line class="boxshare" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.col}" stroke-width="2.5" stroke-dasharray="6 6"/>`;
+        }),
+      ),
+    );
+    drawn.push({ segs, col });
   });
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
