@@ -606,12 +606,12 @@ function drawNeck(st) {
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
   const BW = boxOn(st) ? boxWin(st) : null,
     inBox = new Set();
-  if (BW) {
-    // One outline around the shape's notes: on each string a band from its lowest to its highest note, half a fret
-    // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
+  // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
+  // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
+  const boxPts = w => {
     const B = [];
-    boxNotes(st, m, BW).forEach(([s, f]) => {
-      inBox.add(s + '-' + f);
+    boxNotes(st, m, w).forEach(([s, f]) => {
+      if (w === BW) inBox.add(s + '-' + f);
       const b = B[s] || (B[s] = [f, f]);
       b[0] = Math.min(b[0], f);
       b[1] = Math.max(b[1], f);
@@ -625,9 +625,23 @@ function drawNeck(st) {
     ss.slice()
       .reverse()
       .forEach(s => pts.push([xl(s), top(s) + SP], [xl(s), top(s)]));
-    if (pts.length)
-      h += `<polygon id="boxshape" points="${pts.map(p => p.join(',')).join(' ')}" fill="#f5b83d" fill-opacity=".16" stroke="#f5b83d" stroke-width="2" stroke-linejoin="miter"/>`;
+    return pts.map(p => p.join(',')).join(' ');
+  };
+  if (BW) {
+    const pts = boxPts(BW);
+    if (pts)
+      h += `<polygon id="boxshape" points="${pts}" fill="#f5b83d" fill-opacity=".16" stroke="#f5b83d" stroke-width="2" stroke-linejoin="miter"/>`;
   }
+  let boxAll = '';
+  if (!BW && st.view === 'prog' && (st.pvoice === 'caged' || st.pvoice === 'triad'))
+    // Progression, CAGED shape or Triad with the box off: every box of the key outlined faintly, so each voicing is
+    // seen inside its box (every other one teal and dashed, where neighbours overlap); drawn over the frets and
+    // strings, as its edges lie on the fret wires
+    cagedWindows(st.t, st.sc).forEach((w, i) => {
+      const pts = boxPts(w);
+      if (pts)
+        boxAll += `<polygon class="boxall" points="${pts}" fill="${i % 2 ? '#7fd1c7' : '#f5b83d'}" fill-opacity=".07" stroke="${i % 2 ? '#7fd1c7' : '#f5b83d'}" stroke-opacity=".9" stroke-width="2.5" stroke-linejoin="miter"${i % 2 ? ' stroke-dasharray="7 5"' : ''}/>`;
+    });
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
   );
@@ -641,6 +655,7 @@ function drawNeck(st) {
   );
   for (let f = 0; f <= FMAX; f++)
     h += `<text x="${fx(f)}" y="${Y0 + 5 * SP + 40}" font-size="13" text-anchor="middle" fill="var(--mute)" font-weight="${[3, 5, 7, 9, 12, 15, 17, 19, 21].includes(f) ? 600 : 400}">${f}</text>`;
+  h += boxAll;
   const RP = st.view === 'run' ? runPath(st, m) : [],
     onP = new Set(RP.map(n => n[0] + '-' + n[1]));
   // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.

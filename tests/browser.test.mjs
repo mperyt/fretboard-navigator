@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import * as M from '../js/music.js';
 import {
   AUDIO_SPY,
   AUDIO_BLOCKED,
@@ -556,6 +557,7 @@ test('Diagonal run with the box on: the arrows only reach shapes that overlap th
   const before = await brightNotes(page);
   await page.click('#boxsw');
   assert.equal(await page.locator('#boxshape').count(), 1);
+  assert.equal(await page.locator('#neck .boxall').count(), 0, 'one box only when it is on');
   assert.deepEqual(await brightNotes(page), before, 'the run keeps its own highlighting');
   // the fret range of the run on screen, and the shapes the arrows reach
   const range = () =>
@@ -1186,11 +1188,15 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const tones = await dots();
   assert.ok(tones < scaleDots, `${tones} < ${scaleDots}`);
   assert.equal((await ringed()).length, tones, 'every note shown is a chord tone');
-  // CAGED shape: Dm7 as the A-form at fret 5 (x 5 7 5 6 5)
+  // CAGED shape, box off: every Dm7 shape across the neck, and every box of the key outlined faintly
   assert.ok(await page.isHidden('#pset'), 'no string set menu before Triad');
+  assert.equal(await page.locator('#neck .boxall').count(), 0, 'no box outlines with All chord tones');
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=caged]');
-  assert.deepEqual((await ringed()).sort(), ['0-5', '1-6', '2-5', '3-7', '4-5']);
+  const dm7 = [...new Set(M.cagedVoicings(M.parseChord('Dm7')).flatMap(x => x.n.map(n => n[0] + '-' + n[1])))];
+  assert.deepEqual((await ringed()).sort(), dm7.sort());
+  assert.ok(dm7.includes('0-5') && dm7.includes('3-7') && dm7.includes('5-10'), 'A-form at 5 and E-form at 10');
+  assert.equal(await page.locator('#neck .boxall').count(), M.cagedWindows(0, 'maj').length);
   // Triad on strings 2 to 4: every D F A triad along the neck, from D3 G2 B3 to D19 G19 B18
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=triad]');
@@ -1218,8 +1224,12 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=caged]');
   await page.keyboard.press('g');
-  assert.equal(await page.locator('#neck circle[stroke="#d58cff"]').count(), 2, 'F and C of Dm7');
-  assert.equal(await page.locator('#neck .gmove').count(), 1, 'C moves down to B; F stays');
+  const fc = dm7.filter(k => {
+    const [st, f] = k.split('-').map(Number);
+    return [5, 0].includes((M.OPEN[st] + f) % 12);
+  });
+  assert.equal(await page.locator('#neck circle[stroke="#d58cff"]').count(), fc.length, 'every F and C of Dm7');
+  assert.ok((await page.locator('#neck .gmove').count()) >= 1, 'C moves down to B; F stays');
   // N off: no next chord when nothing plays (it shows on the last beat only)
   assert.ok((await page.locator('#neck circle[stroke-dasharray="4 3"]').count()) > 0);
   await page.keyboard.press('n');

@@ -426,11 +426,20 @@ test('triad voicings: root, 3rd and 5th once each on three adjacent strings', ()
   assert.deepEqual(F.triadVoicings(chord('E5'), 0), [], 'a power chord has no triad');
 });
 
-test('progression voicings: nearest the chord before, inside the box when it is on', () => {
+test('progression voicings: every one across the neck, inside the box when it is on', () => {
   const ev = F.parseChart('Dm7 | G7 | Cmaj7', 4).events;
-  // box off: the first chord nearest the nut, then each chord nearest the one before
-  assert.deepEqual(F.progVoicings(ev, { pvoice: 'caged' }, null).map(voice), [
-    'A5 D7 G5 B6 e5',
+  // box off: every CAGED shape of each chord, all along the neck
+  const cv = F.progVoicings(ev, { pvoice: 'caged' }, null);
+  ev.forEach(({ c }, i) =>
+    assert.deepEqual(
+      cv[i],
+      F.cagedVoicings(c).flatMap(x => x.n),
+    ),
+  );
+  // box on (C major, A shape, frets 2 to 5): the CAGED shapes inside the box only
+  const abox = F.cagedWindows(0, 'maj').find(w => w.shape === 'A' && w.lo === 2);
+  assert.deepEqual(F.progVoicings(ev, { pvoice: 'caged' }, abox).map(voice), [
+    'A5 D7 G5 B6 e5', // no Dm7 shape fits frets 2 to 5: the one with the fewest notes outside
     'E3 A5 D3 G4 B3 e3',
     'A3 D5 G4 B5 e3',
   ]);
@@ -460,7 +469,8 @@ test('progression voicings: nearest the chord before, inside the box when it is 
 
 test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next chord, common tones stay', () => {
   const ev = F.parseChart('Dm7 | G7 | Cmaj7', 4).events,
-    v = F.progVoicings(ev, { pvoice: 'caged' }, null);
+    shape = (c, sh, lo) => F.cagedVoicings(c).find(x => x.shape === sh && Math.min(...x.n.map(n => n[1])) === lo).n,
+    v = [shape(ev[0].c, 'A', 5), shape(ev[1].c, 'E', 3), shape(ev[2].c, 'A', 3)];
   // Dm7 (x5756 5) to G7 (353433): C on the G string goes down to B; F stays (it is the 7th of G7)
   assert.deepEqual(F.guideMoves(ev[0].c, ev[1].c, v[0], v[1], false), [[2, 5, 2, 4]]);
   // G7 to Cmaj7: B stays (7th of Cmaj7), F goes down to E
