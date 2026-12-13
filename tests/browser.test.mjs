@@ -1337,6 +1337,11 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true');
   assert.equal(await page.locator('#boxshape').count(), 1);
   assert.ok(await page.isVisible('#cgnav'));
+  // the legend names the key's box, apart from the chord's forms
+  const bshape = await page.getAttribute('#boxshape', 'stroke');
+  assert.equal(await page.locator('#legend .legbox').count(), 1);
+  assert.match(await page.textContent('#legend .legbox'), /^[CAGED] box$/);
+  assert.match(await page.getAttribute('#legend .legbox .lbox', 'style'), new RegExp('border-color: ?' + bshape, 'i'));
   // the settings are saved
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
   assert.deepEqual(

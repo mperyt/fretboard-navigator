@@ -1191,6 +1191,11 @@ function ui() {
       )
       .join('')}`;
   else if (st.chord >= 0) lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
+  // with the box on: the key's box shown, in its colour, so it is told apart from a chord's form
+  if (boxOn(st) && !(st.view === 'run' && picking)) {
+    const k = boxWin(st).shape;
+    lh += `<span class="legbox"><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`;
+  }
   $('legend').innerHTML = lh;
   const idx = m.s.idx;
   $('deg').innerHTML =
