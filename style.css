@@ -377,24 +377,19 @@ input[type='range'] {
   color: var(--ink);
   font-weight: 600;
 }
-/* the shortcut list and tune buttons sit at the right end */
+/* the shortcut list button sits at the right end */
 .tb-keys {
   margin-left: auto;
 }
-#setupbtn[aria-expanded='true'] {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
-}
-/* the notes-per-string chip (Free run style) */
-#nps {
+/* the menu chips of the run style: notes on each root's string (Octave diagonal), notes per string (Free) */
+#nps,
+#b3 {
   margin-left: 4px;
 }
 /* no keyboard on a touch screen, nor room on a phone-wide window: no shortcut list button (? still opens it) */
 @media (hover: none) and (pointer: coarse), (max-width: 500px) {
   .tb-keys {
     display: none !important;
-  }
-  .tb-setup {
-    margin-left: auto;
   }
 }
 /* narrow: icons only, the shape as a short name */
@@ -440,9 +435,6 @@ input[type='range'] {
   .tb-cg {
     display: contents;
   }
-  .tb-setup #setupbtn {
-    margin-left: auto;
-  }
   .tb-tempo input[type='range'] {
     width: 80px;
   }
@@ -450,65 +442,7 @@ input[type='range'] {
     min-width: 46px;
   }
 }
-/* ---------- Setup panel under the toolbar (Material expansion panel) ---------- */
-/* How the current exercise is built. The height animates through the grid rows (0fr closed, 1fr open) when the
-   tune button is pressed (class anim), not when the page loads or the view changes; the global reduced-motion rule
-   turns the animation off. The content is clipped while it moves, then (class idle) menus may overflow it. */
-.setup {
-  display: grid;
-  grid-template-rows: 0fr;
-  margin: 0 max(4vw, 16px);
-}
-.setup.anim {
-  transition: grid-template-rows 0.25s cubic-bezier(0.2, 0, 0, 1);
-}
-.setup.open {
-  grid-template-rows: 1fr;
-}
-.setup[hidden] {
-  display: none;
-}
-.setup-clip {
-  overflow: hidden;
-  min-height: 0;
-}
-.setup.open.idle .setup-clip {
-  overflow: visible;
-}
-.setup-in {
-  margin-top: 6px;
-  padding: 2px 16px 14px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-}
-.setup:not(.open) .setup-in {
-  visibility: hidden;
-}
-.setup.anim:not(.open) .setup-in {
-  transition: visibility 0s 0.25s;
-}
-.setup .ctl {
-  margin-top: 10px;
-}
-.grp-chain {
-  flex-basis: 100%;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-@media (max-width: 500px) {
-  .setup-in {
-    padding: 2px 12px 12px;
-  }
-  .setup .ctl {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .setup .ctl > .grp {
-    flex-basis: auto !important;
-  }
-}
-
-/* ---------- Building blocks (js/ui-kit.js): menu and chip ---------- */
+/* ---------- Building blocks (js/ui-kit.js): menu ---------- */
 .mk-menu {
   position: relative;
   display: inline-block;
@@ -604,53 +538,6 @@ input[type='range'] {
 .mk-list [role='option']:focus {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--focus);
-}
-/* chip: a pill 44 px tall with an optional leading icon and a trailing remove button */
-.mk-chip {
-  display: inline-flex;
-  align-items: stretch;
-  min-height: 44px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--panel);
-  overflow: hidden;
-}
-.mk-chip.on {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
-}
-.mk-chip button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 42px;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-  font-size: 15px;
-}
-.mk-chip-b {
-  padding: 0 12px 0 14px;
-  white-space: nowrap;
-}
-.mk-chip-b .ic {
-  width: 18px;
-  height: 18px;
-}
-.mk-chip-x {
-  padding: 0 10px 0 4px;
-  color: var(--mute) !important;
-}
-.mk-chip-x .ic {
-  width: 18px;
-  height: 18px;
-}
-.mk-chip button:hover {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-}
-.mk-chip button:focus-visible {
-  outline-offset: -2px;
 }
 /* a menu button drawn as a chip (in the toolbar) */
 .mk-mbtn.mk-chipbtn {
@@ -888,34 +775,6 @@ kbd {
   font-size: 14px;
   line-height: 1.45;
   pointer-events: none;
-}
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-.chips .arr {
-  font-weight: 700;
-}
-.clearwrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-#cclear.armed {
-  background: #c0392b;
-  color: #fff;
-}
-.armtxt {
-  font-size: 14px;
-  color: #c0392b;
-}
-.empty {
-  color: var(--mute);
-  font-size: 15px;
-  margin: 4px 0 0;
-  max-width: 70ch;
 }
 .lsw {
   display: inline-block;

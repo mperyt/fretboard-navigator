@@ -30,7 +30,7 @@ import {
 import { STR } from './strings.js';
 import { pluck, clickAt, backAt, startScheduler, setOnBlocked } from './audio.js';
 import { icon } from './icons.js';
-import { menu, chip } from './ui-kit.js';
+import { menu } from './ui-kit.js';
 globalThis.__fn = {
   SC,
   cagedWindows,
@@ -68,9 +68,7 @@ const DEF = {
   rstyle: 'oct',
   b3: 'root',
   rdir: 'up',
-  setup: {}, // the setup panel, open or closed per view: { run: false } closes it in Diagonal run (missing = open)
   loop: false,
-  chain: [],
   chart: CANON,
   bpb: 4,
   pbpm: 90,
@@ -84,6 +82,8 @@ try {
   const s = JSON.parse(localStorage.getItem('fretnav.v1') || 'null');
   if (s) st = Object.assign(st, s);
   delete st.add; // the Added notes switch is gone: older saved states may still hold add: false
+  delete st.chain; // the run chain is gone (December 2026): saved chains are dropped
+  delete st.setup; // the setup panel (only in a preview, December 2026) is gone
 } catch (e) {}
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
@@ -346,11 +346,6 @@ function progStop() {
   markStrip();
   draw();
 }
-let chainOv = null,
-  hint = null,
-  mode = '',
-  curCi = -1,
-  clearArmed = null;
 const pitch = n => OPEN[n[0]] + n[1];
 function stop() {
   if (R) {
@@ -360,12 +355,7 @@ function stop() {
   }
   playing = false;
   cur = null;
-  chainOv = null;
-  hint = null;
-  mode = '';
-  curCi = -1;
   syncPlay();
-  markChain();
 }
 // The toolbar's Play button: play_arrow, or stop while something plays in this view.
 function syncPlay() {
@@ -378,15 +368,9 @@ function syncPlay() {
   }
   b.setAttribute('aria-label', L(k));
   b.dataset.tip = L('kt', { t: L(k), k: L('k_space') });
-  // Play chain: a toggle, on while the chain plays
-  const c = $('cplay'),
-    con = playing && mode === 'chain';
-  c.setAttribute('aria-pressed', String(con));
-  c.setAttribute('aria-label', L(con ? 'stopchain' : 'playchain'));
-  c.dataset.tip = L('kt', { t: L(con ? 'stopchain' : 'playchain'), k: 'C' });
 }
-// Runs, one string, box and chain: one scheduler event per eighth note at st.bpm.
-function startSteps(steps, md) {
+// Runs, one string and box: one scheduler event per eighth note at st.bpm.
+function startSteps(steps) {
   // a loop restarts after the first note when the sequence ends on the note it started on
   const loopFrom = steps.length > 1 && pitch(steps[0].n) === pitch(steps[steps.length - 1].n) ? 1 : 0;
   R = { steps, loopFrom, i: 0, shown: -1 };
@@ -404,7 +388,6 @@ function startSteps(steps, md) {
     return;
   }
   playing = true;
-  mode = md;
   syncPlay();
 }
 function runStep(time) {
@@ -420,12 +403,6 @@ function runShow(x, now, t) {
   if (t === R.shown) return;
   R.shown = t;
   cur = x.n;
-  chainOv = x.ov || null;
-  hint = x.hint || null;
-  if (mode === 'chain' && x.ci !== curCi) {
-    curCi = x.ci;
-    markChain();
-  }
   draw();
 }
 function play() {
@@ -436,103 +413,11 @@ function play() {
   }
   const q = seqFor(st, model(st));
   if (!q.length) return;
-  startSteps(
-    q.map(n => ({ n })),
-    'single',
-  );
+  startSteps(q.map(n => ({ n })));
 }
-function itemState(it) {
-  const S = Object.assign({}, st, {
-    t: it.t,
-    sc: it.sc,
-    rdir: it.rdir,
-    rstyle: it.rstyle,
-    b3: it.b3,
-    nps: it.nps,
-    view: 'run',
-  });
-  const i = startOpts(S).findIndex(o => o[0] === it.ss && o[1] === it.sf);
-  S.start = i < 0 ? 0 : i;
-  return S;
-}
-function playChain() {
-  if (playing) {
-    stop();
-    draw();
-    return;
-  }
-  const steps = [];
-  let lastP = null;
-  st.chain.forEach((it, ci) => {
-    const S = itemState(it),
-      r = runPath(S, model(S)),
-      ov = { t: S.t, sc: S.sc, rdir: S.rdir, rstyle: S.rstyle, b3: S.b3, nps: S.nps, start: S.start, view: 'run' };
-    r.forEach((n, j) => {
-      if (j === 0 && lastP === pitch(n)) return;
-      steps.push({ n, ov, ci });
-    });
-    if (r.length) lastP = pitch(r[r.length - 1]);
-  });
-  if (!steps.length) return;
-  for (let i = 0; i < steps.length; i++) {
-    let j = i;
-    while (j < steps.length && steps[j].ci === steps[i].ci) j++;
-    const nx = j < steps.length ? steps[j] : st.loop ? steps[0] : null;
-    if (nx && nx.ci !== steps[i].ci && j - i <= 3) steps[i].hint = nx.n;
-  }
-  startSteps(steps, 'chain');
-}
-// The chain in the setup panel: one chip per run (number, direction, start), each with a remove button, then a
-// Clear all button. The hint text shows only while the chain is empty.
-function renderChain() {
-  const el = $('chain');
-  if (!st.chain.length) {
-    el.innerHTML = `<p class="empty">${esc(L('chainempty'))}</p>`;
-    return;
-  }
-  el.innerHTML =
-    st.chain
-      .map((it, i) => {
-        const S = itemState(it),
-          nm = pretty(model(S).names[0]),
-          up = it.rdir !== 'down';
-        const lab = L('chip', {
-          i: `<b>${i + 1}</b>`,
-          n: esc(nm),
-          arrow: `<b class="arr" style="color:${up ? LUP : LDN}">${up ? '↑' : '↓'}</b>`,
-          s: it.ss + 1,
-          f: it.sf,
-        });
-        const desc = L('chipdesc', {
-          i: i + 1,
-          n: nm,
-          sc: L('scs_' + it.sc),
-          d: L(up ? 'up' : 'down').toLowerCase(),
-          s: it.ss + 1,
-          f: it.sf,
-          style: L(it.rstyle === 'oct' ? 'st_oct' : 'st_free'),
-        });
-        return chip({
-          label: lab,
-          tip: desc + ' ' + L('chiptip'),
-          name: desc,
-          remove: L('rmrun', { i: i + 1 }),
-          attrs: `data-ci="${i}"`,
-        });
-      })
-      .join('') +
-    `<span class="clearwrap"><button type="button" class="tb-btn${clearArmed ? ' armed' : ''}" id="cclear" aria-label="${esc(L(clearArmed ? 'clearagain' : 'clearall'))}" data-tip="${esc(L(clearArmed ? 'clearagain' : 'clearall'))}">${icon('clear_all')}</button>${clearArmed ? `<span class="armtxt" role="status">${esc(L('clearagain'))}</span>` : ''}</span>`;
-  markChain();
-}
-function markChain() {
-  document
-    .querySelectorAll('#chain .mk-chip')
-    .forEach(c => c.classList.toggle('on', mode === 'chain' && +c.dataset.ci === curCi));
-}
-const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox && mode !== 'chain');
-// Redraws the neck. During chain playback, the run being played has its own key, scale and run settings (chainOv).
+const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox);
 function draw() {
-  drawNeck(chainOv ? Object.assign({}, st, chainOv) : st);
+  drawNeck(st);
 }
 // Draws the neck for the state passed in, which hides the app state of the same name.
 function drawNeck(st) {
@@ -544,8 +429,7 @@ function drawNeck(st) {
   const fx = f => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FW),
     sy = s => Y0 + s * SP;
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
-  // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline,
-  // and it is hidden during chain playback (the run changes under it).
+  // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
   const BW = boxOn(st) ? boxWin(st) : null,
     inBox = new Set();
   if (BW) {
@@ -586,8 +470,7 @@ function drawNeck(st) {
   const RP = st.view === 'run' ? runPath(st, m) : [],
     onP = new Set(RP.map(n => n[0] + '-' + n[1]));
   // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.
-  const PK =
-    picking && st.view === 'run' && !chainOv ? new Map(startOpts(st).map((o, i) => [o[0] + '-' + o[1], i])) : null;
+  const PK = picking && st.view === 'run' ? new Map(startOpts(st).map((o, i) => [o[0] + '-' + o[1], i])) : null;
   if (RP.length) {
     if (PK) h += '<g opacity=".3">';
     for (let i = 1; i < RP.length; i++) {
@@ -637,15 +520,14 @@ function drawNeck(st) {
       if (inC) h += ring(s, f, pv && pc === ch.pcs[0] ? 4.5 : 2.5, false);
       h += `<circle cx="${fx(f)}" cy="${sy(s)}" r="13" fill="${c[0]}"/><text x="${fx(f)}" y="${sy(s) + 4.5}" font-size="${lab.length >= 4 ? 10 : lab.length === 3 ? 11.5 : 13}" font-weight="600" text-anchor="middle" fill="${c[1]}" style="pointer-events:none">${lab}</text></g>`;
     }
-  if (hint)
-    h += `<circle cx="${fx(hint[1])}" cy="${sy(hint[0])}" r="19" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="4 3"/>`;
   if (cur) h += `<circle cx="${fx(cur[1])}" cy="${sy(cur[0])}" r="18" fill="none" stroke="#ffffff" stroke-width="3"/>`;
   $('neck').innerHTML = h;
 }
 // The toolbar above the neck: each control shows only in the views named in its data-for; data-mapbox controls
 // (Neck map playback) need the box on in Neck map, data-boxon ones (shape navigation) need the box on. A group
 // with nothing shown is hidden, so the dividers stay between visible groups only. data-free controls (notes per
-// string) show only with the Free run style. The tune button shows in the views that have a setup panel.
+// string) show only with the Free run style, data-oct ones (notes on each root's string) only with the Octave
+// diagonal style in a pentatonic scale, the only runs they change.
 function toolbar(bon) {
   const tb = $('tbar');
   tb.querySelectorAll('[data-for]').forEach(el => {
@@ -653,7 +535,8 @@ function toolbar(bon) {
       !el.dataset.for.split(' ').includes(st.view) ||
       ('mapbox' in el.dataset && st.view === 'map' && !st.mbox) ||
       ('boxon' in el.dataset && !bon) ||
-      ('free' in el.dataset && st.rstyle !== 'free');
+      ('free' in el.dataset && st.rstyle !== 'free') ||
+      ('oct' in el.dataset && (st.rstyle !== 'oct' || model(st).s.idx.length === 7));
   });
   tb.querySelectorAll('.tb-g').forEach(g => (g.hidden = ![...g.querySelectorAll('[data-for]')].some(el => !el.hidden)));
   const tog = (id, on, k, key, tip) => {
@@ -664,14 +547,6 @@ function toolbar(bon) {
   };
   tog('loop', st.loop, 'loop', 'L');
   tog('pick', picking, 'pick', 'S');
-  const btn = (id, k, key) => {
-    $(id).setAttribute('aria-label', L(k));
-    $(id).dataset.tip = L('kt', { t: L(k), k: key });
-  };
-  btn('cadd', 'addrun', 'A');
-  $('cplay').disabled = !st.chain.length;
-  btn('setupbtn', 'setup', 'T');
-  $('setupbtn').setAttribute('aria-expanded', String(setupOpen()));
   tog('pclick', st.pclick, 'click', '', 't_click');
   tog('pback', st.pback, 'backing', '', 't_back');
   $('bpmwrap').dataset.tip = L('kt', { t: L('t_tempo8'), k: '↑ ↓' });
@@ -688,9 +563,6 @@ function toolbar(bon) {
     [kbd('D'), 'ks_deg'],
     [kbd('1') + ' … ' + kbd('6'), 'ks_str'],
     [kbd('S'), 'ks_pick'],
-    [kbd('A'), 'ks_add'],
-    [kbd('C'), 'ks_chain'],
-    [kbd('T'), 'ks_setup'],
     [kbd('?'), 'ks_help'],
     [kbd('Esc'), 'ks_esc'],
   ]
@@ -776,22 +648,26 @@ function ui() {
     chip: true,
     onSelect: v => set({ nps: v }),
   });
-  $('b3lab').textContent = L(st.rdir === 'down' ? 'b3dn' : 'b3up');
-  const ex = a => a.map(pretty).join(' ');
-  seg(
-    'b3',
-    st.rdir === 'down'
-      ? [
-          ['root', L('b3_root_dn'), L('t_b3_root_dn', { a: ex(['A', 'G', 'E']), b: ex(['D', 'C']) })],
-          ['next', L('b3_next_dn'), L('t_b3_next_dn', { a: ex(['A', 'G']), b: ex(['E', 'D', 'C']) })],
-        ]
-      : [
-          ['root', L('b3_root_up'), L('t_b3_root_up')],
-          ['next', L('b3_next_up'), L('t_b3_next_up')],
-        ],
-    st.b3,
-    v => set({ b3: v }),
-  );
+  // Notes on each root's string (Octave diagonal, pentatonics): a chip in the toolbar that opens a menu
+  const ex = a => a.map(pretty).join(' '),
+    dn = st.rdir === 'down',
+    b3tip = {
+      root: dn ? L('t_b3_root_dn', { a: ex(['A', 'G', 'E']), b: ex(['D', 'C']) }) : L('t_b3_root_up'),
+      next: dn ? L('t_b3_next_dn', { a: ex(['A', 'G']), b: ex(['E', 'D', 'C']) }) : L('t_b3_next_up'),
+    },
+    b3k = (st.b3 === 'next' ? 'next' : 'root') + (dn ? '_dn' : '_up');
+  menu($('b3'), {
+    items: [
+      ['root', L(dn ? 'b3_root_dn' : 'b3_root_up')],
+      ['next', L(dn ? 'b3_next_dn' : 'b3_next_up')],
+    ],
+    value: st.b3,
+    text: L('b3c_' + b3k),
+    label: L(dn ? 'b3dn' : 'b3up'),
+    tip: L(dn ? 't_b3_dn' : 't_b3_up') + ' ' + b3tip[st.b3 === 'next' ? 'next' : 'root'],
+    chip: true,
+    onSelect: v => set({ b3: v }),
+  });
   seg(
     'rdir',
     [
@@ -852,14 +728,7 @@ function ui() {
     st.dir,
     v => set({ dir: v }),
   );
-  const so = startOpts(st);
-  if (st.start >= so.length) st.start = 0;
-  menu($('start'), {
-    items: so.map((o, i) => [i, L('startopt', { n: pretty(m.names[0]), s: o[0] + 1, f: o[1] })]),
-    value: st.start,
-    label: L('start'),
-    onSelect: v => set({ start: +v }),
-  });
+  if (st.start >= startOpts(st).length) st.start = 0;
   // The box overlay: one switch per view (st.mbox, st.rbox), one shape for both (st.cg). In Diagonal run only the
   // shapes that overlap the run are allowed: when the run changes, the shape moves to the nearest allowed one.
   const bon = st.view === 'run' ? st.rbox : st.mbox,
@@ -893,10 +762,8 @@ function ui() {
   document.querySelectorAll('#ctx [data-for]').forEach(g => {
     g.style.display = g.dataset.for.split(' ').includes(st.view) ? '' : 'none';
   });
-  if (st.rstyle !== 'oct' || seven) $('b3wrap').style.display = 'none';
-  // The setup panel under the toolbar is hidden when the view has nothing in it (Neck map, One string).
-  $('setup').hidden = ![...document.querySelectorAll('#ctx [data-for]')].some(g => g.style.display !== 'none');
-  setupShow(false);
+  // The panel below the neck is hidden when the view has nothing in it (all but Progression).
+  $('ctxband').hidden = ![...document.querySelectorAll('#ctx [data-for]')].some(g => g.style.display !== 'none');
   toolbar(bon);
   applyStatic();
   if (!P) $('pstat').textContent = L('pstat_idle');
@@ -905,12 +772,8 @@ function ui() {
     view: st.view === 'run' ? H('runview') : H(st.view),
     scale: pretty(m.names[0]) + ' ' + L('scl_' + st.sc) + ': ' + m.s.idx.map(i => prettyD(m.dn[i])).join(' ') + '.',
     nn: L('t_nn'),
-    start: L(st.rdir === 'down' ? 't_start_dn' : 't_start_up') + ' ' + L('t_start_pick'),
-    b3: L(st.rdir === 'down' ? 't_b3_dn' : 't_b3_up'),
     chart: L('t_chart'),
-    chain: L('t_chain'),
   };
-  renderChain();
   Object.entries(TT).forEach(([k, t]) => {
     const el = $('tip-' + k);
     if (el) el.dataset.tip = t;
@@ -947,33 +810,6 @@ function ui() {
     st.chord >= 0 ? m.chords[st.chord].name + ': ' + m.chords[st.chord].notes.join('  ') : '';
   draw();
 }
-// The setup panel under the toolbar (a Material expansion panel): open or closed per view, remembered in st.setup.
-// The height animates (CSS grid rows); while it moves, the content is clipped, then menus may overflow it.
-const setupOpen = () => !st.setup || st.setup[st.view] !== false;
-let setupTimer = null;
-function setupShow(animate) {
-  const el = $('setup'),
-    on = setupOpen();
-  if (el.classList.contains('open') === on) return;
-  clearTimeout(setupTimer);
-  const anim = animate && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.classList.toggle('anim', anim);
-  el.classList.toggle('open', on);
-  el.classList.remove('idle');
-  el.querySelector('.setup-clip').inert = !on;
-  const end = () => {
-    el.classList.remove('anim');
-    if (on) el.classList.add('idle');
-  };
-  if (anim) setupTimer = setTimeout(end, 260);
-  else end();
-}
-$('setupbtn').onclick = () => {
-  st.setup = Object.assign({}, st.setup, { [st.view]: !setupOpen() });
-  save();
-  setupShow(true);
-  $('setupbtn').setAttribute('aria-expanded', String(setupOpen()));
-};
 // Pick mode: the pin button (S) highlights the roots that can start the run; a click on one sets the start.
 // Esc or the pin button cancels. Any other change (set()) ends it too.
 let picking = false;
@@ -1017,68 +853,12 @@ $('bpm').oninput = e => {
   save();
 };
 $('play').onclick = () => (st.view === 'prog' ? progPlay() : play());
-$('cplay').onclick = playChain;
 // Loop, Click and Backing change the setting without stopping what plays.
 $('loop').onclick = () => {
   st.loop = !st.loop;
   save();
   toolbar(st.view === 'run' ? st.rbox : st.mbox);
 };
-$('cadd').onclick = () => {
-  const so = startOpts(st),
-    s0 = so[Math.min(st.start, so.length - 1)];
-  if (!s0 || !runPath(st, model(st)).length) return;
-  set({
-    chain: st.chain.concat([
-      { t: st.t, sc: st.sc, rdir: st.rdir, rstyle: st.rstyle, b3: st.b3, nps: st.nps, ss: s0[0], sf: s0[1] },
-    ]),
-  });
-};
-// Clear all asks twice: the first click arms it for 3 s and says so.
-function clearChain() {
-  if (!st.chain.length) return;
-  if (clearArmed) {
-    clearTimeout(clearArmed);
-    clearArmed = null;
-    set({ chain: [] });
-    return;
-  }
-  clearArmed = setTimeout(() => {
-    clearArmed = null;
-    renderChain();
-  }, 3000);
-  renderChain();
-  $('cclear').focus();
-}
-$('chain').addEventListener('click', e => {
-  const c = e.target.closest('[data-ci]'),
-    rm = e.target.closest('.mk-chip-x'),
-    ld = e.target.closest('.mk-chip-b');
-  if (e.target.closest('#cclear')) clearChain();
-  else if (c && rm) {
-    const ch = st.chain.slice(),
-      i = +c.dataset.ci;
-    ch.splice(i, 1);
-    set({ chain: ch });
-    // keep the keyboard focus in the row: on the next chip, or the one before, or Clear all
-    const n = document.querySelectorAll('#chain .mk-chip-b');
-    if (n.length) n[Math.min(i, n.length - 1)].focus();
-  } else if (c && ld) {
-    const it = st.chain[+c.dataset.ci],
-      S = itemState(it);
-    set({
-      t: S.t,
-      sc: S.sc,
-      rdir: S.rdir,
-      rstyle: S.rstyle,
-      b3: S.b3,
-      nps: S.nps,
-      start: S.start,
-      view: 'run',
-      chord: -1,
-    });
-  }
-});
 {
   const box = $('tipbox');
   let tipEl = null;
@@ -1270,9 +1050,6 @@ document.addEventListener('keydown', e => {
   else if (k === 'l' || k === 'L') el = $('loop');
   else if (k === 'd' || k === 'D') el = $('degsw');
   else if (k === 's' || k === 'S') el = $('pick');
-  else if (k === 'a' || k === 'A') el = $('cadd');
-  else if (k === 'c' || k === 'C') el = $('cplay');
-  else if (k === 't' || k === 'T') el = $('setupbtn');
   else if (k === '?') {
     e.preventDefault();
     openKeys();

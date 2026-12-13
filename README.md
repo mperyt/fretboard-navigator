@@ -1,6 +1,6 @@
 # Neckster
 
-Scales, diagonal runs, run chains and chord progressions on the guitar neck. English and French, letter or solfège note names. Works offline once opened, and can be installed as an app on Windows, macOS, Linux, Android, iPhone and iPad.
+Scales, diagonal runs and chord progressions on the guitar neck. English and French, letter or solfège note names. Works offline once opened, and can be installed as an app on Windows, macOS, Linux, Android, iPhone and iPad.
 
 ## Files
 
@@ -8,7 +8,7 @@ Scales, diagonal runs, run chains and chord progressions on the guitar neck. Eng
 |---|---|
 | `index.html` | The page |
 | `style.css` | Styles |
-| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), toolbar icons (`icons.js`), menu and chip controls (`ui-kit.js`), page (`app.js`) |
+| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), toolbar icons (`icons.js`), menu control (`ui-kit.js`), page (`app.js`) |
 | `manifest.webmanifest` | Name, colours and icons used when the app is installed |
 | `sw.js` | Service worker: offline use and updates |
 | `icons/` | App icons (192 and 512 px, maskable version, Apple touch icon) |
@@ -31,9 +31,6 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | D | Degrees on or off |
 | 1 … 6 | Choose the string (One string) |
 | S | Pick the run start on the neck (Diagonal run); Esc cancels |
-| A | Add this run to the chain (Diagonal run) |
-| C | Play or stop the chain (Diagonal run) |
-| T | Open or close the setup panel (Diagonal run, Progression) |
 | ? | Show the list of shortcuts; Esc closes it |
 
 A key works only when its control is shown in the current view. Keys are ignored while you type in a text field (such as the chord chart) or move in an open menu, and when Ctrl, Cmd, Alt or Meta is held. When a button or slider has the focus, Space and the arrow keys keep their usual job for it.
@@ -71,7 +68,7 @@ Firefox on desktop has no install option, but the page works normally in a tab.
 
 If you ever change the icons or `manifest.webmanifest`, also change `CACHE = 'neckster-v7'` in `sw.js` to `neckster-v8` (and so on), so the old cached files are cleared.
 
-Settings, presets and run chains are stored in each browser. They are not shared between devices or people.
+Settings and presets are stored in each browser. They are not shared between devices or people.
 
 ---
 

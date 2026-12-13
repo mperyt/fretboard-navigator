@@ -584,22 +584,6 @@ test('turning the box on in Diagonal run picks the shape nearest the nut going u
   await ctx.close();
 });
 
-test('during chain playback the box is hidden, and it comes back when playback stops', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await openPage(ctx);
-  await page.click('#view button[data-v=run]');
-  await page.click('#boxsw');
-  await page.click('#cadd');
-  assert.equal(await page.locator('#boxshape').count(), 1);
-  await page.click('#cplay');
-  await page.waitForFunction(() => window.__notes.length >= 2);
-  assert.equal(await page.locator('#boxshape').count(), 0, 'hidden while the chain plays');
-  await page.click('#cplay');
-  assert.equal(await page.locator('#boxshape').count(), 1, 'back after Stop');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
 test('a saved state from the old Box view opens Neck map with the box on, on the same shape', async () => {
   const ctx = await browser.newContext();
   await ctx.addInitScript(() => {
@@ -617,6 +601,30 @@ test('a saved state from the old Box view opens Neck map with the box on, on the
   assert.equal(await page.isVisible('#play'), true);
   await page.click('#view button[data-v=run]');
   assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'false', 'Diagonal run keeps the box off');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('an older saved state with a run chain still loads, and the chain is dropped', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      const it = { t: 9, sc: 'maj', rdir: 'up', rstyle: 'oct', b3: 'root', nps: 'auto', ss: 5, sf: 5 };
+      localStorage.setItem(
+        'fretnav.v1',
+        JSON.stringify({ t: 2, view: 'run', rdir: 'down', chain: [it, it], setup: { run: false } }),
+      );
+    }
+  });
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await page.getAttribute('#tonic button[data-v="2"]', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#rdir button[data-v=down]', 'aria-pressed'), 'true');
+  assert.equal(await page.locator('#chain, #cadd, #cplay, #setup, #setupbtn').count(), 0);
+  await page.click('#view button[data-v=map]');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
+  assert.equal('chain' in s, false, 'saved chain removed');
+  assert.equal('setup' in s, false);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -688,36 +696,9 @@ test('tooltips show on hover', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');
-  await page.hover('#tip-start');
+  await page.hover('#tip-view');
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('tipbox')).display), 'block');
   assert.ok((await page.innerText('#tipbox')).length > 40);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('chain of an up run and a down run loops without repeating the joining notes', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await openPage(ctx);
-  await page.click('#view button[data-v=run]');
-  await page.click('#scale button[data-v=mpent]');
-  await page.click('#rdir button[data-v=up]');
-  await chooseStart(page, 0);
-  await page.click('#b3 button[data-v=next]');
-  await page.click('#cadd');
-  await page.click('#rdir button[data-v=down]'); // starts where the up run ended
-  await page.click('#cadd');
-  assert.equal(await page.locator('#chain .mk-chip').count(), 2);
-  await page.fill('#bpm', '200');
-  await page.dispatchEvent('#bpm', 'input');
-  await page.click('#loop');
-  await page.click('#cplay');
-  await page.waitForFunction(() => window.__notes.length >= 36, null, { timeout: 15000 });
-  await page.click('#cplay');
-  const n = await page.evaluate(() => window.__notes.slice(0, 36));
-  // A2 up to A5 (16 notes), down to A2 (15 more, top A not repeated), then up again from C3 (A2 not repeated)
-  assert.deepEqual(n.slice(0, 16), [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81]);
-  assert.deepEqual(n.slice(16, 31), [79, 76, 74, 72, 69, 67, 64, 62, 60, 57, 55, 52, 50, 48, 45]);
-  assert.equal(n[31], 48);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -917,33 +898,6 @@ test('when the browser never answers the request to start audio, playback stops 
   await ctx.close();
 });
 
-test('during chain playback the neck shows the key of the run being played, then returns to the chosen key', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await openPage(ctx);
-  // pitch classes of the red root dots on the neck
-  const roots = () =>
-    page.evaluate(() => [
-      ...new Set(
-        [...document.querySelectorAll('#neck g[data-s]')]
-          .filter(g => g.querySelector('circle[fill="#e5484d"]'))
-          .map(g => ([64, 59, 55, 50, 45, 40][+g.dataset.s] + +g.dataset.f) % 12),
-      ),
-    ]);
-  await page.click('#view button[data-v=run]');
-  await page.click('#tonic button[data-v="9"]'); // A
-  await page.click('#cadd');
-  await page.click('#tonic button[data-v="0"]'); // then switch the app to C
-  assert.deepEqual(await roots(), [0]);
-  await page.click('#cplay');
-  await page.waitForFunction(() => window.__notes.length >= 3);
-  assert.deepEqual(await roots(), [9], 'roots of the chained A run while it plays');
-  await page.click('#cplay');
-  assert.deepEqual(await roots(), [0], 'back to C after Stop');
-  assert.equal(await page.getAttribute('#tonic button[data-v="0"]', 'aria-pressed'), 'true');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
 test('progression view counts in and follows the chords', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -1003,11 +957,9 @@ const TOOLS = [
   'pclick',
   'pback',
   'rstyle',
+  'b3',
   'nps',
   'pick',
-  'cplay',
-  'cadd',
-  'setupbtn',
 ];
 const shownTools = page =>
   page.evaluate(ids => ids.filter(id => document.getElementById(id).getClientRects().length > 0), TOOLS);
@@ -1021,23 +973,9 @@ test('the toolbar shows only the tools of the current view', async () => {
     map: ['boxsw'],
     mapbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'dir', 'play', 'loop', 'bpm'],
     one: ['str', 'dir', 'play', 'loop', 'bpm'],
-    run: ['boxsw', 'rdir', 'play', 'loop', 'bpm', 'rstyle', 'pick', 'cplay', 'cadd', 'setupbtn'],
-    runbox: [
-      'boxsw',
-      'cgprev',
-      'cgname',
-      'cgnext',
-      'rdir',
-      'play',
-      'loop',
-      'bpm',
-      'rstyle',
-      'pick',
-      'cplay',
-      'cadd',
-      'setupbtn',
-    ],
-    prog: ['play', 'pbpm', 'pclick', 'pback', 'setupbtn'],
+    run: ['boxsw', 'rdir', 'play', 'loop', 'bpm', 'rstyle', 'pick'],
+    runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'bpm', 'rstyle', 'pick'],
+    prog: ['play', 'pbpm', 'pclick', 'pback'],
   };
   for (const v of ['map', 'one', 'run', 'prog']) {
     await page.click(`#view button[data-v=${v}]`);
@@ -1055,11 +993,17 @@ test('the toolbar shows only the tools of the current view', async () => {
   // the notes-per-string chip shows with the Free style only
   await page.click('#rstyle button[data-v=free]');
   assert.ok((await shownTools(page)).includes('nps'));
-  // Neck map and One string have no setup panel, and no tune button
-  for (const v of ['map', 'one']) {
+  // the root-string chip shows with the Octave diagonal style in a pentatonic scale only
+  assert.ok(!(await shownTools(page)).includes('b3'));
+  await page.click('#rstyle button[data-v=oct]');
+  assert.ok(!(await shownTools(page)).includes('b3'), 'not in a seven-note scale');
+  await page.click('#scale button[data-v=mpent]');
+  assert.ok((await shownTools(page)).includes('b3'));
+  assert.ok(!(await shownTools(page)).includes('nps'));
+  // only Progression has a panel below the neck
+  for (const v of ['map', 'one', 'run']) {
     await page.click(`#view button[data-v=${v}]`);
-    assert.equal(await page.isVisible('#setup'), false, `${v}: no empty panel`);
-    assert.equal(await page.isVisible('#setupbtn'), false, `${v}: no tune button`);
+    assert.equal(await page.isVisible('#ctxband'), false, `${v}: no empty panel`);
   }
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -1147,27 +1091,17 @@ test('the toolbar fits at 400 px and 700 px wide, with nothing cut off', async (
       // Diagonal run has the most tools: three lines at 400 px with the box on
       if (width === 400) assert.ok(r.lines <= (v === 'run' ? 3 : 2), `${width}/${v}: ${r.lines} lines`);
     }
-    // the setup panel (Diagonal run with a chain, Progression): nothing wider than the page
+    // nothing wider than the page in Diagonal run (with the root-string menu open) and Progression
     await page.click('#view button[data-v=run]');
-    await page.click('#cadd');
-    await page.click('#rdir button[data-v=up]');
-    await page.click('#cadd');
+    await page.click('#scale button[data-v=mpent]');
+    await page.click('#rstyle button[data-v=oct]');
+    await page.click('#b3 .mk-mbtn');
+    const list = await page.locator('#b3 [role=listbox]').boundingBox();
+    assert.ok(list.x >= 0 && list.x + list.width <= width, `${width}: the menu stays in the window`);
     for (const v of ['run', 'prog']) {
       await page.click(`#view button[data-v=${v}]`);
-      assert.equal(await page.isVisible('#setup'), true);
-      const r = await page.evaluate(() => {
-        const box = document.querySelector('#setup .setup-in').getBoundingClientRect(),
-          out = [...document.querySelectorAll('#setup button, #setup input, #setup select, #setup .mk-chip')]
-            .filter(el => el.getClientRects().length)
-            .filter(el => {
-              const b = el.getBoundingClientRect();
-              return b.left < box.left - 0.5 || b.right > box.right + 0.5;
-            })
-            .map(el => el.id || el.className);
-        return { page: document.documentElement.scrollWidth, w: innerWidth, out };
-      });
-      assert.ok(r.page <= r.w, `${width}/${v}: the page does not scroll sideways (${r.page} > ${r.w})`);
-      assert.deepEqual(r.out, [], `${width}/${v}: controls inside the setup panel`);
+      const r = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      assert.ok(r[0] <= r[1], `${width}/${v}: the page does not scroll sideways (${r[0]} > ${r[1]})`);
     }
     assert.deepEqual(errors, []);
     await ctx.close();
@@ -1350,109 +1284,65 @@ const runNow = page =>
 const drawnRun = page =>
   page.$$eval('#neck g[data-s][opacity="1"]', gs => gs.map(g => g.dataset.s + '-' + g.dataset.f).sort());
 
-test('the tune button opens and closes the setup panel, remembered per view', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await openPage(ctx);
-  const open = async () => {
-    const [exp, vis] = [await page.getAttribute('#setupbtn', 'aria-expanded'), await page.isVisible('#start')];
-    assert.equal(exp, String(vis), 'aria-expanded says what is shown');
-    return vis;
-  };
-  await page.click('#view button[data-v=run]');
-  assert.equal(await page.getAttribute('#setupbtn', 'aria-controls'), 'setup');
-  assert.equal(await open(), true, 'open by default');
-  // the panel is directly under the toolbar, above the neck
-  const [tb, sp, nk] = await Promise.all(['#tbar', '#setup', '#neck'].map(s => page.locator(s).boundingBox()));
-  assert.ok(sp.y >= tb.y + tb.height - 1 && sp.y < tb.y + tb.height + 12 && sp.y + sp.height <= nk.y);
-  await page.click('#setupbtn');
-  await page.waitForTimeout(350);
-  assert.equal(await open(), false);
-  assert.equal(await page.evaluate(() => document.querySelector('#setup .setup-clip').inert), true, 'not in tab order');
-  // Progression keeps its own setting: still open, with the chord chart
-  await page.click('#view button[data-v=prog]');
-  assert.equal(await page.isVisible('#chart'), true);
-  assert.equal(await page.getAttribute('#setupbtn', 'aria-expanded'), 'true');
-  await page.click('#view button[data-v=run]');
-  assert.equal(await open(), false);
-  // remembered after a reload; T opens it again
-  await page.reload();
-  assert.equal(await open(), false);
-  assert.deepEqual((await saved(page)).setup, { run: false });
-  await unfocus(page);
-  await page.keyboard.press('t');
-  await page.waitForTimeout(350);
-  assert.equal(await open(), true);
-  assert.equal(await page.getAttribute('#setupbtn', 'data-tip'), 'Exercise setup (T)');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('the setup panel opens without animation when reduced motion is asked for', async () => {
-  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
-  const { page, errors } = await openPage(ctx);
-  await page.click('#view button[data-v=run]');
-  await page.click('#setupbtn');
-  assert.equal(await page.isVisible('#start'), false, 'closed at once');
-  await page.click('#setupbtn');
-  assert.equal(await page.isVisible('#start'), true, 'open at once');
-  assert.equal(await page.evaluate(() => document.getElementById('setup').classList.contains('anim')), false);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('the run start menu works with the keyboard only', async () => {
+test('the root-string menu works with the keyboard only, and changes the run', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=run]');
-  const btn = '#start .mk-mbtn',
+  await page.click('#scale button[data-v=mpent]');
+  const btn = '#b3 .mk-mbtn',
     active = () => page.evaluate(() => document.activeElement.textContent.trim());
   assert.equal(await page.getAttribute(btn, 'aria-haspopup'), 'listbox');
-  assert.equal(await page.locator('#start select, select#start').count(), 0, 'no native select');
-  assert.equal(await page.innerText(btn), 'A on string 6, fret 5');
+  assert.equal(await page.locator('select#start, #start').count(), 0, 'no Run starts on menu');
+  assert.equal(await page.innerText(btn), 'On root string');
+  assert.match(await page.getAttribute(btn, 'aria-label'), /^Note after each new root: /);
+  const up = await runNow(page);
   await page.focus(btn);
   // ↓ opens the list on the selected option
   await page.keyboard.press('ArrowDown');
   assert.equal(await page.getAttribute(btn, 'aria-expanded'), 'true');
-  assert.equal(await page.getAttribute('#start [role=listbox]', 'aria-label'), 'Run starts on');
-  assert.equal(await active(), 'A on string 6, fret 5');
-  const opts = await page.$$eval('#start [role=option]', o => o.map(x => x.textContent.trim()));
-  assert.deepEqual(opts, ['A on string 6, fret 5', 'A on string 5, fret 0', 'A on string 5, fret 12']);
+  assert.equal(await active(), 'On the root’s string (as in the guide)');
+  const opts = await page.$$eval('#b3 [role=option]', o => o.map(x => x.textContent.trim()));
+  assert.deepEqual(opts, ['On the root’s string (as in the guide)', 'On the next string']);
   await page.keyboard.press('ArrowDown');
-  assert.equal(await active(), 'A on string 5, fret 0');
-  // Esc closes without a change, back on the button; other shortcuts did not act (D is a shortcut)
+  assert.equal(await active(), 'On the next string');
+  // Esc closes without a change, back on the button
   await page.keyboard.press('Escape');
-  assert.equal(await page.isVisible('#start [role=listbox]'), false);
-  assert.equal(await page.evaluate(() => document.activeElement.className), 'mk-mbtn');
-  assert.equal(await page.innerText(btn), 'A on string 6, fret 5');
-  // Enter opens, End and Enter pick the last one
+  assert.equal(await page.isVisible('#b3 [role=listbox]'), false);
+  assert.equal(await page.evaluate(() => document.activeElement.className), 'mk-mbtn mk-chipbtn');
+  assert.equal((await saved(page)).b3 ?? 'root', 'root');
+  // Enter opens; a letter in the menu is not a shortcut (D = Degrees); End and Enter pick
   await page.keyboard.press('Enter');
   await page.keyboard.press('d');
-  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false', 'a letter in the menu is not a shortcut');
+  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
-  assert.equal(await page.isVisible('#start [role=listbox]'), false);
-  assert.equal(await page.innerText(btn), 'A on string 5, fret 12');
-  assert.equal((await saved(page)).start, 2);
-  assert.equal(await page.evaluate(() => document.activeElement.className), 'mk-mbtn', 'focus stays on the button');
-  // Home and Space
+  assert.equal(await page.isVisible('#b3 [role=listbox]'), false);
+  assert.equal((await saved(page)).b3, 'next');
+  assert.equal(await page.innerText(btn), 'Next string');
+  assert.equal(
+    await page.evaluate(() => document.activeElement.className),
+    'mk-mbtn mk-chipbtn',
+    'focus stays on the button',
+  );
+  assert.notDeepEqual(await runNow(page), up, 'the run changes');
+  assert.deepEqual(await drawnRun(page), (await runNow(page)).sort());
+  // Home and Space; a letter jumps to the next option starting with it
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Home');
   await page.keyboard.press(' ');
-  assert.equal((await saved(page)).start, 0);
-  // the run on the neck follows
-  assert.deepEqual(await drawnRun(page), (await runNow(page)).sort());
-  // in French, a letter jumps to the next option starting with it
-  await pickLang(page, 'fr');
-  await page.click('#view button[data-v=run]');
-  await page.click('#nn button[data-v=solf]');
-  await page.focus(btn);
+  assert.equal((await saved(page)).b3, 'root');
   await page.keyboard.press('ArrowDown');
-  assert.equal(await active(), 'La sur la corde 6, case 5');
-  await page.keyboard.press('l');
-  assert.equal(await active(), 'La sur la corde 5, case 0');
+  await page.keyboard.press('o');
+  assert.equal(await active(), 'On the next string');
   // a click outside closes it
   await page.click('h1');
-  assert.equal(await page.isVisible('#start [role=listbox]'), false);
+  assert.equal(await page.isVisible('#b3 [role=listbox]'), false);
+  // going down the menu speaks of the notes on each root's string, in French too
+  await page.click('#rdir button[data-v=down]');
+  assert.match(await page.getAttribute(btn, 'aria-label'), /^Notes on each root’s string: Root \+ 2$/);
+  await pickLang(page, 'fr');
+  await page.click('#view button[data-v=run]');
+  assert.equal(await page.innerText(btn), 'Fond. + 2');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1480,7 +1370,6 @@ test('pick mode sets the run start from a click on a root, and Esc cancels it', 
   assert.equal(await page.getAttribute('#pick', 'aria-pressed'), 'false');
   assert.equal(await page.locator('#neck g[data-pick]').count(), 0);
   assert.equal((await saved(page)).start, 2);
-  assert.equal(await page.innerText('#start .mk-mbtn'), 'A on string 5, fret 12');
   assert.equal((await runNow(page))[0], '4-12', 'the run starts there');
   // Esc cancels, and so does the pin button; S starts it
   await unfocus(page);
@@ -1544,100 +1433,6 @@ test('run style and notes per string are set from the toolbar and change the run
   await page.click('#rstyle button[data-v=oct]');
   assert.equal(await page.isVisible('#nps'), false);
   assert.deepEqual(await runNow(page), oct);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('chain chips: add, load, remove and clear', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await openPage(ctx);
-  await page.click('#view button[data-v=run]');
-  const chips = () => page.$$eval('#chain .mk-chip .mk-chip-b', bs => bs.map(b => b.textContent.trim()));
-  assert.equal(await page.isVisible('#chain .empty'), true, 'hint while empty');
-  assert.equal(await page.isDisabled('#cplay'), true, 'nothing to play');
-  assert.equal(await page.locator('#cclear').count(), 0);
-  await page.click('#cadd');
-  await page.click('#rdir button[data-v=down]');
-  await unfocus(page);
-  await page.keyboard.press('a');
-  await page.click('#tonic button[data-v="0"]'); // C
-  await page.click('#cadd');
-  assert.deepEqual(await chips(), ['1 ↑ A · str 6 · fr 5', '2 ↓ A · str 1 · fr 17', '3 ↓ C · str 1 · fr 20']);
-  assert.equal(await page.isVisible('#chain .empty'), false, 'no hint once there are runs');
-  assert.equal(await page.isVisible('#cclear'), true, 'Clear all ends the row');
-  assert.equal(
-    await page.evaluate(() =>
-      document.querySelector('#chain').lastElementChild.contains(document.getElementById('cclear')),
-    ),
-    true,
-  );
-  assert.match(
-    await page.getAttribute('#chain .mk-chip:nth-child(2) .mk-chip-b', 'aria-label'),
-    /Run 2: A major, down/,
-  );
-  // clicking a chip loads that run
-  await page.click('#chain .mk-chip:nth-child(1) .mk-chip-b');
-  const s = await saved(page);
-  assert.deepEqual([s.t, s.rdir, s.start], [9, 'up', 0]);
-  assert.equal(await page.getAttribute('#tonic button[data-v="9"]', 'aria-pressed'), 'true');
-  // remove the second one
-  await page.click('#chain .mk-chip:nth-child(2) .mk-chip-x');
-  assert.deepEqual(await chips(), ['1 ↑ A · str 6 · fr 5', '2 ↓ C · str 1 · fr 20']);
-  assert.equal((await saved(page)).chain.length, 2);
-  // C plays and stops the chain; the toggle shows it
-  await unfocus(page);
-  await page.keyboard.press('c');
-  assert.equal(await page.getAttribute('#cplay', 'aria-pressed'), 'true');
-  await page.waitForFunction(() => window.__notes.length >= 2);
-  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop', 'Space stops whatever plays');
-  await page.keyboard.press('Space');
-  assert.equal(await page.getAttribute('#cplay', 'aria-pressed'), 'false');
-  // Clear all asks for a second click
-  await page.click('#cclear');
-  assert.equal(await chips().then(c => c.length), 2);
-  assert.match(await page.innerText('#chain'), /Click again to clear/);
-  await page.click('#cclear');
-  assert.deepEqual(await chips(), []);
-  assert.equal(await page.isVisible('#chain .empty'), true);
-  assert.deepEqual((await saved(page)).chain, []);
-  // chips work with the keyboard: Tab reaches them, Enter loads
-  await page.click('#cadd');
-  await page.focus('#chain .mk-chip-b');
-  await page.keyboard.press('Tab');
-  assert.equal(await page.evaluate(() => document.activeElement.className), 'mk-chip-x');
-  await page.keyboard.press('Enter');
-  assert.deepEqual(await chips(), []);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('the new shortcuts are in the tooltips and the shortcut list, in both languages', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await openPage(ctx);
-  await page.click('#view button[data-v=run]');
-  for (const [id, k] of [
-    ['pick', 'S'],
-    ['cadd', 'A'],
-    ['cplay', 'C'],
-    ['setupbtn', 'T'],
-  ]) {
-    assert.match(await page.getAttribute('#' + id, 'data-tip'), new RegExp(`\\(${k}\\)$`), id);
-    assert.equal(await page.getAttribute('#' + id, 'aria-keyshortcuts'), k);
-  }
-  for (const lang of ['en', 'fr']) {
-    await pickLang(page, lang);
-    await unfocus(page);
-    await page.keyboard.press('?');
-    const keys = await page.$$eval('#keystab th', t => t.map(x => x.textContent));
-    for (const k of ['S', 'A', 'C', 'T']) assert.ok(keys.includes(k), `${lang}: ${k} listed`);
-    await page.keyboard.press('Escape');
-  }
-  // the shortcuts act only where their control is shown: nothing in Neck map
-  await page.click('#view button[data-v=map]');
-  await unfocus(page);
-  for (const k of ['s', 'a', 'c', 't']) await page.keyboard.press(k);
-  const s = await saved(page);
-  assert.deepEqual([s.chain.length, s.setup && s.setup.map], [0, undefined]);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

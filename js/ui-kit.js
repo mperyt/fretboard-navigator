@@ -1,7 +1,6 @@
 // Neckster: small reusable controls in Material style, drawn with the app's colour tokens (styles in style.css,
 // section "Building blocks"). No DOM outside the element passed in; no state of the app.
 // - menu(host, opts): a button that opens a list of choices (role="listbox"); it replaces a native <select>.
-// - chip(opts): the HTML of a chip, a rounded item with an optional leading icon and a trailing remove (×) button.
 import { icon } from './icons.js';
 
 const esc = x =>
@@ -48,9 +47,11 @@ function makeMenu(host) {
     render();
     list.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
-    // open upwards when there is no room below
+    // open upwards when there is no room below; move left when it would leave the window on the right
     host.classList.remove('up');
+    list.style.left = '';
     const r = list.getBoundingClientRect();
+    if (r.right > innerWidth - 8) list.style.left = `${Math.min(0, innerWidth - 8 - r.right)}px`;
     if (r.bottom > innerHeight - 8 && btn.getBoundingClientRect().top > r.height + 8) host.classList.add('up');
     const it = opts();
     (at === 'last' ? it[it.length - 1] : it.find(x => x.getAttribute('aria-selected') === 'true') || it[0]).focus();
@@ -137,19 +138,4 @@ function makeMenu(host) {
       }
     },
   };
-}
-
-// Chip: returns its HTML. label: HTML (escape any user text first); ic: leading icon name; tip: its tooltip;
-// name: its accessible name (default: the label's text); remove: the name of the trailing remove button (none when left out); attrs: extra attributes of
-// the chip, such as data-ci="2"; on: drawn as selected. The page handles clicks: .mk-chip-b is the chip itself,
-// .mk-chip-x its remove button.
-export function chip({ label, ic, tip, name, remove, attrs = '', on = false }) {
-  return (
-    `<span class="mk-chip${on ? ' on' : ''}"${attrs ? ' ' + attrs : ''}>` +
-    `<button type="button" class="mk-chip-b"${tip ? ` data-tip="${esc(tip)}"` : ''}${name ? ` aria-label="${esc(name)}"` : ''}>${ic ? icon(ic) : ''}<span class="mk-chip-t">${label}</span></button>` +
-    (remove
-      ? `<button type="button" class="mk-chip-x" aria-label="${esc(remove)}" data-tip="${esc(remove)}">${icon('close')}</button>`
-      : '') +
-    '</span>'
-  );
 }
