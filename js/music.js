@@ -873,3 +873,9 @@ export function arpNotes(c, n) {
   const cyc = up.concat(up.slice(1, -1).reverse());
   return Array.from({ length: n }, (_, i) => cyc[i % cyc.length]);
 }
+// The boxes (from cagedWindows) that hold at least one whole voicing of chord c (st.pvoice caged or triad, st.pset):
+// with the box off, only these are outlined. Indexes in wins.
+export function voicingBoxes(c, st, wins) {
+  const cand = st.pvoice === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
+  return wins.map((w, i) => i).filter(i => cand.some(x => x.n.every(([, f]) => f >= wins[i].lo && f <= wins[i].hi)));
+}

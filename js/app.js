@@ -44,6 +44,7 @@ import {
   progVoicings,
   tonesIn,
   arpNotes,
+  voicingBoxes,
 } from './music.js';
 import { STR } from './strings.js';
 import { musicXML } from './musicxml.js';
@@ -635,13 +636,17 @@ function drawNeck(st) {
   }
   let boxAll = '';
   if (!BW && st.view === 'prog' && (st.pvoice === 'caged' || st.pvoice === 'triad')) {
-    // Progression, CAGED shape or Triad with the box off: every box of the key, so each voicing is seen inside its
-    // box. The neck is a little lighter inside the boxes, as with one box: the fills sit in one group whose opacity
+    // Progression, CAGED shape or Triad with the box off: the boxes of the key that hold a whole voicing of the
+    // current chord, so each voicing is seen inside its box. The neck is a little lighter inside the boxes, as with one box: the fills sit in one group whose opacity
     // applies once, so overlapping boxes are no lighter. The outlines (every other one teal and dashed, where
     // neighbours overlap) are drawn over the frets and strings, as their edges lie on the fret wires.
     let fill = '';
-    cagedWindows(st.t, st.sc).forEach((w, i) => {
-      const pts = boxPts(w);
+    const E = PROG && PROG.events.length ? PROG.events : [],
+      ci = P ? P.idx : Math.min(progSel, E.length - 1),
+      wins = cagedWindows(st.t, st.sc),
+      keep = ci >= 0 && E[ci] ? voicingBoxes(E[ci].c, st, wins) : [];
+    keep.forEach((k, i) => {
+      const pts = boxPts(wins[k]);
       if (!pts) return;
       fill += `<polygon points="${pts}" fill="#f5b83d"/>`;
       boxAll += `<polygon class="boxall" points="${pts}" fill="none" stroke="${i % 2 ? '#7fd1c7' : '#f5b83d'}" stroke-opacity=".9" stroke-width="2.5" stroke-linejoin="miter"${i % 2 ? ' stroke-dasharray="7 5"' : ''}/>`;

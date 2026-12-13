@@ -1188,7 +1188,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const tones = await dots();
   assert.ok(tones < scaleDots, `${tones} < ${scaleDots}`);
   assert.equal((await ringed()).length, tones, 'every note shown is a chord tone');
-  // CAGED shape, box off: every Dm7 shape across the neck, and every box of the key outlined faintly
+  // CAGED shape, box off: every Dm7 shape across the neck, and the boxes of the key that hold one outlined
   assert.ok(await page.isHidden('#pset'), 'no string set menu before Triad');
   assert.equal(await page.locator('#neck .boxall').count(), 0, 'no box outlines with All chord tones');
   await page.click('#pvoice .mk-mbtn');
@@ -1201,7 +1201,9 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const dm7 = [...new Set(M.cagedVoicings(M.parseChord('Dm7')).flatMap(x => x.n.map(n => n[0] + '-' + n[1])))];
   assert.deepEqual((await ringed()).sort(), dm7.sort());
   assert.ok(dm7.includes('0-5') && dm7.includes('3-7') && dm7.includes('5-10'), 'A-form at 5 and E-form at 10');
-  assert.equal(await page.locator('#neck .boxall').count(), M.cagedWindows(0, 'maj').length);
+  const holds = M.voicingBoxes(M.parseChord('Dm7'), { pvoice: 'caged' }, M.cagedWindows(0, 'maj'));
+  assert.ok(holds.length > 0 && holds.length < M.cagedWindows(0, 'maj').length, 'only the boxes that hold a Dm7 shape');
+  assert.equal(await page.locator('#neck .boxall').count(), holds.length);
   // Triad on strings 2 to 4: every D F A triad along the neck, from D3 G2 B3 to D19 G19 B18
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=triad]');
