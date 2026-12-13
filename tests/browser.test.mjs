@@ -917,6 +917,59 @@ test('progression view counts in and follows the chords', async () => {
   await ctx.close();
 });
 
+test('Progression toolbar: Loop, Count-in and Arpeggio change the playback, without stopping it', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.fill('#chart', 'A | E');
+  await page.fill('#pbpm', '220');
+  await page.dispatchEvent('#pbpm', 'input');
+  // the defaults keep the old behaviour: count-in on, loop on, strummed chords
+  assert.equal(await page.getAttribute('#pcount', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'true');
+  assert.match(await page.innerText('#pmode .mk-mbtn'), /Chord/);
+  // Loop in Progression has its own setting: the runs keep theirs
+  await page.click('#loop');
+  assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'false');
+  let s = await saved(page);
+  assert.equal(s.ploop, false);
+  assert.equal(s.loop, false);
+  await page.click('#pcount');
+  await page.click('#pclick');
+  await page.click('#pmode .mk-mbtn');
+  await page.click('#pmode [role=option][data-v=arp]');
+  s = await saved(page);
+  assert.deepEqual([s.pcount, s.pclick, s.pmode], [false, false, 'arp']);
+  assert.equal(await page.innerText('#pstat'), 'The chart plays once, with no count-in.');
+  // no count-in, no click, no loop: two bars of arpeggios in eighth notes, then playback ends by itself
+  await page.click('#play');
+  await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play', null, {
+    timeout: 6000,
+  });
+  const r = await page.evaluate(() => ({
+    notes: window.__notes,
+    times: window.__times,
+    clicks: window.__osc.filter(x => x.type === 'square').length,
+    strum: window.__osc.filter(x => x.type === 'triangle').length,
+  }));
+  assert.deepEqual(r.notes, [45, 49, 52, 57, 52, 49, 45, 49, 40, 44, 47, 52, 47, 44, 40, 44]);
+  assert.equal(r.clicks, 0, 'no count-in and no click');
+  assert.equal(r.strum, 0, 'no strummed chord in Arpeggio mode');
+  for (let i = 1; i < r.times.length; i++)
+    assert.ok(Math.abs(r.times[i] - r.times[i - 1] - 30 / 220) < 0.001, 'eighth notes at 220 bpm');
+  assert.equal(await page.innerText('#pstat'), 'The chart plays once, with no count-in.');
+  // the play mode changes while playing, without stopping
+  await page.click('#loop');
+  await page.click('#play');
+  await page.click('#pmode .mk-mbtn');
+  await page.click('#pmode [role=option][data-v=chord]');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await page.waitForFunction(() => __osc.some(x => x.type === 'triangle'), null, { timeout: 6000 });
+  await page.click('#play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('installable and works offline after the first visit', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -957,6 +1010,8 @@ const TOOLS = [
   'pbpm',
   'pclick',
   'pback',
+  'pcount',
+  'pmode',
   'rstyle',
   'b3',
   'nps',
@@ -976,7 +1031,7 @@ test('the toolbar shows only the tools of the current view', async () => {
     one: ['str', 'dir', 'play', 'loop', 'export', 'bpm'],
     run: ['boxsw', 'rdir', 'play', 'loop', 'export', 'bpm', 'rstyle', 'pick'],
     runbox: ['boxsw', 'cgprev', 'cgname', 'cgnext', 'rdir', 'play', 'loop', 'export', 'bpm', 'rstyle', 'pick'],
-    prog: ['play', 'pbpm', 'pclick', 'pback'],
+    prog: ['play', 'loop', 'pbpm', 'pclick', 'pback', 'pcount', 'pmode'],
   };
   for (const v of ['map', 'one', 'run', 'prog']) {
     await page.click(`#view button[data-v=${v}]`);
