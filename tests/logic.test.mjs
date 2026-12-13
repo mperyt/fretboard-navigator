@@ -479,9 +479,9 @@ test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next ch
   // B string, fret 0, when only that B is offered
   assert.deepEqual(F.guideMoves(ev[0].c, ev[1].c, [[2, 5]], [[1, 0]], true), [[2, 5, 1, 0]]);
   assert.deepEqual(
-    F.guideMoves(ev[0].c, ev[1].c, [[2, 5]], [[3, 9]], true),
+    F.guideMoves(ev[0].c, ev[1].c, [[2, 5]], [[4, 14]], true),
     [],
-    'C on the G string to B two strings away: no',
+    'C on the G string to B on the A string, two strings away: no',
   );
 });
 
