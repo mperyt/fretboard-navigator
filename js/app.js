@@ -42,7 +42,6 @@ import {
   guideTones,
   guideMoves,
   progVoicings,
-  chordVoicings,
   tonesIn,
   arpNotes,
   voicingBoxes,
@@ -604,23 +603,14 @@ function draw() {
 // Draws the neck for the state passed in, which hides the app state of the same name.
 // One colour per CAGED shape, for the box outlines and fills: C blue, A green, G amber, E orange, D violet.
 const SHAPECOL = { C: '#4fb3ff', A: '#4cc38a', G: '#f5b83d', E: '#ff7a45', D: '#b48cff' };
-// The boxes drawn in Progression with the box off (Triad): those of the key that hold a whole
+// The boxes drawn in Progression with the box off (CAGED forms or Triads): those of the key that hold a whole
 // voicing of the current chord, lowest first.
 function shownBoxes(st) {
-  if (st.view !== 'prog' || st.pbox || st.pvoice !== 'triad') return [];
+  if (st.view !== 'prog' || st.pbox || (st.pvoice !== 'caged' && st.pvoice !== 'triad')) return [];
   const E = PROG && PROG.events.length ? PROG.events : [],
     ci = P ? P.idx : Math.min(progSel, E.length - 1),
     wins = cagedWindows(st.t, st.sc);
   return ci >= 0 && E[ci] ? voicingBoxes(E[ci].c, st, wins).map(k => wins[k]) : [];
-}
-// The CAGED forms of the current chord drawn in Progression (CAGED shapes, box on or off), lowest first.
-function shownForms(st) {
-  if (st.view !== 'prog' || st.pvoice !== 'caged') return [];
-  const E = PROG && PROG.events.length ? PROG.events : [],
-    ci = P ? P.idx : Math.min(progSel, E.length - 1);
-  if (ci < 0 || !E[ci]) return [];
-  const g = chordVoicings(E[ci].c, st, boxOn(st) ? boxWin(st) : null) || [];
-  return g.slice().sort((a, b) => Math.min(...a.n.map(x => x[1])) - Math.min(...b.n.map(x => x[1])));
 }
 function drawNeck(st) {
   const m = model(st),
@@ -670,9 +660,8 @@ function drawNeck(st) {
       h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity=".16" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
   }
   let boxAll = '';
-  // Progression with the box off, Triad: the boxes of the key that hold a whole voicing of the current chord, so
-  // each voicing is seen inside its box. CAGED forms: each form of the current chord shown (box on or off) outlined
-  // on its own, so the forms are seen apart. Each outline has its CAGED letter's colour (SHAPECOL), as a light fill
+  // Progression with the box off, CAGED forms or Triads: the boxes of the key that hold a whole voicing of the
+  // current chord, so each voicing is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light fill
   // under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires. Where two
   // outlines run along the same edge, the later one (drawn on top) is dashed with the earlier one's colour, so the
   // shared edge shows both colours in turn.
@@ -707,16 +696,6 @@ function drawNeck(st) {
     drawn.push({ segs, col });
   };
   shownBoxes(st).forEach(w => outline(boxPts(w), w.shape, 'boxall'));
-  // a form's outline: a frame from its lowest to its highest fret, over the strings it is played on
-  shownForms(st).forEach(g => {
-    const f = g.n.map(x => x[1]),
-      s = g.n.map(x => x[0]),
-      lo = Math.min(...f),
-      hi = Math.max(...f),
-      N = [];
-    for (let k = Math.min(...s); k <= Math.max(...s); k++) N.push([k, lo], [k, hi]);
-    outline(notePts(N), g.shape, 'cform');
-  });
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
   );
@@ -1181,13 +1160,6 @@ function ui() {
       .map(
         k =>
           `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`,
-      )
-      .join('')}${'CAGED'
-      .split('')
-      .filter(k => shownForms(st).some(g => g.shape === k))
-      .map(
-        k =>
-          `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgform', { s: L('cg_' + k) }))}</span>`,
       )
       .join('')}`;
   else if (st.chord >= 0) lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;

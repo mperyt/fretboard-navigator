@@ -133,7 +133,6 @@ export const STR = {
     cgprev: 'Previous shape, lower on the neck',
     cgnext: 'Next shape, higher on the neck',
     cgshape: '{s} box',
-    cgform: '{s} form',
     cg_C: 'C',
     cg_A: 'A',
     cg_G: 'G',
@@ -148,7 +147,7 @@ export const STR = {
     t_ptones: 'Show only the notes of the chord. Off: the scale too, with the chord tones ringed',
     pvoice: 'Chord shape',
     t_pvoice:
-      'Which notes of each chord to show. No shape: every chord tone. CAGED forms: the chord’s movable shapes (E, A, C, G and D forms; E and A forms only for seventh chords), each outlined in its own colour and named in the legend. Triads: root, 3rd and 5th on three strings, with the key’s boxes that hold one outlined. With the box on, only what fits in the box.',
+      'Which notes of each chord to show. No shape: every chord tone. CAGED forms: the chord’s movable shapes (E, A, C, G and D forms; E and A forms only for seventh chords). Triads: root, 3rd and 5th on three strings. Box off: every one along the neck, with the key’s boxes that hold one outlined. Box on: only what fits in the box.',
     pv_all: 'No shape',
     pv_caged: 'CAGED forms',
     pv_triad: 'Triads',
@@ -409,7 +408,6 @@ export const STR = {
     cgprev: 'Forme précédente, plus bas sur le manche',
     cgnext: 'Forme suivante, plus haut sur le manche',
     cgshape: 'Position de {s}',
-    cgform: 'Forme de {s}',
     cg_C: 'do',
     cg_A: 'la',
     cg_G: 'sol',
@@ -424,7 +422,7 @@ export const STR = {
     t_ptones: 'N’afficher que les notes de l’accord. Désactivé : la gamme aussi, avec les notes de l’accord entourées',
     pvoice: 'Forme d’accord',
     t_pvoice:
-      'Quelles notes de chaque accord afficher. Sans forme : toutes les notes de l’accord. Formes CAGED : les formes mobiles de l’accord (formes de mi, la, do, sol et ré ; seulement mi et la pour les accords de septième), chacune entourée de sa couleur et nommée dans la légende. Triades : fondamentale, tierce et quinte sur trois cordes, avec les positions de la gamme qui en contiennent une entourées. Avec la position activée, seulement ce qui tient dans la position.',
+      'Quelles notes de chaque accord afficher. Sans forme : toutes les notes de l’accord. Formes CAGED : les formes mobiles de l’accord (formes de mi, la, do, sol et ré ; seulement mi et la pour les accords de septième). Triades : fondamentale, tierce et quinte sur trois cordes. Position désactivée : toutes le long du manche, avec les positions de la gamme qui en contiennent une entourées. Position activée : seulement ce qui tient dans la position.',
     pv_all: 'Sans forme',
     pv_caged: 'Formes CAGED',
     pv_triad: 'Triades',
