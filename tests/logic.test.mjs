@@ -280,6 +280,110 @@ test('Diagonal run: the box may only show shapes that overlap the run, and moves
   assert.equal(win(F.boxFit(Object.assign({}, a, { cg: 8 }), am)), 'D6-10');
 });
 
+// ---- Chords on the neck (Progression) ----
+const pcName = pc => NM[pc];
+const chord = s => F.parseChord(s);
+const voice = n => fmt(n.slice().sort((a, b) => b[0] - a[0]));
+
+test('guide tones: the 3rd and the 7th of a chord, the 3rd only in a triad, none in a sus chord', () => {
+  const g = s => F.guideTones(chord(s)).map(x => x.k + pcName(x.pc));
+  assert.deepEqual(g('Dm7'), ['3F', '7C']);
+  assert.deepEqual(g('G7'), ['3B', '7F']);
+  assert.deepEqual(g('Cmaj7'), ['3E', '7B']);
+  assert.deepEqual(g('C'), ['3E']);
+  assert.deepEqual(g('Bdim7'), ['3D', '7G#']);
+  assert.deepEqual(g('Am6'), ['3C'], 'the 6th is not a 7th');
+  assert.deepEqual(g('Csus4'), []);
+  assert.deepEqual(g('C/B'), ['3E'], 'a slash bass is not a chord tone');
+});
+
+test('CAGED voicings: the movable chord shapes, every octave that fits', () => {
+  const v = s => F.cagedVoicings(chord(s)).map(x => x.shape + ' ' + voice(x.n));
+  assert.deepEqual(v('F').slice(0, 2), ['E E1 A3 D3 G2 B1 e1', 'E E13 A15 D15 G14 B13 e13']);
+  assert.ok(v('Am').includes('A A0 D2 G2 B1 e0'), 'the open A minor chord');
+  assert.ok(v('Am').includes('C A12 D10 G9 B10'), 'the C-form A minor');
+  assert.ok(v('C').includes('C A3 D2 G0 B1 e0'), 'the open C chord');
+  assert.ok(v('G').includes('G E3 A2 D0 G0 B0 e3'), 'the open G chord');
+  assert.ok(v('D').includes('D D0 G2 B3 e2'), 'the open D chord');
+  // seventh chords: E-form and A-form only
+  assert.deepEqual([...new Set(F.cagedVoicings(chord('G7')).map(x => x.shape))], ['E', 'A']);
+  assert.ok(v('Bm7b5').includes('A A2 D3 G2 B3'));
+  assert.deepEqual(F.cagedVoicings(chord('Csus4')), [], 'no CAGED shape for a sus chord');
+  // every voicing plays only chord tones, on frets 0..22
+  for (const s of ['C', 'Dm', 'E7', 'Fmaj7', 'Gm7', 'Bm7b5', 'C#dim7'])
+    for (const x of F.cagedVoicings(chord(s)))
+      for (const [st, f] of x.n) {
+        assert.ok(f >= 0 && f <= 22);
+        assert.ok(chord(s).pcs.includes((OPEN[st] + f) % 12), s + ' ' + x.shape);
+      }
+});
+
+test('triad voicings: root, 3rd and 5th once each on three adjacent strings', () => {
+  const v = (s, set) => F.triadVoicings(chord(s), set).map(x => voice(x.n));
+  assert.deepEqual(v('C', 0).slice(0, 3), ['G0 B1 e0', 'G5 B5 e3', 'G9 B8 e8']);
+  assert.ok(v('Dm7', 1).includes('D3 G2 B3'), 'the 7th is left out');
+  for (let set = 0; set < 4; set++)
+    for (const x of F.triadVoicings(chord('Ebm'), set)) {
+      assert.equal(new Set(x.n.map(([s, f]) => (OPEN[s] + f) % 12)).size, 3);
+      assert.deepEqual(
+        x.n.map(n => n[0]),
+        [set, set + 1, set + 2],
+      );
+    }
+  assert.deepEqual(F.triadVoicings(chord('E5'), 0), [], 'a power chord has no triad');
+});
+
+test('progression voicings: nearest the chord before, inside the box when it is on', () => {
+  const ev = F.parseChart('Dm7 | G7 | Cmaj7', 4).events;
+  // box off: the first chord nearest the nut, then each chord nearest the one before
+  assert.deepEqual(F.progVoicings(ev, { pvoice: 'caged' }, null).map(voice), [
+    'A5 D7 G5 B6 e5',
+    'E3 A5 D3 G4 B3 e3',
+    'A3 D5 G4 B5 e3',
+  ]);
+  assert.deepEqual(F.progVoicings(ev, { pvoice: 'all' }, null), [null, null, null], 'all chord tones: no voicing');
+  // box on (C major, G shape, frets 5 to 8): every chord as far as it can inside the box
+  const box = F.cagedWindows(0, 'maj').find(w => w.shape === 'G' && w.lo === 5);
+  const tv = F.progVoicings(ev, { pvoice: 'triad', pset: 0 }, box),
+    out = n => n.filter(([, f]) => f < 5 || f > 8).length;
+  assert.deepEqual(tv.map(out), [0, 0, 1], 'Cmaj7 has no triad on strings 1-3 inside frets 5 to 8: one note outside');
+  assert.deepEqual(tv.map(voice), ['G7 B6 e5', 'G7 B8 e7', 'G9 B8 e8']);
+  // triads with the box off: every triad on the string set, all along the neck
+  const all = F.progVoicings(ev, { pvoice: 'triad', pset: 0 }, null);
+  assert.equal(all[0].length, 3 * F.triadVoicings(chord('Dm7'), 0).length);
+  assert.ok(
+    F.triadVoicings(chord('Dm7'), 0).every(x => x.n.every(n => all[0].some(m => m[0] === n[0] && m[1] === n[1]))),
+  );
+  // arpeggio: every chord tone in one position (five frets from one below the first chord's root on string 6)
+  const arp = F.progVoicings(ev, { pvoice: 'arp' }, null);
+  for (const n of arp) for (const [, f] of n) assert.ok(f >= 9 && f <= 13);
+  assert.equal(arp[0].length, F.tonesIn(chord('Dm7'), 9, 13).length);
+  // a chord with no CAGED shape shows its tones in the position
+  assert.deepEqual(
+    F.progVoicings(F.parseChart('Csus4', 4).events, { pvoice: 'caged' }, box)[0],
+    F.tonesIn(chord('Csus4'), 5, 8),
+  );
+});
+
+test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next chord, common tones stay', () => {
+  const ev = F.parseChart('Dm7 | G7 | Cmaj7', 4).events,
+    v = F.progVoicings(ev, { pvoice: 'caged' }, null);
+  // Dm7 (x5756 5) to G7 (353433): C on the G string goes down to B; F stays (it is the 7th of G7)
+  assert.deepEqual(F.guideMoves(ev[0].c, ev[1].c, v[0], v[1], false), [[2, 5, 2, 4]]);
+  // G7 to Cmaj7: B stays (7th of Cmaj7), F goes down to E
+  const m = F.guideMoves(ev[1].c, ev[2].c, v[1], v[2], false).map(
+    ([s, f, s2, f2]) => pcName((OPEN[s] + f) % 12) + '>' + pcName((OPEN[s2] + f2) % 12),
+  );
+  assert.ok(
+    m.every(x => x === 'F>E'),
+    m.join(),
+  );
+  // every chord tone: moves stay on their string
+  const all = F.tonesIn(ev[0].c, 0, 22),
+    nx = F.tonesIn(ev[1].c, 0, 22);
+  for (const [s, , s2] of F.guideMoves(ev[0].c, ev[1].c, all, nx, true)) assert.equal(s, s2);
+});
+
 test('MusicXML export: pitches spelled as in the scale, key signatures, bars of eighth notes, slides', () => {
   const m = F.model(st({ t: 8, sc: 'hmin' })); // G# harmonic minor: F double sharp
   assert.deepEqual(xmlPitch(55, m), { step: 'F', alter: 2, octave: 3 });

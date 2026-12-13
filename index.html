@@ -72,12 +72,19 @@
 </div>
 <div class="tb" id="tbar" role="toolbar" data-i-aria="tbar">
   <div class="tb-g">
-    <button type="button" class="tb-btn tb-tog tb-lab" id="boxsw" data-for="map run" aria-pressed="false" aria-keyshortcuts="B"><span data-ic="select"></span><span class="tb-t" data-i="box">Box</span></button>
-    <div class="tb-cg" id="cgnav" data-for="map run" data-boxon>
+    <button type="button" class="tb-btn tb-tog tb-lab" id="boxsw" data-for="map run prog" aria-pressed="false" aria-keyshortcuts="B"><span data-ic="select"></span><span class="tb-t" data-i="box">Box</span></button>
+    <div class="tb-cg" id="cgnav" data-for="map run prog" data-boxon>
       <button type="button" class="tb-btn" id="cgprev" aria-keyshortcuts="ArrowLeft"><span data-ic="chevron_left"></span></button>
       <span class="cgname" id="cglab"><b id="cgname">E shape (pattern 1)</b><span id="cgfrets">Frets 7 to 10</span><b id="cgshort">E 7–10</b></span>
       <button type="button" class="tb-btn" id="cgnext" aria-keyshortcuts="ArrowRight"><span data-ic="chevron_right"></span></button>
     </div>
+  </div>
+  <div class="tb-g">
+    <button type="button" class="tb-btn tb-tog tb-lab" id="ptones" data-for="prog" aria-pressed="false" aria-keyshortcuts="T"><span data-ic="music_note"></span><span class="tb-t" data-i="ptones">Chord tones</span></button>
+    <div id="pvoice" data-for="prog"></div>
+    <div id="pset" data-for="prog" data-triad></div>
+    <button type="button" class="tb-btn tb-tog" id="pguide" data-for="prog" aria-pressed="false" aria-keyshortcuts="G"><span data-ic="conversion_path"></span></button>
+    <button type="button" class="tb-btn tb-tog" id="pnext" data-for="prog" aria-pressed="true" aria-keyshortcuts="N"><span data-ic="double_arrow"></span></button>
   </div>
   <div class="tb-g"><div class="tb-seg" id="str" role="group" data-for="one" data-i-aria="string"></div></div>
   <div class="tb-g">

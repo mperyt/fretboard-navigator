@@ -522,6 +522,162 @@ export function seqFor(st, m) {
   if (st.dir === 'both') return b.concat(b.slice().reverse().slice(1));
   return b;
 }
+// Guide tones of a chord (from parseChord): its 3rd (3 or 4 semitones above the root) and its 7th (10 or 11, or 9 in
+// a diminished seventh chord). [{pc, k}] with k '3' or '7'; a triad has only its 3rd, a sus or power chord none.
+export function guideTones(c) {
+  const own = c.pcs.slice(0, c.tones ?? c.pcs.length),
+    iv = own.map(pc => (pc - c.root + 12) % 12),
+    dim = iv.includes(3) && iv.includes(6),
+    out = [];
+  own.forEach((pc, i) => {
+    if (iv[i] === 3 || iv[i] === 4) out.push({ pc, k: '3' });
+    else if (iv[i] === 10 || iv[i] === 11 || (dim && iv[i] === 9)) out.push({ pc, k: '7' });
+  });
+  return out;
+}
+// ---- Chord voicings (Progression) ----
+// CAGED chord shapes as open chords, written from string 6 to string 1 ('x' = not played), with the pitch class of
+// their root. A shape moves up the neck by the distance from that root. Major and minor chords have all five
+// shapes; seventh chords only the usual E-form and A-form barre shapes.
+const CAGED_CH = {
+  maj: { E: '022100', A: 'x02220', C: 'x32010', G: '320003', D: 'xx0232' },
+  min: { E: '022000', A: 'x02210', C: 'x3101x', G: '310033', D: 'xx0231' },
+  7: { E: '020100', A: 'x02020' },
+  maj7: { E: '0x110x', A: 'x02120' },
+  m7: { E: '020000', A: 'x02010' },
+  m7b5: { E: '0x00-1x', A: 'x0101x' },
+  dim7: { E: '0x-10-1x', A: 'x0121x' },
+};
+const CAGED_ROOT = { E: 4, A: 9, C: 0, G: 7, D: 2 };
+// '0x00-1x' -> frets for strings 6..1 (a '-' joins the next digit)
+const shapeFrets = p => p.match(/-?\d|x/g).map(x => (x === 'x' ? null : +x));
+// The shape family of a chord, from its own tones: maj, min, 7, maj7, m7, m7b5, dim7, or null (other chords).
+export function chordKind(c) {
+  const iv = new Set(c.pcs.slice(0, c.tones ?? c.pcs.length).map(pc => (pc - c.root + 12) % 12)),
+    h = (...a) => a.every(x => iv.has(x)) && iv.size === a.length + 1;
+  if (h(4, 7)) return 'maj';
+  if (h(3, 7)) return 'min';
+  if (h(4, 7, 10)) return '7';
+  if (h(4, 7, 11)) return 'maj7';
+  if (h(3, 7, 10)) return 'm7';
+  if (h(3, 6, 10)) return 'm7b5';
+  if (h(3, 6, 9)) return 'dim7';
+  return null;
+}
+// Every CAGED voicing of chord c on frets 0..FMAX: [{shape, n: [[string, fret], ...]}].
+export function cagedVoicings(c) {
+  const k = chordKind(c),
+    out = [];
+  if (!k) return out;
+  for (const [shape, p] of Object.entries(CAGED_CH[k])) {
+    const fr = shapeFrets(p).reverse(); // index 0 = string 1
+    for (let o = (c.root - CAGED_ROOT[shape] + 12) % 12; o <= FMAX; o += 12) {
+      const n = [];
+      fr.forEach((f, s) => f != null && n.push([s, f + o]));
+      if (n.every(([, f]) => f >= 0 && f <= FMAX)) out.push({ shape, n });
+    }
+  }
+  return out;
+}
+// Every close triad of chord c (its first three tones: root, 3rd or sus note, 5th) on three adjacent strings,
+// strings set+1 to set+3 (set 0..3), each note once, within 4 frets.
+export function triadVoicings(c, set) {
+  const t = c.pcs.slice(0, c.tones ?? c.pcs.length).slice(0, 3),
+    out = [];
+  if (t.length < 3) return out;
+  const on = s => {
+    const a = [];
+    for (let f = 0; f <= FMAX; f++) if (t.includes((OPEN[s] + f) % 12)) a.push(f);
+    return a;
+  };
+  const [A, B, C] = [on(set), on(set + 1), on(set + 2)];
+  for (const a of A)
+    for (const b of B)
+      for (const d of C) {
+        const pcs = new Set([(OPEN[set] + a) % 12, (OPEN[set + 1] + b) % 12, (OPEN[set + 2] + d) % 12]);
+        if (pcs.size === 3 && Math.max(a, b, d) - Math.min(a, b, d) <= 4)
+          out.push({
+            n: [
+              [set, a],
+              [set + 1, b],
+              [set + 2, d],
+            ],
+          });
+      }
+  return out;
+}
+// Every tone of chord c on frets lo..hi.
+export function tonesIn(c, lo, hi) {
+  const n = [];
+  for (let s = 0; s < 6; s++)
+    for (let f = Math.max(0, lo); f <= Math.min(FMAX, hi); f++) if (c.pcs.includes((OPEN[s] + f) % 12)) n.push([s, f]);
+  return n;
+}
+const meanFret = n => n.reduce((a, x) => a + x[1], 0) / n.length;
+// The position of an arpeggio when the box is off: five frets from one fret below the root on string 6.
+export const arpPos = c => Math.max(0, ((c.root - (OPEN[5] % 12) + 12) % 12) - 1);
+// The voicing of every chord of a progression, in order: [[string, fret], ...] each, or null for "all chord tones".
+// st.pvoice: all, caged, triad, arp; st.pset: triad string set; box: the box window {lo, hi} or null.
+// Triads: every triad on the string set (with the box on, every one inside it; if none fits, as below).
+// With the box on, each chord takes the voicing with the fewest notes outside the box (then the one nearest its
+// middle). With the box off, the first chord takes its voicing nearest the nut, each next one the voicing nearest
+// the one before. An arpeggio keeps the position of the first chord (or the box). A chord with no voicing of that
+// kind (CAGED: sus, aug, 6th, 9th chords...; triad: power chords) shows its tones in the same position.
+export function progVoicings(events, st, box) {
+  const v = st.pvoice || 'all';
+  if (v === 'all' || !events.length) return events.map(() => null);
+  let prev = null;
+  const p0 = box ? box.lo : arpPos(events[0].c),
+    lo = box ? box.lo : p0,
+    hi = box ? box.hi : p0 + 4;
+  return events.map(({ c }) => {
+    const cand = v === 'caged' ? cagedVoicings(c) : v === 'triad' ? triadVoicings(c, st.pset | 0) : [];
+    let pick;
+    const outN = n => (box ? n.filter(([, f]) => f < box.lo || f > box.hi).length : 0);
+    if (!cand.length) pick = tonesIn(c, lo, hi);
+    else if (v === 'triad' && (!box || cand.some(x => !outN(x.n))))
+      // triads: every one on the string set, all along the neck (inside the box when it is on)
+      pick = cand.filter(x => !outN(x.n)).flatMap(x => x.n);
+    else if (box) {
+      const out = n => n.filter(([, f]) => f < box.lo || f > box.hi).length,
+        mid = (box.lo + box.hi) / 2;
+      pick = cand.reduce((b, x) => {
+        const d = out(x.n) - out(b.n) || Math.abs(meanFret(x.n) - mid) - Math.abs(meanFret(b.n) - mid);
+        return d < 0 ? x : b;
+      }).n;
+    } else {
+      const ref = prev ? meanFret(prev) : -1;
+      pick = cand.reduce((b, x) => (Math.abs(meanFret(x.n) - ref) < Math.abs(meanFret(b.n) - ref) ? x : b)).n;
+    }
+    prev = pick;
+    return pick;
+  });
+}
+// How the guide tones move from one chord to the next: from each guide tone of c at a position of cur to the
+// guide tone of the next chord n, at a position of nxt, nearest in pitch (one or two semitones away, nearest on the
+// neck first): [[s, f, s2, f2], ...]. same: only on the same string (used when every chord tone is shown).
+// A guide tone that is also a guide tone of the next chord stays and gets no line.
+export function guideMoves(c, n, cur, nxt, same) {
+  const g = guideTones(c).map(x => x.pc),
+    gn = guideTones(n).map(x => x.pc),
+    pitch = ([s, f]) => OPEN[s] + f,
+    out = [];
+  const to = nxt.filter(p => gn.includes(pitch(p) % 12));
+  for (const p of cur) {
+    const pc = pitch(p) % 12;
+    if (!g.includes(pc) || gn.includes(pc)) continue;
+    let best = null,
+      bd = 1e9;
+    for (const q of to) {
+      const dp = Math.abs(pitch(q) - pitch(p));
+      if (dp < 1 || dp > 2 || (same && q[0] !== p[0])) continue;
+      const d = dp * 100 + Math.abs(q[0] - p[0]) * 10 + Math.abs(q[1] - p[1]);
+      if (d < bd) [best, bd] = [q, d];
+    }
+    if (best) out.push([p[0], p[1], best[0], best[1]]);
+  }
+  return out;
+}
 // Arpeggio of chord c (from parseChord) for the Progression backing: n notes (MIDI), one per eighth note.
 // The chord tones from the root upward (root in the bass octave, E2 to D♯3), then the octave, then back down, and
 // again: R 3 5 8 5 3 R 3 … for a triad, R 3 5 7 8 7 5 3 … for a seventh chord. A slash chord's bass starts each pass,
