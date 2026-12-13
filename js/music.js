@@ -816,21 +816,28 @@ const meanFret = n => n.reduce((a, x) => a + x[1], 0) / n.length;
 // fits, the one with the fewest notes outside it (then the one nearest its middle). A chord with no voicing of that
 // kind (CAGED: sus, aug, 6th, 9th chords...; triad: power chords) shows all its tones (inside the box when it is on).
 export function progVoicings(events, st, box) {
-  const v = st.pvoice || 'all';
-  if (v === 'all' || !events.length) return events.map(() => null);
-  const lo = box ? box.lo : 0,
-    hi = box ? box.hi : FMAX,
-    out = n => (box ? n.filter(([, f]) => f < box.lo || f > box.hi).length : 0),
-    mid = box && (box.lo + box.hi) / 2;
   return events.map(({ c }) => {
-    const cand = v === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
-    if (!cand.length) return tonesIn(c, lo, hi);
-    if (!box || cand.some(x => !out(x.n))) return cand.filter(x => !out(x.n)).flatMap(x => x.n);
-    return cand.reduce((b, x) => {
+    if ((st.pvoice || 'all') === 'all') return null;
+    const g = chordVoicings(c, st, box);
+    return g ? g.flatMap(x => x.n) : tonesIn(c, box ? box.lo : 0, box ? box.hi : FMAX);
+  });
+}
+// The voicings of chord c that progVoicings shows, each whole ({shape, n} for CAGED forms, {n} for triads), or null
+// when it shows no voicing (All chord tones, or a chord with no voicing of the kind).
+export function chordVoicings(c, st, box) {
+  const v = st.pvoice || 'all';
+  if (v === 'all') return null;
+  const cand = v === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
+  if (!cand.length) return null;
+  const out = n => (box ? n.filter(([, f]) => f < box.lo || f > box.hi).length : 0),
+    mid = box && (box.lo + box.hi) / 2;
+  if (!box || cand.some(x => !out(x.n))) return cand.filter(x => !out(x.n));
+  return [
+    cand.reduce((b, x) => {
       const d = out(x.n) - out(b.n) || Math.abs(meanFret(x.n) - mid) - Math.abs(meanFret(b.n) - mid);
       return d < 0 ? x : b;
-    }).n;
-  });
+    }),
+  ];
 }
 // How the guide tones move from one chord to the next: from each guide tone of c at a position of cur to the
 // guide tone of the next chord n, at a position of nxt, nearest in pitch (one or two semitones away, nearest on the
