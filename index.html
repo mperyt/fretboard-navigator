@@ -67,8 +67,17 @@
 </header>
 
 <div class="strip" id="stripwrap" style="display:none">
-  <div class="striphead"><span id="pstat" class="mute"></span></div>
+  <div class="striphead"><span id="pstat" class="mute"></span><div class="row"><div id="preset"></div><div id="ptrans"></div></div></div>
   <div class="bars" id="bars"></div>
+  <span class="err" id="perr"></span>
+  <div class="chipedit" id="chipedit" role="group" aria-labelledby="cehead" hidden>
+    <div class="cehead"><b id="cehead"></b><button type="button" class="tb-btn" id="ceclose" data-i-aria="close"><span data-ic="close"></span></button></div>
+    <div class="cerow"><span class="celab" data-i="degree">Degree</span><div class="seg" id="cedeg"></div></div>
+    <div class="cerow"><span class="celab" data-i="chord">Chord</span><div class="seg" id="cekind"></div></div>
+    <div class="cerow" id="cechr" hidden><span class="celab" data-i="ce_chr">Root and quality</span><div class="row"><div class="seg" id="ceacc"></div><div id="ceq"></div></div></div>
+    <div class="cerow"><span class="celab" data-i="beats">Beats</span><div class="seg" id="cebeats"></div></div>
+    <div class="cerow ceact"><button type="button" class="btn" id="celeft"><span data-ic="chevron_left"></span><span data-i="move_left">Move left</span></button><button type="button" class="btn" id="ceright"><span data-i="move_right">Move right</span><span data-ic="chevron_right"></span></button><button type="button" class="btn" id="cedel"><span data-ic="delete"></span><span data-i="remove">Remove</span></button></div>
+  </div>
 </div>
 <div class="tb" id="tbar" role="toolbar" data-i-aria="tbar">
   <div class="tb-g">
@@ -111,10 +120,9 @@
 
 <section class="band" id="ctxband" style="padding-top:18px">
   <div class="ctl" id="ctx">
-    <div class="grp" data-for="prog" style="flex-basis:100%"><span><span data-i="chart">Chord chart</span><button type="button" class="tip" id="tip-chart">i</button></span><input type="text" id="chart" spellcheck="false" autocomplete="off" class="txt" data-i-aria="chart"><span class="err" id="perr"></span></div>
+    <div class="grp" data-for="prog" style="flex-basis:100%"><span><span data-i="chart">Chord chart</span><button type="button" class="tip" id="tip-chart">i</button></span><input type="text" id="chart" spellcheck="false" autocomplete="off" class="txt" data-i-aria="chart"></div>
     <div class="grp" data-for="prog"><span><span data-i="bpb">Beats per bar</span></span><div class="seg" id="bpb"></div></div>
-    <div class="grp" data-for="prog"><span><span data-i="preset">Preset</span></span><div class="row"><select id="preset" data-i-aria="preset"></select><button type="button" class="btn" id="pdel" data-i="delete">Delete</button></div></div>
-    <div class="grp" data-for="prog"><span><span data-i="saveas">Save chart, key and tempo as</span></span><div class="row"><input type="text" id="pname" class="txt" style="width:230px" data-i-ph="ph_preset" data-i-aria="aria_pname"><button type="button" class="btn" id="psave" data-i="save">Save</button></div><span class="err" id="pnerr"></span></div>
+    <div class="grp" data-for="prog"><span><span data-i="saveas">Save chart, key and tempo as</span></span><div class="row"><input type="text" id="pname" class="txt" style="width:230px" data-i-ph="ph_preset" data-i-aria="aria_pname"><button type="button" class="btn" id="psave" data-i="save">Save</button><button type="button" class="btn" id="pdel" data-i="delpreset">Delete the chosen preset</button></div><span class="err" id="pnerr"></span></div>
   </div>
 </section>
 

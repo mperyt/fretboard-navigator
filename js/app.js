@@ -13,6 +13,18 @@ import {
   model,
   parseChord,
   parseChart,
+  chipEvents,
+  chartChips,
+  chipsChart,
+  chipChord,
+  chipRN,
+  chipQ,
+  chipRoot,
+  buildChord,
+  QS,
+  QPICK,
+  BUILTIN,
+  presetScale,
   startOpts,
   runOctDn,
   runFreeDn,
@@ -47,8 +59,10 @@ globalThis.__fn = {
   startOpts,
   parseChord,
   parseChart,
+  chipEvents,
+  chartChips,
 }; // for the browser tests
-const CANON = 'A | E | F#m | C#m | D | A | D | E';
+const CANON = chartChips('A | E | F#m | C#m | D | A | D | E', 4, 9, 'maj');
 const DEF = {
   lang: 'en',
   nn: 'abc',
@@ -69,13 +83,13 @@ const DEF = {
   b3: 'root',
   rdir: 'up',
   loop: false,
-  chart: CANON,
+  chips: CANON,
   bpb: 4,
   pbpm: 90,
   pclick: true,
   pback: true,
   psel: 0,
-  presets: [{ name: 'Christmas Canon (A major)', chart: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
+  presets: [{ name: 'Christmas Canon (A major)', chips: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
 };
 let st = Object.assign({}, DEF);
 try {
@@ -84,7 +98,23 @@ try {
   delete st.add; // the Added notes switch is gone: older saved states may still hold add: false
   delete st.chain; // the run chain is gone (December 2026): saved chains are dropped
   delete st.setup; // the setup panel (only in a preview, December 2026) is gone
+  // Typed chord charts became chips (Roman numerals, December 2026): the chart and every saved preset are
+  // turned into chips in their own key; one that does not parse is dropped.
+  if (typeof st.chart === 'string' && !Array.isArray(s.chips))
+    st.chips = chartChips(st.chart, st.bpb, st.t, st.sc) || [];
+  delete st.chart;
+  st.presets = (st.presets || [])
+    .map(p => {
+      if (Array.isArray(p.chips)) return p;
+      const chips = chartChips(p.chart, p.bpb, p.t, p.sc);
+      if (!chips) return null;
+      const q = Object.assign({}, p, { chips });
+      delete q.chart;
+      return q;
+    })
+    .filter(Boolean);
 } catch (e) {}
+if (!Array.isArray(st.chips)) st.chips = CANON;
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
 const save = () => {
@@ -130,7 +160,8 @@ let playing = false,
   cur = null,
   PROG = null,
   P = null,
-  progSel = 0;
+  progSel = 0,
+  edit = -1; // the chip open in the chip editor, or -1
 function seg(id, items, curv, on) {
   const el = $(id);
   el.innerHTML = items
@@ -250,23 +281,99 @@ function sndMsg(on) {
   if (el) el.hidden = !on;
 }
 setOnBlocked(sndMsg);
+const progEv = () => chipEvents(st.chips, st.t, st.sc, st.bpb);
+// The chord chips above the neck, grouped in bars by where they start; + adds one at the end.
 function renderStrip() {
-  const p = parseChart(st.chart, st.bpb);
-  $('perr').textContent = errText(p);
+  const p = progEv();
+  $('perr').textContent = '';
   PROG = p.err ? null : p;
-  if (!PROG) {
-    $('bars').innerHTML = '';
-    return;
-  }
-  if (progSel >= PROG.events.length) progSel = 0;
+  if (edit >= st.chips.length) edit = -1;
+  if (PROG && progSel >= PROG.events.length) progSel = 0;
   const by = [];
-  PROG.events.forEach((e, i) => (by[e.bar] = by[e.bar] || []).push([e, i]));
-  $('bars').innerHTML = Array.from(by, g =>
-    g
-      ? `<div class="bar">${g.map(([e, i]) => `<button type="button" class="card" data-ci="${i}" style="flex-grow:${e.beats}"><span class="cn">${esc(e.c.sym)}</span><span class="ct">${e.c.notes.join(' ')}</span><span class="pr"></span></button>`).join('')}</div>`
-      : '',
-  ).join('');
+  if (PROG) PROG.events.forEach(e => (by[e.bar] = by[e.bar] || []).push(e));
+  const chip = e =>
+    `<div class="chip${e.i === edit ? ' edit' : ''}" data-ci="${e.i}" style="flex-grow:${e.beats}"><button type="button" class="card" data-ci="${e.i}" aria-label="${esc(L('chip_aria', { n: e.i + 1, rn: e.c.rn, c: e.c.sym, b: e.beats }))}" aria-expanded="${e.i === edit}"><span class="cn">${esc(e.c.rn)}</span><span class="cs">${esc(e.c.sym)}<small>${esc(L('beats_n', { n: +e.beats.toFixed(2) }))}</small></span><span class="ct">${esc(e.c.notes.join(' '))}</span><span class="pr"></span></button><button type="button" class="cx" data-ci="${e.i}" aria-label="${esc(L('chip_del', { n: e.i + 1 }))}" data-tip="${esc(L('chip_del', { n: e.i + 1 }))}">${icon('close')}</button></div>`;
+  $('bars').innerHTML =
+    by
+      .map(g =>
+        g
+          ? `<div class="bar" style="flex-grow:${g.reduce((a, e) => a + e.beats, 0)}">${g.map(chip).join('')}</div>`
+          : '',
+      )
+      .join('') +
+    `<button type="button" class="cadd" id="cadd" aria-label="${esc(L('chip_add'))}" data-tip="${esc(L('chip_add'))}">${icon('add')}</button>`;
+  if (!PROG) $('perr').textContent = L('e_nochips');
+  chipEditor();
   markStrip();
+}
+// The editor of chip `edit`: degree, triad / seventh / chromatic (♭ ♮ ♯ and any quality), beats, move, remove.
+function chipEditor() {
+  const box = $('chipedit'),
+    ch = st.chips[edit];
+  box.hidden = !ch || !!P;
+  if (box.hidden) return;
+  const chrom = ch.a !== 0 || (ch.q !== 'tri' && ch.q !== '7th'),
+    c = chipChord(ch, st.t, st.sc);
+  $('cehead').textContent = L('chip_n', { n: edit + 1, m: st.chips.length }) + ': ' + c.rn + ' · ' + c.sym;
+  seg(
+    'cedeg',
+    [0, 1, 2, 3, 4, 5, 6].map(d => [d, esc(chipRN(Object.assign({}, ch, { d }), st.sc))]),
+    ch.d,
+    v => chipSet({ d: +v }),
+  );
+  seg(
+    'cekind',
+    [
+      ['tri', esc(L('ck_tri'))],
+      ['7th', esc(L('ck_7th'))],
+      ['chr', esc(L('ck_chr')), L('t_chr')],
+    ],
+    chrom ? 'chr' : ch.q,
+    v => chipSet(v === 'chr' ? { q: chipQ(ch, st.sc) } : { q: v, a: 0 }),
+  );
+  $('cechr').hidden = !chrom;
+  seg(
+    'ceacc',
+    [
+      [-1, '♭', '', L('acc_flat')],
+      [0, '♮', '', L('acc_nat')],
+      [1, '♯', '', L('acc_sharp')],
+    ],
+    ch.a,
+    v => chipSet({ a: +v, q: chipQ(ch, st.sc) }),
+  );
+  const root = chipRoot(ch, st.t, st.sc);
+  menu($('ceq'), {
+    items: QPICK.map(q => [q, buildChord(root, q, null).sym + '  ' + L('q_' + (q || 'maj'))]),
+    value: chipQ(ch, st.sc),
+    label: L('quality'),
+    onSelect: v => chipSet({ q: v }),
+  });
+  const bs = [1, 2, 3, 4, 6, 8, 12, 16];
+  if (!bs.includes(ch.b)) bs.push(ch.b);
+  seg(
+    'cebeats',
+    bs.sort((x, y) => x - y).map(n => [n, String(+n.toFixed(2))]),
+    ch.b,
+    v => chipSet({ b: +v }),
+  );
+  $('celeft').disabled = edit === 0;
+  $('ceright').disabled = edit === st.chips.length - 1;
+}
+// Change the open chip; the preset keeps its name in the menu until another is picked.
+function chipSet(patch) {
+  const chips = st.chips.slice();
+  chips[edit] = Object.assign({}, chips[edit], patch);
+  set({ chips });
+}
+function chipMove(from, to) {
+  if (to < 0 || to >= st.chips.length || to === from) return;
+  const chips = st.chips.slice(),
+    [x] = chips.splice(from, 1);
+  chips.splice(to, 0, x);
+  if (edit === from) edit = to;
+  progSel = to;
+  set({ chips });
 }
 function markStrip() {
   const on = P ? P.idx : progSel;
@@ -282,13 +389,14 @@ function progPlay() {
     progStop();
     return;
   }
-  const p = parseChart(st.chart, st.bpb);
+  const p = progEv();
   if (p.err) {
-    $('perr').textContent = errText(p);
+    $('perr').textContent = L('e_nochips');
     return;
   }
   stop();
   PROG = p;
+  chipEditor();
   P = { b: -st.bpb, idx: -1, last: false };
   P.sched = startScheduler({ lead: 0.12, step: progStep, show: progShow, done: progStop });
   if (!P.sched) {
@@ -344,6 +452,7 @@ function progStop() {
   syncPlay();
   $('pstat').textContent = L('pstat_idle');
   markStrip();
+  chipEditor();
   draw();
 }
 const pitch = n => OPEN[n[0]] + n[1];
@@ -619,14 +728,34 @@ function ui() {
     st.bpb,
     v => set({ bpb: +v }),
   );
-  if (document.activeElement !== $('chart')) $('chart').value = st.chart;
+  if (document.activeElement !== $('chart')) $('chart').value = chipsChart(st.chips, st.t, st.sc, st.bpb);
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
-  $('preset').innerHTML = st.presets.length
-    ? st.presets
-        .map((p, i) => `<option value="${i}"${i === st.psel ? ' selected' : ''}>${esc(p.name)}</option>`)
-        .join('')
-    : `<option value="-1">${esc(L('nopresets'))}</option>`;
+  // Presets: the built-in progressions, then the saved ones. psel: 'b:<id>' or the index of a saved one.
+  const pitems = BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
+  menu($('preset'), {
+    items: pitems,
+    value: pitems.some(x => String(x[0]) === String(st.psel)) ? st.psel : null,
+    text: pitems.some(x => String(x[0]) === String(st.psel)) ? undefined : L('preset'),
+    label: L('preset'),
+    chip: true,
+    tip: L('t_preset'),
+    onSelect: v => pickPreset(v),
+  });
+  $('pdel').disabled = !st.presets[st.psel];
+  // Transpose: move the tonic (the chips follow it) by -5 to +6 semitones.
+  menu($('ptrans'), {
+    items: [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(k => [
+      k,
+      L('tr_item', { k: (k > 0 ? '+' : '−') + Math.abs(k), n: pretty(tonicName((st.t + k + 12) % 12, st.sc)) }),
+    ]),
+    value: null,
+    text: L('transpose'),
+    label: L('transpose'),
+    chip: true,
+    tip: L('t_transpose'),
+    onSelect: k => set({ t: (st.t + +k + 12) % 12, start: 0, chord: -1 }),
+  });
   $('stripwrap').style.display = st.view === 'prog' ? '' : 'none';
   renderStrip();
   const deg = $('degsw');
@@ -917,11 +1046,18 @@ $('loop').onclick = () => {
   });
   window.addEventListener('scroll', hide, { passive: true });
 }
+// Typing a chart (letter chords) replaces the chips when it reads; an error leaves them as they are.
 $('chart').oninput = e => {
-  st.chart = e.target.value;
-  save();
+  const p = parseChart(e.target.value, st.bpb);
   if (P) progStop();
+  if (p.err) {
+    $('perr').textContent = errText(p);
+    return;
+  }
+  st.chips = chartChips(e.target.value, st.bpb, st.t, st.sc);
+  save();
   progSel = 0;
+  edit = -1;
   renderStrip();
   draw();
 };
@@ -940,20 +1076,122 @@ $('pback').onclick = () => {
   save();
   toolbar(false);
 };
+// Chips: a tap shows the chord on the neck and opens its editor (a second tap closes it); × removes it;
+// + adds a copy of the open chip (or I) at the end. Dragging a chip sideways moves it.
 $('bars').addEventListener('click', e => {
+  if (dragged) return;
+  if (e.target.closest('#cadd')) {
+    const base = st.chips[edit] || st.chips[st.chips.length - 1],
+      ch = base ? Object.assign({}, base) : { d: 0, a: 0, q: 'tri', b: st.bpb };
+    if (!base) ch.b = st.bpb;
+    edit = progSel = st.chips.length;
+    set({ chips: st.chips.concat([ch]) });
+    return;
+  }
+  const x = e.target.closest('.cx');
+  if (x) {
+    const i = +x.dataset.ci,
+      chips = st.chips.slice();
+    chips.splice(i, 1);
+    if (edit === i) edit = -1;
+    else if (edit > i) edit--;
+    if (progSel >= i && progSel > 0) progSel--;
+    set({ chips });
+    return;
+  }
   const c = e.target.closest('.card');
   if (!c || P) return;
-  progSel = +c.dataset.ci;
-  markStrip();
+  const i = +c.dataset.ci;
+  edit = edit === i ? -1 : i;
+  progSel = i;
+  renderStrip();
   draw();
 });
-$('preset').onchange = e => {
-  const i = +e.target.value,
-    p = st.presets[i];
-  if (!p) return;
-  progSel = 0;
-  set({ psel: i, chart: p.chart, bpb: p.bpb, pbpm: p.bpm, t: p.t, sc: p.sc, chord: -1 });
+let dragged = false;
+{
+  // Drag to reorder: after the pointer moves 8 px sideways from a chip, the chip follows it; on release it
+  // goes before the chip under the pointer (or after the last one).
+  let d = null;
+  const chipsEls = () => [...document.querySelectorAll('#bars .chip')];
+  $('bars').addEventListener('pointerdown', e => {
+    const el = e.target.closest('.chip');
+    if (!el || e.target.closest('.cx') || P || e.button) return;
+    d = { el, i: +el.dataset.ci, x: e.clientX, y: e.clientY, on: false, to: null, id: e.pointerId };
+    dragged = false;
+  });
+  $('bars').addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x,
+      dy = e.clientY - d.y;
+    if (!d.on) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+      d.on = true;
+      d.el.setPointerCapture(e.pointerId);
+      d.el.classList.add('drag');
+    }
+    d.el.style.transform = `translate(${dx}px,${dy}px)`;
+    let to = st.chips.length;
+    for (const c of chipsEls()) {
+      if (c === d.el) continue;
+      const r = c.getBoundingClientRect();
+      if (e.clientY < r.bottom && e.clientX < r.left + r.width / 2 && e.clientY > r.top - 4) {
+        to = +c.dataset.ci;
+        break;
+      }
+      if (e.clientY < r.top - 4) {
+        to = +c.dataset.ci;
+        break;
+      }
+    }
+    d.to = to;
+    chipsEls().forEach(c => c.classList.toggle('dropat', +c.dataset.ci === to && c !== d.el));
+    $('cadd').classList.toggle('dropat', to === st.chips.length);
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const q = d;
+    d = null;
+    if (!q.on) return;
+    dragged = true;
+    setTimeout(() => (dragged = false));
+    q.el.style.transform = '';
+    q.el.classList.remove('drag');
+    if (e.type === 'pointercancel' || q.to == null) return renderStrip();
+    chipMove(q.i, q.to > q.i ? q.to - 1 : q.to);
+    renderStrip();
+  };
+  $('bars').addEventListener('pointerup', end);
+  $('bars').addEventListener('pointercancel', end);
+}
+$('celeft').onclick = () => chipMove(edit, edit - 1);
+$('ceright').onclick = () => chipMove(edit, edit + 1);
+$('cedel').onclick = () => {
+  const chips = st.chips.slice();
+  chips.splice(edit, 1);
+  progSel = Math.max(0, Math.min(edit, chips.length - 1));
+  edit = -1;
+  set({ chips });
 };
+$('ceclose').onclick = () => {
+  const i = edit;
+  edit = -1;
+  renderStrip();
+  const c = document.querySelector(`#bars .card[data-ci="${i}"]`);
+  if (c) c.focus();
+};
+// A built-in preset keeps the tonic (and the scale when it is of the preset's family); a saved one brings back
+// its key, beats per bar and tempo.
+function pickPreset(v) {
+  progSel = 0;
+  edit = -1;
+  if (String(v).startsWith('b:')) {
+    const b = BUILTIN.find(x => 'b:' + x.id === v);
+    if (b) set({ psel: v, chips: b.chips.map(c => Object.assign({}, c)), sc: presetScale(b, st.sc), chord: -1 });
+    return;
+  }
+  const p = st.presets[+v];
+  if (p) set({ psel: +v, chips: p.chips, bpb: p.bpb, pbpm: p.bpm, t: p.t, sc: p.sc, chord: -1 });
+}
 $('psave').onclick = () => {
   const name = $('pname').value.trim();
   $('pnerr').textContent = '';
@@ -961,11 +1199,11 @@ $('psave').onclick = () => {
     $('pnerr').textContent = L('e_name');
     return;
   }
-  if (parseChart(st.chart, st.bpb).err) {
+  if (!st.chips.length) {
     $('pnerr').textContent = L('e_fix');
     return;
   }
-  const p = { name, chart: st.chart, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: st.sc };
+  const p = { name, chips: st.chips, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: st.sc };
   const ps = st.presets.slice(),
     j = ps.findIndex(x => x.name === name);
   if (j >= 0) ps[j] = p;

@@ -677,27 +677,149 @@ kbd {
   font-variant-numeric: tabular-nums;
 }
 .bars {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  align-items: stretch;
 }
+/* one bar: the chips that start in it, as wide as their beats */
 .bar {
   display: flex;
   gap: 4px;
+  flex: 1 1 0;
+  min-width: 132px;
   padding-left: 8px;
   border-left: 2px solid var(--line);
 }
+.chip {
+  flex: 1 1 0;
+  position: relative;
+  min-width: 0;
+  display: flex;
+  touch-action: pan-y;
+}
+.chip.drag {
+  z-index: 5;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.chip.dropat,
+.cadd.dropat {
+  box-shadow: -4px 0 0 var(--ink);
+  border-radius: 8px;
+}
 .card {
   flex: 1 1 0;
+  min-width: 0;
   position: relative;
   border: 1px solid var(--line);
   background: var(--panel);
+  color: var(--ink);
   border-radius: 8px;
-  padding: 8px 10px 12px;
+  padding: 8px 30px 12px 10px;
   cursor: pointer;
   text-align: left;
   overflow: hidden;
-  min-height: 66px;
+  min-height: 74px;
+  font: inherit;
+}
+.chip.edit .card {
+  border-color: var(--sel);
+  box-shadow: inset 0 0 0 2px var(--sel);
+}
+/* × on a chip: 44 px tall touch target in the top-right corner */
+.cx {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 32px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cx .ic {
+  width: 18px;
+  height: 18px;
+}
+.cx:hover {
+  color: var(--ink);
+}
+.cadd {
+  min-width: 56px;
+  min-height: 74px;
+  border: 1px dashed var(--mute);
+  background: none;
+  color: var(--ink);
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cadd:hover {
+  border-style: solid;
+}
+.card .cs {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 4px;
+  white-space: nowrap;
+}
+.card .cs small {
+  font-weight: 400;
+  color: var(--mute);
+  margin-left: 6px;
+  font-size: 12px;
+}
+/* the chip editor, under the chips */
+.chipedit {
+  margin-top: 12px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chipedit[hidden] {
+  display: none;
+}
+.cehead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 17px;
+}
+.cerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.cerow[hidden] {
+  display: none;
+}
+.celab {
+  min-width: 70px;
+  font-size: 14px;
+  color: var(--mute);
+}
+.ceact .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+#perr:empty {
+  display: none;
 }
 .card .cn {
   display: block;

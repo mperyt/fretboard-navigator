@@ -150,13 +150,15 @@ export const QM = {
 };
 export const OFF = { 0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 4, 7: 4, 8: 4, 9: 5, 10: 6, 11: 6 };
 export const accOf = a => (a === '#' || a === '♯' ? 1 : a === 'b' || a === '♭' ? -1 : 0);
-export function parseChord(tok) {
-  const r = /^([A-G])([#b♯♭]?)([^/]*)(?:\/([A-G])([#b♯♭]?))?$/.exec(tok);
-  if (!r) return null;
-  const ivs = QM[r[3]];
+// A note name (letters, # and b) to its pitch class.
+export const pcOf = n => (LPC[LET.indexOf(n[0])] + [...n.slice(1)].reduce((a, c) => a + accOf(c), 0) + 120) % 12;
+// The chord of quality q (a key of QM) on the root named rn (e.g. 'F#'), each note spelled from the root's
+// letter; bassName: the bass of a slash chord, or null.
+export function buildChord(rn, q, bassName) {
+  const ivs = QM[q];
   if (!ivs) return null;
-  const li = LET.indexOf(r[1]),
-    root = (LPC[li] + accOf(r[2]) + 12) % 12,
+  const li = LET.indexOf(rn[0]),
+    root = pcOf(rn),
     pcs = [],
     nm = {},
     notes = [];
@@ -172,22 +174,23 @@ export function parseChord(tok) {
     }
   });
   let bass = null;
-  if (r[4]) {
-    bass = (LPC[LET.indexOf(r[4])] + accOf(r[5]) + 12) % 12;
+  if (bassName) {
+    bass = pcOf(bassName);
     if (!pcs.includes(bass)) {
       pcs.push(bass);
-      nm[bass] = pretty(r[4] + (r[5] || ''));
+      nm[bass] = pretty(bassName);
       notes.push(nm[bass]);
     }
   }
-  return {
-    sym: pretty(r[1] + (r[2] || '')) + r[3] + (r[4] ? '/' + pretty(r[4] + (r[5] || '')) : ''),
-    root,
-    pcs,
-    nm,
-    notes,
-    bass,
-  };
+  return { sym: pretty(rn) + (QS[q] ?? q) + (bassName ? '/' + pretty(bassName) : ''), root, pcs, nm, notes, bass, q };
+}
+export function parseChord(tok) {
+  const r = /^([A-G])([#b♯♭]?)([^/]*)(?:\/([A-G])([#b♯♭]?))?$/.exec(tok);
+  if (!r) return null;
+  const a = x => (x === '♯' ? '#' : x === '♭' ? 'b' : x || '');
+  const c = buildChord(r[1] + a(r[2]), r[3], r[4] ? r[4] + a(r[5]) : null);
+  if (c) c.sym = pretty(r[1] + a(r[2])) + r[3] + (r[4] ? '/' + pretty(r[4] + a(r[5])) : '');
+  return c;
 }
 export function parseChart(text, bpb) {
   const bars = String(text || '')
@@ -213,6 +216,174 @@ export function parseChart(text, bpb) {
     }
   }
   return { events, total: beat, bars: bars.length };
+}
+// ---------- Progressions as chips (Roman numerals) ----------
+// A chip is one chord of a progression: { d, a, q, b }.
+//   d: scale degree 0..6 (of the scale's parent major or minor, so pentatonics have all 7);
+//   a: chromatic shift of the root, -1 (♭), 0 or 1 (♯);
+//   q: 'tri' (the triad of the scale on that degree), '7th' (its seventh chord), or a key of QM (any quality:
+//      a chromatic chord);
+//   b: beats.
+// Chips follow the tonic and the scale: ii in C major is Dm, in D major Em.
+// How each quality is written after the root (chord symbol) and after the numeral.
+export const QS = {
+  '': '',
+  m: 'm',
+  dim: '°',
+  aug: '+',
+  sus2: 'sus2',
+  sus4: 'sus4',
+  5: '5',
+  6: '6',
+  m6: 'm6',
+  7: '7',
+  maj7: 'maj7',
+  m7: 'm7',
+  m7b5: 'm7♭5',
+  dim7: '°7',
+  mmaj7: 'm(maj7)',
+  augmaj7: '+maj7',
+  '7sus4': '7sus4',
+  9: '9',
+  add9: 'add9',
+};
+const QRN = { m7b5: 'ø7', mmaj7: '(maj7)', m: '', m7: '7', m6: '6', dim: '°', dim7: '°7' };
+// Minor-sounding qualities: their numeral is written in lower case.
+const QLOW = new Set(['m', 'dim', 'm6', 'm7', 'm7b5', 'dim7', 'mmaj7']);
+// The qualities offered for a chromatic chip, in menu order.
+export const QPICK = [
+  '',
+  'm',
+  'dim',
+  'aug',
+  'sus2',
+  'sus4',
+  '6',
+  'm6',
+  '7',
+  'maj7',
+  'm7',
+  'm7b5',
+  'dim7',
+  'mmaj7',
+  '9',
+  'add9',
+];
+QM.augmaj7 = [0, 4, 8, 11];
+const TRI = { '4,7': '', '3,7': 'm', '3,6': 'dim', '4,8': 'aug' };
+const SEV = {
+  '4,7,11': 'maj7',
+  '4,7,10': '7',
+  '3,7,10': 'm7',
+  '3,7,11': 'mmaj7',
+  '3,6,10': 'm7b5',
+  '3,6,9': 'dim7',
+  '4,8,11': 'augmaj7',
+};
+// The quality (key of QM) of the triad or seventh chord on degree d of scale sc.
+export function diaQ(sc, d, seventh) {
+  const par = PAR[SC[sc].par],
+    iv = k => (par[(d + k) % 7] - par[d] + 12) % 12;
+  return seventh ? SEV[[iv(2), iv(4), iv(6)].join()] : TRI[[iv(2), iv(4)].join()];
+}
+// The quality of a chip (a key of QM).
+export const chipQ = (ch, sc) =>
+  ch.q === 'tri' ? diaQ(sc, ch.d, false) : ch.q === '7th' ? diaQ(sc, ch.d, true) : ch.q;
+// The root name of a chip on tonic t (letters, # and b): the scale's name of degree d, moved by a.
+export function chipRoot(ch, t, sc) {
+  const n = spell(t, sc)[ch.d],
+    acc = [...n.slice(1)].reduce((x, c) => x + accOf(c), 0) + (ch.a || 0);
+  return n[0] + (acc > 0 ? '#'.repeat(acc) : 'b'.repeat(-acc));
+}
+// The Roman numeral of a chip: ♭ or ♯, the degree (lower case for minor and diminished chords), the quality.
+export function chipRN(ch, sc) {
+  const q = chipQ(ch, sc),
+    RN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][ch.d];
+  return (ch.a < 0 ? '♭' : ch.a > 0 ? '♯' : '') + (QLOW.has(q) ? RN.toLowerCase() : RN) + (QRN[q] ?? QS[q] ?? q);
+}
+// The chord of a chip (like parseChord), with its numeral in rn.
+export function chipChord(ch, t, sc) {
+  const c = buildChord(chipRoot(ch, t, sc), chipQ(ch, sc), null);
+  c.rn = chipRN(ch, sc);
+  return c;
+}
+// The events of a list of chips: one per chip, with its start and length in beats; bars of bpb beats.
+export function chipEvents(chips, t, sc, bpb) {
+  if (!chips || !chips.length) return { err: 'e_empty' };
+  const events = [];
+  let beat = 0;
+  chips.forEach((ch, i) => {
+    events.push({ c: chipChord(ch, t, sc), start: beat, beats: ch.b, bar: Math.floor(beat / bpb), i });
+    beat += ch.b;
+  });
+  return { events, total: beat, bars: Math.ceil(beat / bpb) };
+}
+// The chip of chord c (from parseChord) in the key of tonic t, scale sc: its degree, the ♭ or ♯ that its root
+// needs, and 'tri' or '7th' when it is the scale's own chord. A slash chord loses its bass.
+export function chordChip(c, t, sc, b) {
+  const par = PAR[SC[sc].par],
+    r = (c.root - t + 12) % 12;
+  let d = par.indexOf(r),
+    a = 0;
+  if (d < 0) {
+    d = par.indexOf((r + 1) % 12);
+    a = -1;
+  }
+  if (d < 0) {
+    d = par.indexOf((r + 11) % 12);
+    a = 1;
+  }
+  const q = QALIAS[c.q] ?? c.q;
+  const k = !a && q === diaQ(sc, d, false) ? 'tri' : !a && q === diaQ(sc, d, true) ? '7th' : q;
+  return { d, a, q: k, b };
+}
+const QALIAS = {
+  M: '',
+  maj: '',
+  min: 'm',
+  '-': 'm',
+  '°': 'dim',
+  o: 'dim',
+  '+': 'aug',
+  sus: 'sus4',
+  M7: 'maj7',
+  min7: 'm7',
+};
+// A typed chord chart (parseChart) to chips; null when it does not parse.
+export function chartChips(text, bpb, t, sc) {
+  const p = parseChart(text, bpb);
+  return p.err ? null : p.events.map(e => chordChip(e.c, t, sc, e.beats));
+}
+// Built-in progressions. sc: the scale family they are written for ('maj' or 'min'); picking one keeps the tonic
+// and switches to that family's scale when the current scale is of the other.
+const ch = (d, q, b = 4, a = 0) => ({ d, a, q, b });
+export const BUILTIN = [
+  { id: 'iiVI', sc: 'maj', chips: [ch(1, '7th'), ch(4, '7th'), ch(0, '7th', 8)] },
+  { id: 'IVviIV', sc: 'maj', chips: [ch(0, 'tri'), ch(4, 'tri'), ch(5, 'tri'), ch(3, 'tri')] },
+  { id: 'IviiiV', sc: 'maj', chips: [ch(0, 'tri'), ch(5, 'tri'), ch(1, 'tri'), ch(4, 'tri')] },
+  { id: 'blues', sc: 'maj', chips: [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4].map(d => ch(d, '7')) },
+];
+// The scale to use for built-in preset p when the current scale is sc: sc itself when it belongs to p's family
+// (major and major pentatonic; natural minor, harmonic minor and minor pentatonic), else p's scale.
+export const presetScale = (p, sc) => ((SC[sc].par === 'maj') === (p.sc === 'maj') ? sc : p.sc);
+// Turn a progression to plain letter chords for the chart text: bars of bpb beats, '.' holds a beat.
+export function chipsChart(chips, t, sc, bpb) {
+  const e = chipEvents(chips, t, sc, bpb);
+  if (e.err) return '';
+  const beats = [];
+  e.events.forEach((ev, i) => {
+    const n = Math.max(1, Math.round(ev.beats));
+    for (let k = 0; k < n; k++) beats.push(k ? '.' : chipRoot(chips[i], t, sc) + chipQ(chips[i], sc));
+  });
+  const bars = [];
+  for (let i = 0; i < beats.length; i += bpb) {
+    const bar = beats.slice(i, i + bpb);
+    if (bar.length === bpb && bar.slice(1).every(x => x === '.')) bars.push(bar[0]);
+    else if (bpb % 2 === 0 && bar.length === bpb && bar.every((x, k) => (k % (bpb / 2) ? x === '.' : x !== '.')))
+      bars.push(bar[0] + ' ' + bar[bpb / 2]);
+    else bars.push(bar.join(' '));
+  }
+  return bars.join(' | ');
 }
 export function startOpts(st) {
   const o = [];
