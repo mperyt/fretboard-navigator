@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import * as M from '../js/music.js';
 import {
   AUDIO_SPY,
   AUDIO_BLOCKED,
@@ -556,6 +557,7 @@ test('Diagonal run with the box on: the arrows only reach shapes that overlap th
   const before = await brightNotes(page);
   await page.click('#boxsw');
   assert.equal(await page.locator('#boxshape').count(), 1);
+  assert.equal(await page.locator('#neck .boxall').count(), 0, 'one box only when it is on');
   assert.deepEqual(await brightNotes(page), before, 'the run keeps its own highlighting');
   // the fret range of the run on screen, and the shapes the arrows reach
   const range = () =>
@@ -1161,6 +1163,29 @@ test('an older saved state with typed chord charts loads as chips', async () => 
   await ctx.close();
 });
 
+test('progression: neighbouring boxes share their edges in both colours', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#tonic button[data-v="0"]');
+  await fillChart(page, 'C');
+  await page.click('#pvoice .mk-mbtn');
+  await page.click('#pvoice [role=option][data-v=caged]');
+  // C major, I chord: every box holds a C shape, and each one overlaps the next
+  const outs = await page.$$eval('#neck .boxall', e => e.map(x => x.getAttribute('stroke')));
+  assert.deepEqual(outs.slice(0, 5), ['#4fb3ff', '#4cc38a', '#f5b83d', '#ff7a45', '#b48cff'], 'C A G E D colours');
+  const shared = await page.$$eval('#neck .boxshare', e =>
+    e.map(x => [x.getAttribute('stroke'), x.getAttribute('stroke-dasharray')]),
+  );
+  assert.ok(shared.length > 0, 'shared edges drawn');
+  assert.ok(
+    shared.every(([c, d]) => outs.includes(c) && d),
+    'dashed in a box colour',
+  );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('progression: chord tones only, voicings, guide tones, next chord and the box', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -1186,11 +1211,29 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const tones = await dots();
   assert.ok(tones < scaleDots, `${tones} < ${scaleDots}`);
   assert.equal((await ringed()).length, tones, 'every note shown is a chord tone');
-  // CAGED shape: Dm7 as the A-form at fret 5 (x 5 7 5 6 5)
+  // CAGED shape, box off: every Dm7 shape across the neck, and the boxes of the key that hold one outlined
   assert.ok(await page.isHidden('#pset'), 'no string set menu before Triad');
+  assert.equal(await page.locator('#neck .boxall').count(), 0, 'no box outlines with All chord tones');
   await page.click('#pvoice .mk-mbtn');
+  assert.deepEqual(
+    await page.$$eval('#pvoice [role=option]', o => o.map(x => x.dataset.v)),
+    ['all', 'caged', 'triad'],
+    'no Arpeggio voicing',
+  );
   await page.click('#pvoice [role=option][data-v=caged]');
-  assert.deepEqual((await ringed()).sort(), ['0-5', '1-6', '2-5', '3-7', '4-5']);
+  const dm7 = [...new Set(M.cagedVoicings(M.parseChord('Dm7')).flatMap(x => x.n.map(n => n[0] + '-' + n[1])))];
+  assert.deepEqual((await ringed()).sort(), dm7.sort());
+  assert.ok(dm7.includes('0-5') && dm7.includes('3-7') && dm7.includes('5-10'), 'A-form at 5 and E-form at 10');
+  const holds = M.voicingBoxes(M.parseChord('Dm7'), { pvoice: 'caged' }, M.cagedWindows(0, 'maj'));
+  assert.ok(holds.length > 0 && holds.length < M.cagedWindows(0, 'maj').length, 'only the boxes that hold a Dm7 shape');
+  assert.equal(await page.locator('#neck .boxall').count(), holds.length);
+  const shapes = await page.$$eval('#neck .boxall', e => e.map(x => [x.dataset.shape, x.getAttribute('stroke')]));
+  assert.deepEqual(
+    shapes.map(x => x[0]),
+    holds.map(k => M.cagedWindows(0, 'maj')[k].shape),
+  );
+  assert.equal(new Set(shapes.map(x => x[1])).size, new Set(shapes.map(x => x[0])).size, 'one colour per shape');
+  assert.match(await page.textContent('#legend'), new RegExp(shapes[0][0] + ' shape'));
   // Triad on strings 2 to 4: every D F A triad along the neck, from D3 G2 B3 to D19 G19 B18
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=triad]');
@@ -1218,13 +1261,18 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=caged]');
   await page.keyboard.press('g');
-  assert.equal(await page.locator('#neck circle[stroke="#d58cff"]').count(), 2, 'F and C of Dm7');
-  assert.equal(await page.locator('#neck .gmove').count(), 1, 'C moves down to B; F stays');
+  const fc = dm7.filter(k => {
+    const [st, f] = k.split('-').map(Number);
+    return [5, 0].includes((M.OPEN[st] + f) % 12);
+  });
+  assert.equal(await page.locator('#neck circle[stroke="#d58cff"]').count(), fc.length, 'every F and C of Dm7');
+  const lines = await page.locator('#neck .gmove').count();
+  assert.ok(lines >= 1, 'C moves down to B; F stays');
   // N off: no next chord when nothing plays (it shows on the last beat only)
   assert.ok((await page.locator('#neck circle[stroke-dasharray="4 3"]').count()) > 0);
   await page.keyboard.press('n');
   assert.equal(await page.locator('#neck circle[stroke-dasharray="4 3"]').count(), 0);
-  assert.equal(await page.locator('#neck .gmove').count(), 1, 'the guide tone lines stay with Next chord off');
+  assert.equal(await page.locator('#neck .gmove').count(), lines, 'the guide tone lines stay with Next chord off');
   // the box: shape outline, every chord inside the shape where it can be
   await page.keyboard.press('b');
   assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true');
@@ -1236,6 +1284,13 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
     [saved.ptones, saved.pvoice, saved.pset, saved.pguide, saved.pnext, saved.pbox],
     [true, 'caged', 1, true, false, true],
   );
+  // a saved state from before the Arpeggio voicing was removed loads with All chord tones
+  await page.evaluate(() => {
+    const o = JSON.parse(localStorage.getItem('fretnav.v1'));
+    localStorage.setItem('fretnav.v1', JSON.stringify(Object.assign(o, { pvoice: 'arp' })));
+  });
+  await page.reload();
+  assert.match(await page.innerText('#pvoice .mk-mbtn'), /All chord tones/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

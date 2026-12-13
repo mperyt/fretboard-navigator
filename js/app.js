@@ -44,6 +44,7 @@ import {
   progVoicings,
   tonesIn,
   arpNotes,
+  voicingBoxes,
 } from './music.js';
 import { STR } from './strings.js';
 import { musicXML } from './musicxml.js';
@@ -99,7 +100,7 @@ const DEF = {
   pclick: true,
   pback: true,
   ptones: false, // Progression: only the chord's notes (true) or the scale with the chord tones ringed
-  pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad, arp
+  pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad
   pset: 0, // triad strings: 0 = strings 1-3, 1 = 2-4, 2 = 3-5, 3 = 4-6
   pguide: false, // guide tones (3rd and 7th) and how they move to the next chord
   pnext: true, // the next chord's tones during the whole chord (false: on its last beat only)
@@ -134,6 +135,7 @@ try {
     .filter(Boolean);
 } catch (e) {}
 if (!Array.isArray(st.chips)) st.chips = CANON;
+if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed (December 2026)
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
 const save = () => {
@@ -594,6 +596,17 @@ function draw() {
   drawNeck(st);
 }
 // Draws the neck for the state passed in, which hides the app state of the same name.
+// One colour per CAGED shape, for the box outlines and fills: C blue, A green, G amber, E orange, D violet.
+const SHAPECOL = { C: '#4fb3ff', A: '#4cc38a', G: '#f5b83d', E: '#ff7a45', D: '#b48cff' };
+// The boxes drawn in Progression with the box off (CAGED shape or Triad): those of the key that hold a whole
+// voicing of the current chord, lowest first.
+function shownBoxes(st) {
+  if (st.view !== 'prog' || st.pbox || (st.pvoice !== 'caged' && st.pvoice !== 'triad')) return [];
+  const E = PROG && PROG.events.length ? PROG.events : [],
+    ci = P ? P.idx : Math.min(progSel, E.length - 1),
+    wins = cagedWindows(st.t, st.sc);
+  return ci >= 0 && E[ci] ? voicingBoxes(E[ci].c, st, wins).map(k => wins[k]) : [];
+}
 function drawNeck(st) {
   const m = model(st),
     NUT = 70,
@@ -606,12 +619,12 @@ function drawNeck(st) {
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
   const BW = boxOn(st) ? boxWin(st) : null,
     inBox = new Set();
-  if (BW) {
-    // One outline around the shape's notes: on each string a band from its lowest to its highest note, half a fret
-    // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
+  // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
+  // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
+  const boxPts = w => {
     const B = [];
-    boxNotes(st, m, BW).forEach(([s, f]) => {
-      inBox.add(s + '-' + f);
+    boxNotes(st, m, w).forEach(([s, f]) => {
+      if (w === BW) inBox.add(s + '-' + f);
       const b = B[s] || (B[s] = [f, f]);
       b[0] = Math.min(b[0], f);
       b[1] = Math.max(b[1], f);
@@ -625,9 +638,51 @@ function drawNeck(st) {
     ss.slice()
       .reverse()
       .forEach(s => pts.push([xl(s), top(s) + SP], [xl(s), top(s)]));
-    if (pts.length)
-      h += `<polygon id="boxshape" points="${pts.map(p => p.join(',')).join(' ')}" fill="#f5b83d" fill-opacity=".16" stroke="#f5b83d" stroke-width="2" stroke-linejoin="miter"/>`;
+    return pts;
+  };
+  const ptsStr = pts => pts.map(p => p.join(',')).join(' ');
+  if (BW) {
+    const pts = ptsStr(boxPts(BW));
+    if (pts)
+      h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity=".16" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
   }
+  let boxAll = '';
+  // Progression, CAGED shape or Triad with the box off: the boxes of the key that hold a whole voicing of the
+  // current chord, so each voicing is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light
+  // fill under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires.
+  // Where two outlines run along the same edge, the later one (drawn on top) is dashed with the earlier one's
+  // colour, so the shared edge shows both colours in turn.
+  const drawn = [];
+  shownBoxes(st).forEach(w => {
+    const Q = boxPts(w);
+    if (!Q.length) return;
+    const pts = ptsStr(Q),
+      col = SHAPECOL[w.shape],
+      segs = Q.map((p, i) => [p, Q[(i + 1) % Q.length]]).filter(([a, b]) => a[0] !== b[0] || a[1] !== b[1]);
+    h += `<polygon class="boxfill" points="${pts}" fill="${col}" fill-opacity=".14"/>`;
+    boxAll += `<polygon class="boxall" data-shape="${w.shape}" points="${pts}" fill="none" stroke="${col}" stroke-opacity=".95" stroke-width="2.5" stroke-linejoin="miter"/>`;
+    drawn.forEach(o =>
+      segs.forEach(([a, b]) =>
+        o.segs.forEach(([c, d]) => {
+          // both horizontal on one line, or both vertical on one line: draw the part they share
+          const k =
+            a[1] === b[1] && c[1] === d[1] && a[1] === c[1]
+              ? 0
+              : a[0] === b[0] && c[0] === d[0] && a[0] === c[0]
+                ? 1
+                : -1;
+          if (k < 0) return;
+          const lo = Math.max(Math.min(a[k], b[k]), Math.min(c[k], d[k])),
+            hi = Math.min(Math.max(a[k], b[k]), Math.max(c[k], d[k]));
+          if (hi - lo < 1) return;
+          const q = a[1 - k],
+            [x1, y1, x2, y2] = k ? [q, lo, q, hi] : [lo, q, hi, q];
+          boxAll += `<line class="boxshare" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.col}" stroke-width="2.5" stroke-dasharray="6 6"/>`;
+        }),
+      ),
+    );
+    drawn.push({ segs, col });
+  });
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
   );
@@ -641,6 +696,7 @@ function drawNeck(st) {
   );
   for (let f = 0; f <= FMAX; f++)
     h += `<text x="${fx(f)}" y="${Y0 + 5 * SP + 40}" font-size="13" text-anchor="middle" fill="var(--mute)" font-weight="${[3, 5, 7, 9, 12, 15, 17, 19, 21].includes(f) ? 600 : 400}">${f}</text>`;
+  h += boxAll;
   const RP = st.view === 'run' ? runPath(st, m) : [],
     onP = new Set(RP.map(n => n[0] + '-' + n[1]));
   // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.
@@ -943,7 +999,7 @@ function ui() {
   });
   // Progression: how the chords show on the neck. These change the drawing only, so playback goes on (look()).
   menu($('pvoice'), {
-    items: ['all', 'caged', 'triad', 'arp'].map(v => [v, L('pv_' + v)]),
+    items: ['all', 'caged', 'triad'].map(v => [v, L('pv_' + v)]),
     value: st.pvoice,
     label: L('pvoice'),
     tip: L('t_pvoice'),
@@ -1085,7 +1141,14 @@ function ui() {
   else if (st.view === 'run')
     lh += `<span><span class="lsw" style="background:${st.rdir === 'down' ? LDN : LUP}"></span>${esc(L(st.rdir === 'down' ? 'goingdown' : 'goingup'))}</span><span>${esc(L('dashed'))}</span>`;
   if (st.view === 'prog')
-    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
+    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>${[
+      ...new Set(shownBoxes(st).map(w => w.shape)),
+    ]
+      .map(
+        k =>
+          `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`,
+      )
+      .join('')}`;
   else if (st.chord >= 0) lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
   $('legend').innerHTML = lh;
   const idx = m.s.idx;

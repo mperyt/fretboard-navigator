@@ -426,11 +426,20 @@ test('triad voicings: root, 3rd and 5th once each on three adjacent strings', ()
   assert.deepEqual(F.triadVoicings(chord('E5'), 0), [], 'a power chord has no triad');
 });
 
-test('progression voicings: nearest the chord before, inside the box when it is on', () => {
+test('progression voicings: every one across the neck, inside the box when it is on', () => {
   const ev = F.parseChart('Dm7 | G7 | Cmaj7', 4).events;
-  // box off: the first chord nearest the nut, then each chord nearest the one before
-  assert.deepEqual(F.progVoicings(ev, { pvoice: 'caged' }, null).map(voice), [
-    'A5 D7 G5 B6 e5',
+  // box off: every CAGED shape of each chord, all along the neck
+  const cv = F.progVoicings(ev, { pvoice: 'caged' }, null);
+  ev.forEach(({ c }, i) =>
+    assert.deepEqual(
+      cv[i],
+      F.cagedVoicings(c).flatMap(x => x.n),
+    ),
+  );
+  // box on (C major, A shape, frets 2 to 5): the CAGED shapes inside the box only
+  const abox = F.cagedWindows(0, 'maj').find(w => w.shape === 'A' && w.lo === 2);
+  assert.deepEqual(F.progVoicings(ev, { pvoice: 'caged' }, abox).map(voice), [
+    'A5 D7 G5 B6 e5', // no Dm7 shape fits frets 2 to 5: the one with the fewest notes outside
     'E3 A5 D3 G4 B3 e3',
     'A3 D5 G4 B5 e3',
   ]);
@@ -447,11 +456,11 @@ test('progression voicings: nearest the chord before, inside the box when it is 
   assert.ok(
     F.triadVoicings(chord('Dm7'), 0).every(x => x.n.every(n => all[0].some(m => m[0] === n[0] && m[1] === n[1]))),
   );
-  // arpeggio: every chord tone in one position (five frets from one below the first chord's root on string 6)
-  const arp = F.progVoicings(ev, { pvoice: 'arp' }, null);
-  for (const n of arp) for (const [, f] of n) assert.ok(f >= 9 && f <= 13);
-  assert.equal(arp[0].length, F.tonesIn(chord('Dm7'), 9, 13).length);
-  // a chord with no CAGED shape shows its tones in the position
+  // a chord with no CAGED shape shows all its tones: across the neck, or inside the box
+  assert.deepEqual(
+    F.progVoicings(F.parseChart('Csus4', 4).events, { pvoice: 'caged' }, null)[0],
+    F.tonesIn(chord('Csus4'), 0, 22),
+  );
   assert.deepEqual(
     F.progVoicings(F.parseChart('Csus4', 4).events, { pvoice: 'caged' }, box)[0],
     F.tonesIn(chord('Csus4'), 5, 8),
@@ -460,7 +469,8 @@ test('progression voicings: nearest the chord before, inside the box when it is 
 
 test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next chord, common tones stay', () => {
   const ev = F.parseChart('Dm7 | G7 | Cmaj7', 4).events,
-    v = F.progVoicings(ev, { pvoice: 'caged' }, null);
+    shape = (c, sh, lo) => F.cagedVoicings(c).find(x => x.shape === sh && Math.min(...x.n.map(n => n[1])) === lo).n,
+    v = [shape(ev[0].c, 'A', 5), shape(ev[1].c, 'E', 3), shape(ev[2].c, 'A', 3)];
   // Dm7 (x5756 5) to G7 (353433): C on the G string goes down to B; F stays (it is the 7th of G7)
   assert.deepEqual(F.guideMoves(ev[0].c, ev[1].c, v[0], v[1], false), [[2, 5, 2, 4]]);
   // G7 to Cmaj7: B stays (7th of Cmaj7), F goes down to E
@@ -546,4 +556,24 @@ test('arpeggios go up from the root to the octave and back down, in eighth notes
   assert.deepEqual(arp('Am/G', 5), ['G2', 'A2', 'C3', 'E3', 'A3']);
   // two beats: four notes
   assert.equal(F.arpNotes(F.parseChord('Dm'), 4).length, 4);
+});
+
+test('boxes that hold a voicing: only those are outlined with the box off', () => {
+  const w = F.cagedWindows(9, 'maj'),
+    name = i => w[i].shape + w[i].lo + '-' + w[i].hi;
+  // every box holds the I chord's own CAGED shape
+  const a = F.voicingBoxes(chord('A'), { pvoice: 'caged' }, w);
+  assert.ok(['G2-5', 'E4-7', 'D6-10', 'C9-12', 'A11-14'].every(n => a.map(name).includes(n)));
+  // each box listed holds a whole voicing
+  for (const c of ['A', 'E', 'F#m', 'D'])
+    for (const pvoice of ['caged', 'triad'])
+      for (const i of F.voicingBoxes(chord(c), { pvoice, pset: 1 }, w)) {
+        const v = pvoice === 'caged' ? F.cagedVoicings(chord(c)) : F.triadVoicings(chord(c), 1);
+        assert.ok(
+          v.some(x => x.n.every(([, f]) => f >= w[i].lo && f <= w[i].hi)),
+          c + ' ' + pvoice + ' ' + name(i),
+        );
+      }
+  // a box that holds no whole Bm7b5 E-form or A-form shape is left out
+  assert.ok(F.voicingBoxes(chord('Bm7b5'), { pvoice: 'caged' }, w).length < w.length);
 });
