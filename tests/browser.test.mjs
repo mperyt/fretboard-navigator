@@ -947,13 +947,29 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=caged]');
   assert.deepEqual((await ringed()).sort(), ['0-5', '1-6', '2-5', '3-7', '4-5']);
-  // Triad on strings 2 to 4: D F A at D3 G2 B3
+  // Triad on strings 2 to 4: every D F A triad along the neck, from D3 G2 B3 to D19 G19 B18
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=triad]');
   assert.ok(await page.isVisible('#pset'));
   await page.click('#pset .mk-mbtn');
   await page.click('#pset [role=option][data-v="1"]');
-  assert.deepEqual((await ringed()).sort(), ['1-3', '2-2', '3-3']);
+  assert.deepEqual((await ringed()).sort(), [
+    '1-10',
+    '1-15',
+    '1-18',
+    '1-3',
+    '1-6',
+    '2-10',
+    '2-14',
+    '2-19',
+    '2-2',
+    '2-7',
+    '3-12',
+    '3-15',
+    '3-19',
+    '3-3',
+    '3-7',
+  ]);
   // G: guide tones ringed in purple, with a line to where they go
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=caged]');

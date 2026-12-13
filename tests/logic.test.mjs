@@ -347,6 +347,12 @@ test('progression voicings: nearest the chord before, inside the box when it is 
     out = n => n.filter(([, f]) => f < 5 || f > 8).length;
   assert.deepEqual(tv.map(out), [0, 0, 1], 'Cmaj7 has no triad on strings 1-3 inside frets 5 to 8: one note outside');
   assert.deepEqual(tv.map(voice), ['G7 B6 e5', 'G7 B8 e7', 'G9 B8 e8']);
+  // triads with the box off: every triad on the string set, all along the neck
+  const all = F.progVoicings(ev, { pvoice: 'triad', pset: 0 }, null);
+  assert.equal(all[0].length, 3 * F.triadVoicings(chord('Dm7'), 0).length);
+  assert.ok(
+    F.triadVoicings(chord('Dm7'), 0).every(x => x.n.every(n => all[0].some(m => m[0] === n[0] && m[1] === n[1]))),
+  );
   // arpeggio: every chord tone in one position (five frets from one below the first chord's root on string 6)
   const arp = F.progVoicings(ev, { pvoice: 'arp' }, null);
   for (const n of arp) for (const [, f] of n) assert.ok(f >= 9 && f <= 13);

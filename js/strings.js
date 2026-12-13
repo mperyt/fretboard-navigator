@@ -81,7 +81,7 @@ export const STR = {
     t_ptones: 'Show only the notes of the chord. Off: the scale too, with the chord tones ringed',
     pvoice: 'Voicing',
     t_pvoice:
-      'Where each chord is played. All chord tones: everywhere on the neck. CAGED shape: the full movable chord shape (E-form and A-form only for seventh chords). Triad: root, 3rd and 5th on three strings. Arpeggio: every chord tone in one position. Each chord takes the voicing nearest the chord before, or the one inside the box when it is on.',
+      'Where each chord is played. All chord tones: everywhere on the neck. CAGED shape: the full movable chord shape (E-form and A-form only for seventh chords). Triad: every root, 3rd and 5th triad on three strings, all along the neck. Arpeggio: every chord tone in one position. Each chord takes the voicing nearest the chord before, or the one inside the box when it is on.',
     pv_all: 'All chord tones',
     pv_caged: 'CAGED shape',
     pv_triad: 'Triad',
@@ -284,7 +284,7 @@ export const STR = {
     t_ptones: 'N’afficher que les notes de l’accord. Désactivé : la gamme aussi, avec les notes de l’accord entourées',
     pvoice: 'Voicing',
     t_pvoice:
-      'Où chaque accord est joué. Toutes les notes : partout sur le manche. Forme CAGED : la forme d’accord mobile complète (formes de mi et de la seulement pour les accords de septième). Triade : fondamentale, tierce et quinte sur trois cordes. Arpège : toutes les notes de l’accord dans une position. Chaque accord prend le voicing le plus proche de l’accord précédent, ou celui qui est dans la position quand elle est affichée.',
+      'Où chaque accord est joué. Toutes les notes : partout sur le manche. Forme CAGED : la forme d’accord mobile complète (formes de mi et de la seulement pour les accords de septième). Triade : toutes les triades fondamentale, tierce et quinte sur trois cordes, sur tout le manche. Arpège : toutes les notes de l’accord dans une position. Chaque accord prend le voicing le plus proche de l’accord précédent, ou celui qui est dans la position quand elle est affichée.',
     pv_all: 'Toutes les notes',
     pv_caged: 'Forme CAGED',
     pv_triad: 'Triade',

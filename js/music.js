@@ -618,6 +618,7 @@ const meanFret = n => n.reduce((a, x) => a + x[1], 0) / n.length;
 export const arpPos = c => Math.max(0, ((c.root - (OPEN[5] % 12) + 12) % 12) - 1);
 // The voicing of every chord of a progression, in order: [[string, fret], ...] each, or null for "all chord tones".
 // st.pvoice: all, caged, triad, arp; st.pset: triad string set; box: the box window {lo, hi} or null.
+// Triads: every triad on the string set (with the box on, every one inside it; if none fits, as below).
 // With the box on, each chord takes the voicing with the fewest notes outside the box (then the one nearest its
 // middle). With the box off, the first chord takes its voicing nearest the nut, each next one the voicing nearest
 // the one before. An arpeggio keeps the position of the first chord (or the box). A chord with no voicing of that
@@ -632,7 +633,11 @@ export function progVoicings(events, st, box) {
   return events.map(({ c }) => {
     const cand = v === 'caged' ? cagedVoicings(c) : v === 'triad' ? triadVoicings(c, st.pset | 0) : [];
     let pick;
+    const outN = n => (box ? n.filter(([, f]) => f < box.lo || f > box.hi).length : 0);
     if (!cand.length) pick = tonesIn(c, lo, hi);
+    else if (v === 'triad' && (!box || cand.some(x => !outN(x.n))))
+      // triads: every one on the string set, all along the neck (inside the box when it is on)
+      pick = cand.filter(x => !outN(x.n)).flatMap(x => x.n);
     else if (box) {
       const out = n => n.filter(([, f]) => f < box.lo || f > box.hi).length,
         mid = (box.lo + box.hi) / 2;
