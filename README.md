@@ -8,7 +8,7 @@ Scales, diagonal runs and chord progressions on the guitar neck. English and Fre
 |---|---|
 | `index.html` | The page |
 | `style.css` | Styles |
-| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), toolbar icons (`icons.js`), menu control (`ui-kit.js`), page (`app.js`) |
+| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), toolbar icons (`icons.js`), menu control (`ui-kit.js`), MusicXML export (`musicxml.js`), page (`app.js`) |
 | `manifest.webmanifest` | Name, colours and icons used when the app is installed |
 | `sw.js` | Service worker: offline use and updates |
 | `icons/` | App icons (192 and 512 px, maskable version, Apple touch icon) |
@@ -16,6 +16,10 @@ Scales, diagonal runs and chord progressions on the guitar neck. English and Fre
 | `scripts/build.mjs` | Builds `dist/`: the site, and the app as one file |
 | `tests/` | Automatic tests |
 | `.github/workflows/test.yml` | Checks formatting, runs the tests and builds the app on every push |
+
+## Export for Guitar Pro
+
+In Neck map (with Box on), One string and Diagonal run, the download button in the toolbar (or **E**) saves the notes that Play plays as a MusicXML file (`.musicxml`): standard notation and tab, with the string and fret of every note, eighth notes in 4/4 at the current tempo, slides included. Open it in Guitar Pro 7 or 8 (File > Open, or File > Import > MusicXML), MuseScore or TuxGuitar.
 
 ## Keyboard shortcuts
 
@@ -31,6 +35,7 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | D | Degrees on or off |
 | 1 … 6 | Choose the string (One string) |
 | S | Pick the run start on the neck (Diagonal run); Esc cancels |
+| E | Export the notes for Guitar Pro (MusicXML with tab) |
 | ? | Show the list of shortcuts; Esc closes it |
 
 A key works only when its control is shown in the current view. Keys are ignored while you type in a text field (such as the chord chart) or move in an open menu, and when Ctrl, Cmd, Alt or Meta is held. When a button or slider has the focus, Space and the arrow keys keep their usual job for it.

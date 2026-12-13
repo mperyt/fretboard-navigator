@@ -28,6 +28,7 @@ import {
   boxFit,
 } from './music.js';
 import { STR } from './strings.js';
+import { musicXML } from './musicxml.js';
 import { pluck, clickAt, backAt, startScheduler, setOnBlocked } from './audio.js';
 import { icon } from './icons.js';
 import { menu } from './ui-kit.js';
@@ -415,6 +416,36 @@ function play() {
   if (!q.length) return;
   startSteps(q.map(n => ({ n })));
 }
+// The toolbar's Export button: the notes Play plays, as a MusicXML file with tab (Guitar Pro, MuseScore, TuxGuitar).
+function exportName() {
+  const parts = [pretty(spell(st.t, st.sc)[0]) + ' ' + L('scl_' + st.sc), L('v_' + st.view)];
+  if (st.view === 'run') parts.push(L(st.rdir));
+  else {
+    if (st.view === 'one') parts.push(L('string') + ' ' + (st.str + 1));
+    else {
+      const cw = boxWin(st);
+      if (cw) parts.push(L('cgshort', { s: L('cg_' + cw.shape), a: cw.lo, b: cw.hi }));
+    }
+    parts.push(L(st.dir));
+  }
+  return parts.join(' · ');
+}
+function exportXML() {
+  const m = model(st),
+    q = seqFor(st, m);
+  if (!q.length) return;
+  const xml = musicXML(q, st, m, { title: exportName() }),
+    slug = [spell(st.t, st.sc)[0].replace('#', 's'), st.sc, st.view, st.view === 'run' ? st.rdir : st.dir]
+      .join('-')
+      .toLowerCase(),
+    a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([xml], { type: 'application/vnd.recordare.musicxml+xml' }));
+  a.download = `neckster-${slug}.musicxml`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
 const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox);
 function draw() {
   drawNeck(st);
@@ -547,6 +578,8 @@ function toolbar(bon) {
   };
   tog('loop', st.loop, 'loop', 'L');
   tog('pick', picking, 'pick', 'S');
+  $('export').setAttribute('aria-label', L('export'));
+  $('export').dataset.tip = L('kt', { t: L('export'), k: 'E' });
   tog('pclick', st.pclick, 'click', '', 't_click');
   tog('pback', st.pback, 'backing', '', 't_back');
   $('bpmwrap').dataset.tip = L('kt', { t: L('t_tempo8'), k: '↑ ↓' });
@@ -563,6 +596,7 @@ function toolbar(bon) {
     [kbd('D'), 'ks_deg'],
     [kbd('1') + ' … ' + kbd('6'), 'ks_str'],
     [kbd('S'), 'ks_pick'],
+    [kbd('E'), 'ks_export'],
     [kbd('?'), 'ks_help'],
     [kbd('Esc'), 'ks_esc'],
   ]
@@ -1015,6 +1049,7 @@ function openKeys() {
   if (!d.open) d.showModal();
 }
 $('keysbtn').onclick = openKeys;
+$('export').onclick = exportXML;
 $('keysclose').onclick = () => $('keys').close();
 $('keys').addEventListener('click', e => {
   if (e.target === $('keys')) $('keys').close(); // a click on the backdrop
@@ -1059,6 +1094,7 @@ document.addEventListener('keydown', e => {
   else if (k === 'l' || k === 'L') el = $('loop');
   else if (k === 'd' || k === 'D') el = $('degsw');
   else if (k === 's' || k === 'S') el = $('pick');
+  else if (k === 'e' || k === 'E') el = $('export');
   else if (k === '?') {
     e.preventDefault();
     openKeys();
