@@ -18,6 +18,8 @@ import {
   playRing,
   pickLang,
   chooseStart,
+  fillChart,
+  savePreset,
 } from './support.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -804,7 +806,7 @@ test('progression clicks are evenly spaced, and Stop silences sounds already sch
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
-  await page.fill('#chart', 'A | E');
+  await fillChart(page, 'A | E');
   await page.fill('#pbpm', '200');
   await page.dispatchEvent('#pbpm', 'input');
   await page.click('#play');
@@ -827,7 +829,7 @@ test('in a hidden tab, playback is planned seconds ahead, so slow timers do not 
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
-  await page.fill('#chart', 'A | E');
+  await fillChart(page, 'A | E');
   await page.fill('#pbpm', '120');
   await page.dispatchEvent('#pbpm', 'input');
   await page.click('#play');
@@ -856,7 +858,7 @@ test('playback started just before the tab is hidden keeps its tempo when timers
   });
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
-  await page.fill('#chart', 'A | E | D | E');
+  await fillChart(page, 'A | E | D | E');
   await page.fill('#pbpm', '120');
   await page.dispatchEvent('#pbpm', 'input');
   await page.evaluate(() => {
@@ -955,9 +957,9 @@ test('progression view counts in and follows the chords', async () => {
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
   assert.equal(await page.locator('#bars .card').count(), 8);
-  await page.fill('#chart', 'A | Hm');
+  await fillChart(page, 'A | Hm');
   assert.match(await page.innerText('#perr'), /Hm/);
-  await page.fill('#chart', 'A | E | F#m | C#m | D | A | D | E');
+  await fillChart(page, 'A | E | F#m | C#m | D | A | D | E');
   await page.fill('#pbpm', '220');
   await page.dispatchEvent('#pbpm', 'input');
   await page.click('#play');
@@ -1038,8 +1040,7 @@ test('progression presets and transpose', async () => {
   assert.equal(await page.getAttribute('#tonic button[data-v="7"]', 'aria-pressed'), 'true');
   assert.equal(await syms(), 'Am7 D7 Gmaj7');
   // save, then pick it back from the menu
-  await page.fill('#pname', 'Jazz in G');
-  await page.click('#psave');
+  await savePreset(page, 'Jazz in G');
   await page.click('#preset button');
   await page.click('#preset [role=option][data-v="b:blues"]');
   assert.equal(await page.locator('#bars .card').count(), 12);
@@ -1051,6 +1052,67 @@ test('progression presets and transpose', async () => {
   await pickLang(page, 'fr');
   await page.click('#preset button');
   assert.match(await page.innerText('#preset [role=listbox]'), /Blues 12 mesures/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the chord strip holds the meter, the chart as text and saving presets', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  const sv = () => page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1') || '{}'));
+  // beats per bar: a chip menu "4/4" next to Preset and Transpose
+  assert.equal((await page.innerText('#pbpb button')).trim(), '4/4');
+  await page.click('#pbpb button');
+  await page.click('#pbpb [role=option][data-v="3"]');
+  assert.equal((await page.innerText('#pbpb button')).trim(), '3/4');
+  assert.equal((await sv()).bpb, 3);
+  // the chart as text is closed until Edit as text opens it, and it keeps the chips as letters
+  assert.equal(await page.isVisible('#chart'), false);
+  assert.equal(await page.getAttribute('#pchartbtn', 'aria-expanded'), 'false');
+  await page.click('#pchartbtn');
+  assert.equal(await page.getAttribute('#pchartbtn', 'aria-expanded'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'chart');
+  await page.fill('#chart', 'A | E | D');
+  assert.equal(await page.locator('#bars .card').count(), 3);
+  await page.click('#pchartbtn');
+  assert.equal(await page.isVisible('#chart'), false);
+  // the Preset menu has Save as… at the end; Delete shows for a saved preset only
+  await page.click('#preset button');
+  await page.click('#preset [role=option][data-v="b:IVviIV"]');
+  await page.click('#preset button');
+  assert.equal(await page.locator('#preset [role=option][data-v="del"]').count(), 0, 'a built-in cannot be deleted');
+  await page.click('#preset [role=option][data-v="save"]');
+  assert.equal(await page.isVisible('#pname'), true);
+  await page.click('#psave');
+  assert.match(await page.textContent('#pnerr'), /name/);
+  await page.fill('#pname', 'Three chords');
+  await page.press('#pname', 'Enter');
+  assert.equal(await page.isVisible('#pname'), false);
+  assert.match(await page.textContent('#pnote'), /Three chords/);
+  assert.equal((await page.innerText('#preset button')).trim(), 'Three chords');
+  let s = await sv();
+  assert.equal(s.presets.at(-1).name, 'Three chords');
+  assert.equal(s.presets.at(-1).bpb, 3);
+  // Save as… again offers the chosen name, so saving replaces it; Esc cancels
+  await page.click('#preset button');
+  await page.click('#preset [role=option][data-v="save"]');
+  assert.equal(await page.inputValue('#pname'), 'Three chords');
+  await page.press('#pname', 'Escape');
+  assert.equal(await page.isVisible('#pname'), false);
+  // delete the chosen saved preset
+  const n = s.presets.length;
+  await page.click('#preset button');
+  assert.match(await page.innerText('#preset [role=option][data-v="del"]'), /Three chords/);
+  await page.click('#preset [role=option][data-v="del"]');
+  s = await sv();
+  assert.equal(s.presets.length, n - 1);
+  assert.equal((await page.innerText('#preset button')).trim(), 'Preset');
+  // French
+  await pickLang(page, 'fr');
+  assert.equal(await page.getAttribute('#pchartbtn', 'aria-label'), 'Modifier en texte');
+  await page.click('#preset button');
+  assert.match(await page.innerText('#preset [role=option][data-v="save"]'), /Enregistrer sous/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1084,7 +1146,7 @@ test('an older saved state with typed chord charts loads as chips', async () => 
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1') || '{}'));
   await page.click('#preset button');
   assert.deepEqual(
-    await page.$$eval('#preset [role=option]', o => o.slice(6).map(x => x.textContent)),
+    await page.$$eval('#preset [role=option]:not(.mk-sep):not([data-v=del])', o => o.slice(6).map(x => x.textContent)),
     ['Canon', 'Blues in E'],
     'the preset that does not parse is dropped',
   );
@@ -1104,7 +1166,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
   await page.click('#tonic button[data-v="0"]');
-  await page.fill('#chart', 'Dm7 | G7 | Cmaj7');
+  await fillChart(page, 'Dm7 | G7 | Cmaj7');
   const dots = () => page.locator('#neck g[data-s]').count(),
     ringed = () =>
       page.evaluate(() =>
@@ -1181,7 +1243,7 @@ test('Progression toolbar: Loop, Count-in and Arpeggio change the playback, with
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
-  await page.fill('#chart', 'A | E');
+  await fillChart(page, 'A | E');
   await page.fill('#pbpm', '220');
   await page.dispatchEvent('#pbpm', 'input');
   // the defaults keep the old behaviour: count-in on, loop on, strummed chords
@@ -1314,8 +1376,6 @@ test('the toolbar shows only the tools of the current view', async () => {
   for (const v of ['map', 'one', 'run', 'prog']) {
     await page.click(`#view button[data-v=${v}]`);
     assert.deepEqual(await shownTools(page), expect[v], v);
-    // each tool exists once: none of them is left in the panel below the neck
-    assert.equal(await page.locator('#ctx #play, #ctx #bpm, #ctx #loop, #ctx #boxsw, #ctx #str').count(), 0);
   }
   // turning the box on adds the shape and playback tools in Neck map, and the shape tools in Diagonal run
   await page.click('#view button[data-v=map]');
@@ -1334,11 +1394,8 @@ test('the toolbar shows only the tools of the current view', async () => {
   await page.click('#scale button[data-v=mpent]');
   assert.ok((await shownTools(page)).includes('b3'));
   assert.ok(!(await shownTools(page)).includes('nps'));
-  // only Progression has a panel below the neck
-  for (const v of ['map', 'one', 'run']) {
-    await page.click(`#view button[data-v=${v}]`);
-    assert.equal(await page.isVisible('#ctxband'), false, `${v}: no empty panel`);
-  }
+  // no view has controls between the neck and the scale degrees
+  assert.equal(await page.locator('#ctxband, #ctx').count(), 0);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1549,7 +1606,7 @@ test('shortcuts leave typing, focused controls and browser shortcuts alone', asy
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
   // typing in the chord chart: no shortcut acts, the text is typed
-  await page.fill('#chart', '');
+  await fillChart(page, '');
   await page.focus('#chart');
   await page.keyboard.type('Dbl 1 ? ');
   await page.keyboard.press('ArrowUp');
@@ -1559,6 +1616,8 @@ test('shortcuts leave typing, focused controls and browser shortcuts alone', asy
   const s = await saved(page);
   assert.deepEqual([s.lab, s.pbpm ?? 90], ['n', 90]);
   // the preset name field too
+  await page.click('#preset button');
+  await page.click('#preset [role=option][data-v="save"]');
   await page.focus('#pname');
   await page.keyboard.type('d');
   assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');

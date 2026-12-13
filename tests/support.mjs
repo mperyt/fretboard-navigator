@@ -58,3 +58,17 @@ export const chooseStart = async (page, i) => {
   await page.click('#pick');
   await page.click(`#neck g[data-pick="${i}"]`);
 };
+
+// Types a chord chart in Progression: opens the text box (Edit as text) when it is closed, then fills it.
+export const fillChart = async (page, text) => {
+  if (await page.isHidden('#chart')) await page.click('#pchartbtn');
+  await page.fill('#chart', text);
+};
+
+// Saves the progression under a name: Preset menu, Save as…, the name, Save.
+export const savePreset = async (page, name) => {
+  await page.click('#preset button');
+  await page.click('#preset [role=option][data-v="save"]');
+  await page.fill('#pname', name);
+  await page.click('#psave');
+};

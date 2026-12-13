@@ -175,6 +175,9 @@ const LUP = '#ff6b4a',
   GUIDE = '#d58cff'; // guide tones (3rd and 7th) in Progression
 const esc = x =>
   String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// Progression strip: the chart as text and the Save as… form, shown under the strip's head (not saved)
+let chartOpen = false,
+  saveOpen = false;
 let playing = false,
   R = null,
   cur = null,
@@ -842,33 +845,43 @@ function ui() {
     v => set({ nn: v }),
   );
   langUi();
-  seg(
-    'bpb',
-    [
-      [2, '2'],
-      [3, '3'],
-      [4, '4'],
-      [6, '6'],
-    ],
-    st.bpb,
-    v => set({ bpb: +v }),
-  );
+  // Beats per bar (the meter), a chip in the strip's head, apart from each chord's own beats
+  menu($('pbpb'), {
+    items: [2, 3, 4, 6].map(n => [n, L('bpb_item', { n })]),
+    value: st.bpb,
+    text: L('bpb_chip', { n: st.bpb }),
+    label: L('bpb'),
+    chip: true,
+    tip: L('t_bpb'),
+    onSelect: v => set({ bpb: +v }),
+  });
+  // Edit as text: shows the chart as text under the strip's head (a copy-paste backup of the chips)
+  const cb = $('pchartbtn');
+  cb.setAttribute('aria-expanded', String(chartOpen));
+  cb.setAttribute('aria-label', L('chart_btn'));
+  cb.dataset.tip = L('t_chartbtn');
+  $('chartbox').hidden = !chartOpen;
+  $('psavebox').hidden = !saveOpen;
   if (document.activeElement !== $('chart')) $('chart').value = chipsChart(st.chips, st.t, st.sc, st.bpb);
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
-  // Presets: the built-in progressions, then the saved ones. psel: 'b:<id>' or the index of a saved one.
+  // Presets: the built-in progressions, then the saved ones, then the actions Save as… and Delete (a saved one).
+  // psel: 'b:<id>' or the index of a saved one.
   const pitems = BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
+  const known = pitems.some(x => String(x[0]) === String(st.psel)),
+    mine = st.presets[st.psel];
+  pitems.push(['save', L('pr_save'), true]);
+  if (mine) pitems.push(['del', L('pr_del', { n: mine.name })]);
   menu($('preset'), {
     items: pitems,
-    value: pitems.some(x => String(x[0]) === String(st.psel)) ? st.psel : null,
-    text: pitems.some(x => String(x[0]) === String(st.psel)) ? undefined : L('preset'),
+    value: known ? st.psel : null,
+    text: known ? undefined : L('preset'),
     label: L('preset'),
     chip: true,
     tip: L('t_preset'),
     always: true, // picking the same preset again brings it back as saved
     onSelect: v => pickPreset(v),
   });
-  $('pdel').disabled = !st.presets[st.psel];
   // Transpose: move the tonic (the chips follow it) by -5 to +6 semitones.
   menu($('ptrans'), {
     items: [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(k => [
@@ -1041,11 +1054,6 @@ function ui() {
   $('cgnext').disabled = !ok.some(j => j > ci);
   $('bpm').value = st.bpm;
   $('bpmv').textContent = st.bpm;
-  document.querySelectorAll('#ctx [data-for]').forEach(g => {
-    g.style.display = g.dataset.for.split(' ').includes(st.view) ? '' : 'none';
-  });
-  // The panel below the neck is hidden when the view has nothing in it (all but Progression).
-  $('ctxband').hidden = ![...document.querySelectorAll('#ctx [data-for]')].some(g => g.style.display !== 'none');
   toolbar(bon);
   applyStatic();
   if (!P) $('pstat').textContent = idleText();
@@ -1168,7 +1176,7 @@ $('loop').onclick = () => {
   };
   const hide = () => {
     box.style.display = 'none';
-    if (tipEl) tipEl.removeAttribute('aria-expanded');
+    if (tipEl && tipEl.classList.contains('tip')) tipEl.removeAttribute('aria-expanded');
     tipEl = null;
   };
   document.addEventListener('mouseover', e => {
@@ -1345,6 +1353,8 @@ $('ceclose').onclick = () => {
 // A built-in preset keeps the tonic (and the scale when it is of the preset's family); a saved one brings back
 // its key, beats per bar and tempo.
 function pickPreset(v) {
+  if (v === 'save') return openSave();
+  if (v === 'del') return delPreset();
   progSel = 0;
   edit = -1;
   if (String(v).startsWith('b:')) {
@@ -1361,11 +1371,34 @@ function pickPreset(v) {
   const p = st.presets[+v];
   if (p) set({ psel: +v, chips: p.chips, bpb: p.bpb, pbpm: p.bpm, t: p.t, sc: p.sc, chord: -1 });
 }
+// Save as…: a small form under the strip's head; a name already saved is replaced.
+function openSave() {
+  saveOpen = true;
+  $('pname').value = st.presets[st.psel] ? st.presets[st.psel].name : '';
+  $('pnerr').textContent = '';
+  ui();
+  $('pname').focus();
+  $('pname').select();
+}
+function closeSave() {
+  saveOpen = false;
+  ui();
+  $('preset').querySelector('button').focus();
+}
+function delPreset() {
+  const p = st.presets[st.psel];
+  if (!p) return;
+  const ps = st.presets.slice();
+  ps.splice(st.psel, 1);
+  set({ presets: ps, psel: null });
+  $('pnote').textContent = L('pr_deleted', { n: p.name });
+}
 $('psave').onclick = () => {
   const name = $('pname').value.trim();
   $('pnerr').textContent = '';
   if (!name) {
     $('pnerr').textContent = L('e_name');
+    $('pname').focus();
     return;
   }
   if (!st.chips.length) {
@@ -1377,18 +1410,25 @@ $('psave').onclick = () => {
     j = ps.findIndex(x => x.name === name);
   if (j >= 0) ps[j] = p;
   else ps.push(p);
-  $('pname').value = '';
+  saveOpen = false;
   set({ presets: ps, psel: j >= 0 ? j : ps.length - 1 });
-  $('pnerr').textContent = L('saved');
+  $('pnote').textContent = L('saved', { n: name });
+  $('preset').querySelector('button').focus();
 };
-$('pdel').onclick = () => {
-  if (!st.presets[st.psel]) return;
-  const ps = st.presets.slice();
-  ps.splice(st.psel, 1);
-  set({ presets: ps, psel: 0 });
-};
+$('pcancel').onclick = closeSave;
 $('pname').oninput = () => {
   $('pnerr').textContent = '';
+};
+$('pname').onkeydown = e => {
+  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  e.preventDefault(); // focus moves to the Preset button: the key must not press it too
+  if (e.key === 'Enter') $('psave').click();
+  else closeSave();
+};
+$('pchartbtn').onclick = () => {
+  chartOpen = !chartOpen;
+  ui();
+  if (chartOpen) $('chart').focus();
 };
 $('neck').addEventListener('click', e => {
   if (picking) {

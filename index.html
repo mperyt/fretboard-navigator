@@ -68,7 +68,16 @@
 </header>
 
 <div class="strip" id="stripwrap" style="display:none">
-  <div class="striphead"><span id="pstat" class="mute"></span><div class="row"><div id="preset"></div><div id="ptrans"></div></div></div>
+  <div class="striphead"><span id="pstat" class="mute"></span><div class="row"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button></div></div>
+  <div class="spanel" id="psavebox" role="group" aria-labelledby="psavelab" hidden>
+    <span class="splab" id="psavelab" data-i="saveas">Save chord chart, key and tempo as</span>
+    <div class="row"><input type="text" id="pname" class="txt" data-i-ph="ph_preset" data-i-aria="aria_pname"><button type="button" class="btn" id="psave"><span data-ic="save"></span><span data-i="save">Save</span></button><button type="button" class="btn" id="pcancel" data-i="cancel">Cancel</button></div>
+    <span class="err" id="pnerr" role="status"></span>
+  </div>
+  <div class="spanel" id="chartbox" hidden>
+    <span class="splab"><label for="chart" data-i="chart">Chord chart as text</label><button type="button" class="tip" id="tip-chart">i</button></span>
+    <input type="text" id="chart" spellcheck="false" autocomplete="off" class="txt">
+  </div>
   <div class="bars" id="bars"></div>
   <p class="pnote" id="pnote" role="status"></p>
   <span class="err" id="perr"></span>
@@ -130,13 +139,6 @@
 <div class="legend" id="legend"></div>
 <p class="err" id="sndmsg" hidden style="padding:6px max(4vw,16px) 0;margin:0;font-size:15px" data-i="snd"></p>
 
-<section class="band" id="ctxband" style="padding-top:18px">
-  <div class="ctl" id="ctx">
-    <div class="grp" data-for="prog" style="flex-basis:100%"><span><span data-i="chart">Chord chart</span><button type="button" class="tip" id="tip-chart">i</button></span><input type="text" id="chart" spellcheck="false" autocomplete="off" class="txt" data-i-aria="chart"></div>
-    <div class="grp" data-for="prog"><span><span data-i="bpb">Beats per bar</span></span><div class="seg" id="bpb"></div></div>
-    <div class="grp" data-for="prog"><span><span data-i="saveas">Save chart, key and tempo as</span></span><div class="row"><input type="text" id="pname" class="txt" style="width:230px" data-i-ph="ph_preset" data-i-aria="aria_pname"><button type="button" class="btn" id="psave" data-i="save">Save</button><button type="button" class="btn" id="pdel" data-i="delpreset">Delete the chosen preset</button></div><span class="err" id="pnerr"></span></div>
-  </div>
-</section>
 
 <section class="band info">
   <div>
