@@ -8,7 +8,7 @@ const esc = x =>
 let uid = 0;
 
 // Menu. host: an empty element in the page. Call menu() again on every render with the current options:
-//   items: [[value, text], ...]; value: the selected value; label: what is chosen (the list's name, and the
+//   items: [[value, text], ...] (a third element, true, draws a line above the item: actions after choices); value: the selected value; label: what is chosen (the list's name, and the
 //   button's name before the value); text: the button's text (default: the selected item's text); short: a
 //   shorter text shown instead at 700 px wide and below;
 //   tip: tooltip of the button; chip: draw the button as a chip; onSelect(value): called when a new value is picked
@@ -37,8 +37,8 @@ function makeMenu(host) {
     list.setAttribute('aria-label', o.label || '');
     list.innerHTML = o.items
       .map(
-        ([v, t], i) =>
-          `<li role="option" id="${id}-${i}" tabindex="-1" data-v="${esc(v)}" aria-selected="${String(v) === String(o.value)}">${icon('check')}<span>${esc(t)}</span></li>`,
+        ([v, t, sep], i) =>
+          `<li role="option" id="${id}-${i}" tabindex="-1" data-v="${esc(v)}"${sep ? ' class="mk-sep"' : ''} aria-selected="${String(v) === String(o.value)}">${icon('check')}<span>${esc(t)}</span></li>`,
       )
       .join('');
   };

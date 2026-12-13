@@ -678,6 +678,50 @@ kbd {
   gap: 10px 18px;
   margin-bottom: 10px;
 }
+/* the strip's head: Preset, Transpose, Beats per bar, Edit as text; the panels it opens sit right under it */
+#pchartbtn {
+  border: 0;
+}
+#pchartbtn[aria-expanded='true'],
+#pchartbtn[aria-expanded='true']:hover {
+  background: var(--sel);
+  color: var(--onsel);
+}
+.spanel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.spanel[hidden] {
+  display: none;
+}
+.splab {
+  font-size: 14px;
+  color: var(--mute);
+}
+.spanel .row {
+  gap: 8px;
+}
+#pname {
+  width: min(100%, 260px);
+}
+.spanel .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.spanel .btn .ic {
+  width: 20px;
+  height: 20px;
+}
+.err:empty {
+  display: none;
+}
+/* a line above the actions at the end of a menu (Save as…, Delete) */
+.mk-list .mk-sep {
+  border-top: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+}
 #pstat {
   font-size: 17px;
   font-variant-numeric: tabular-nums;
