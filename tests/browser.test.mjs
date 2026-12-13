@@ -1224,6 +1224,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   assert.ok((await page.locator('#neck circle[stroke-dasharray="4 3"]').count()) > 0);
   await page.keyboard.press('n');
   assert.equal(await page.locator('#neck circle[stroke-dasharray="4 3"]').count(), 0);
+  assert.equal(await page.locator('#neck .gmove').count(), 1, 'the guide tone lines stay with Next chord off');
   // the box: shape outline, every chord inside the shape where it can be
   await page.keyboard.press('b');
   assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true');
