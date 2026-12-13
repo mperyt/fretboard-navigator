@@ -53,10 +53,11 @@
 </head>
 <body>
 
-<header class="band" style="padding-bottom:10px">
-  <div class="top">
-    <div><h1 data-i="title">Neckster</h1><p class="tagline" data-i="tagline">Guitar fretboard trainer</p></div>
-    <div><div class="now" id="now">A major</div><div class="noteline" id="noteline">A B C♯ D E F♯ G♯</div></div>
+<header class="band hd">
+  <div class="appbar">
+    <h1 data-i="title">Neckster</h1>
+    <p class="nowline"><span class="now" id="now">A major</span><span class="noteline"><span class="sep" aria-hidden="true">·</span><span id="noteline">A B C♯ D E F♯ G♯</span></span></p>
+    <div class="langwrap" id="langwrap"><button type="button" class="langbtn" id="langbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="langmenu"></button><div class="langmenu" id="langmenu" role="menu" data-i-aria="lang" hidden></div></div>
   </div>
   <div class="ctl">
     <div class="grp"><span><span data-i="view">View</span><button type="button" class="tip" id="tip-view">i</button></span><div class="seg" id="view"></div></div>
@@ -157,7 +158,6 @@
 </dialog>
 <div id="tipbox" role="tooltip"></div>
 <footer class="band foot">
-  <div class="langwrap" id="langwrap"><button type="button" class="langbtn" id="langbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="langmenu"></button><div class="langmenu" id="langmenu" role="menu" data-i-aria="lang" hidden></div></div>
   <p data-i="foot"></p>
 </footer>
 
