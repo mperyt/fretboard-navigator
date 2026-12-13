@@ -634,15 +634,20 @@ function drawNeck(st) {
       h += `<polygon id="boxshape" points="${pts}" fill="#f5b83d" fill-opacity=".16" stroke="#f5b83d" stroke-width="2" stroke-linejoin="miter"/>`;
   }
   let boxAll = '';
-  if (!BW && st.view === 'prog' && (st.pvoice === 'caged' || st.pvoice === 'triad'))
-    // Progression, CAGED shape or Triad with the box off: every box of the key outlined faintly, so each voicing is
-    // seen inside its box (every other one teal and dashed, where neighbours overlap); drawn over the frets and
-    // strings, as its edges lie on the fret wires
+  if (!BW && st.view === 'prog' && (st.pvoice === 'caged' || st.pvoice === 'triad')) {
+    // Progression, CAGED shape or Triad with the box off: every box of the key, so each voicing is seen inside its
+    // box. The neck is a little lighter inside the boxes, as with one box: the fills sit in one group whose opacity
+    // applies once, so overlapping boxes are no lighter. The outlines (every other one teal and dashed, where
+    // neighbours overlap) are drawn over the frets and strings, as their edges lie on the fret wires.
+    let fill = '';
     cagedWindows(st.t, st.sc).forEach((w, i) => {
       const pts = boxPts(w);
-      if (pts)
-        boxAll += `<polygon class="boxall" points="${pts}" fill="${i % 2 ? '#7fd1c7' : '#f5b83d'}" fill-opacity=".07" stroke="${i % 2 ? '#7fd1c7' : '#f5b83d'}" stroke-opacity=".9" stroke-width="2.5" stroke-linejoin="miter"${i % 2 ? ' stroke-dasharray="7 5"' : ''}/>`;
+      if (!pts) return;
+      fill += `<polygon points="${pts}" fill="#f5b83d"/>`;
+      boxAll += `<polygon class="boxall" points="${pts}" fill="none" stroke="${i % 2 ? '#7fd1c7' : '#f5b83d'}" stroke-opacity=".9" stroke-width="2.5" stroke-linejoin="miter"${i % 2 ? ' stroke-dasharray="7 5"' : ''}/>`;
     });
+    h += `<g class="boxfill" opacity=".16">${fill}</g>`;
+  }
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
   );
