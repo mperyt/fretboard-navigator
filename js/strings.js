@@ -170,6 +170,7 @@ export const STR = {
     pick: 'Pick the start on the neck',
     pickmsg: 'Click a ringed root to start the run there. Esc cancels.',
     keys_h: 'Keyboard shortcuts',
+    export: 'Export for Guitar Pro (MusicXML with tab)',
     ks_play: 'Play or stop',
     ks_shape: 'Previous or next shape, with Box on',
     ks_tempo: 'Tempo faster or slower',
@@ -178,6 +179,7 @@ export const STR = {
     ks_deg: 'Degrees on or off',
     ks_str: 'Choose the string (One string)',
     ks_pick: 'Pick the run start on the neck (Diagonal run)',
+    ks_export: 'Export the notes for Guitar Pro (MusicXML with tab)',
     ks_help: 'Show this list',
     ks_esc: 'Close this list or a menu; cancel picking the start',
     ks_note:
@@ -350,6 +352,7 @@ export const STR = {
     pick: 'Choisir le départ sur le manche',
     pickmsg: 'Cliquez sur une fondamentale entourée pour faire partir le trait de là. Échap pour annuler.',
     keys_h: 'Raccourcis clavier',
+    export: 'Exporter pour Guitar Pro (MusicXML avec tablature)',
     ks_play: 'Jouer ou arrêter',
     ks_shape: 'Forme précédente ou suivante, position activée',
     ks_tempo: 'Tempo plus rapide ou plus lent',
@@ -358,6 +361,7 @@ export const STR = {
     ks_deg: 'Degrés affichés ou non',
     ks_str: 'Choisir la corde (Une corde)',
     ks_pick: 'Choisir le départ du trait sur le manche (Diagonale)',
+    ks_export: 'Exporter les notes pour Guitar Pro (MusicXML avec tablature)',
     ks_help: 'Afficher cette liste',
     ks_esc: 'Fermer cette liste ou un menu ; annuler le choix du départ',
     ks_note:
