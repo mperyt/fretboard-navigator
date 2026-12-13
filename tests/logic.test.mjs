@@ -471,10 +471,18 @@ test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next ch
     m.every(x => x === 'F>E'),
     m.join(),
   );
-  // every chord tone: moves stay on their string
+  // every chord tone: moves go to the same string or an adjacent one
   const all = F.tonesIn(ev[0].c, 0, 22),
     nx = F.tonesIn(ev[1].c, 0, 22);
-  for (const [s, , s2] of F.guideMoves(ev[0].c, ev[1].c, all, nx, true)) assert.equal(s, s2);
+  for (const [s, , s2] of F.guideMoves(ev[0].c, ev[1].c, all, nx, true)) assert.ok(Math.abs(s - s2) <= 1);
+  // a target on the adjacent string counts when the same string has none: C on the G string, fret 5, to B on the
+  // B string, fret 0, when only that B is offered
+  assert.deepEqual(F.guideMoves(ev[0].c, ev[1].c, [[2, 5]], [[1, 0]], true), [[2, 5, 1, 0]]);
+  assert.deepEqual(
+    F.guideMoves(ev[0].c, ev[1].c, [[2, 5]], [[3, 9]], true),
+    [],
+    'C on the G string to B two strings away: no',
+  );
 });
 
 test('MusicXML export: pitches spelled as in the scale, key signatures, bars of eighth notes, slides', () => {
