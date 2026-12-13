@@ -171,8 +171,8 @@ export function parseChord(tok) {
       notes.push(n);
     }
   });
-  let bass = null;
-  const nt = pcs.length;
+  let bass = null,
+    tones = pcs.length;
   if (r[4]) {
     bass = (LPC[LET.indexOf(r[4])] + accOf(r[5]) + 12) % 12;
     if (!pcs.includes(bass)) {
@@ -188,7 +188,7 @@ export function parseChord(tok) {
     nm,
     notes,
     bass,
-    nt, // the chord's own tones are pcs[0..nt-1]; a slash bass outside the chord comes after them
+    tones,
   };
 }
 export function parseChart(text, bpb) {
@@ -525,7 +525,7 @@ export function seqFor(st, m) {
 // Guide tones of a chord (from parseChord): its 3rd (3 or 4 semitones above the root) and its 7th (10 or 11, or 9 in
 // a diminished seventh chord). [{pc, k}] with k '3' or '7'; a triad has only its 3rd, a sus or power chord none.
 export function guideTones(c) {
-  const own = c.pcs.slice(0, c.nt ?? c.pcs.length),
+  const own = c.pcs.slice(0, c.tones ?? c.pcs.length),
     iv = own.map(pc => (pc - c.root + 12) % 12),
     dim = iv.includes(3) && iv.includes(6),
     out = [];
@@ -553,7 +553,7 @@ const CAGED_ROOT = { E: 4, A: 9, C: 0, G: 7, D: 2 };
 const shapeFrets = p => p.match(/-?\d|x/g).map(x => (x === 'x' ? null : +x));
 // The shape family of a chord, from its own tones: maj, min, 7, maj7, m7, m7b5, dim7, or null (other chords).
 export function chordKind(c) {
-  const iv = new Set(c.pcs.slice(0, c.nt ?? c.pcs.length).map(pc => (pc - c.root + 12) % 12)),
+  const iv = new Set(c.pcs.slice(0, c.tones ?? c.pcs.length).map(pc => (pc - c.root + 12) % 12)),
     h = (...a) => a.every(x => iv.has(x)) && iv.size === a.length + 1;
   if (h(4, 7)) return 'maj';
   if (h(3, 7)) return 'min';
@@ -582,7 +582,7 @@ export function cagedVoicings(c) {
 // Every close triad of chord c (its first three tones: root, 3rd or sus note, 5th) on three adjacent strings,
 // strings set+1 to set+3 (set 0..3), each note once, within 4 frets.
 export function triadVoicings(c, set) {
-  const t = c.pcs.slice(0, c.nt ?? c.pcs.length).slice(0, 3),
+  const t = c.pcs.slice(0, c.tones ?? c.pcs.length).slice(0, 3),
     out = [];
   if (t.length < 3) return out;
   const on = s => {
@@ -677,4 +677,20 @@ export function guideMoves(c, n, cur, nxt, same) {
     if (best) out.push([p[0], p[1], best[0], best[1]]);
   }
   return out;
+}
+// Arpeggio of chord c (from parseChord) for the Progression backing: n notes (MIDI), one per eighth note.
+// The chord tones from the root upward (root in the bass octave, E2 to D♯3), then the octave, then back down, and
+// again: R 3 5 8 5 3 R 3 … for a triad, R 3 5 7 8 7 5 3 … for a seventh chord. A slash chord's bass starts each pass,
+// below the root.
+export function arpNotes(c, n) {
+  let r = 36 + c.root;
+  if (r < 40) r += 12;
+  const up = c.pcs
+    .slice(0, c.tones ?? c.pcs.length)
+    .map(pc => r + ((pc - c.root + 12) % 12))
+    .sort((a, b) => a - b);
+  up.push(r + 12);
+  if (c.bass != null && c.bass !== c.root) up.unshift(r - ((c.root - c.bass + 12) % 12));
+  const cyc = up.concat(up.slice(1, -1).reverse());
+  return Array.from({ length: n }, (_, i) => cyc[i % cyc.length]);
 }

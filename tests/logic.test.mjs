@@ -430,3 +430,19 @@ test('MusicXML export: pitches spelled as in the scale, key signatures, bars of 
       assert.equal((xml.match(/<slide type="start"/g) || []).length, slides * 2);
     }
 });
+
+test('arpeggios go up from the root to the octave and back down, in eighth notes', () => {
+  const arp = (c, n = 8) => F.arpNotes(F.parseChord(c), n).map(m => NM[m % 12] + (Math.floor(m / 12) - 1));
+  assert.deepEqual(arp('A'), ['A2', 'C#3', 'E3', 'A3', 'E3', 'C#3', 'A2', 'C#3']);
+  assert.deepEqual(arp('C'), ['C3', 'E3', 'G3', 'C4', 'G3', 'E3', 'C3', 'E3']);
+  // a seventh chord: R 3 5 7 8 7 5 3
+  assert.deepEqual(arp('G7'), ['G2', 'B2', 'D3', 'F3', 'G3', 'F3', 'D3', 'B2']);
+  // the root sits in the bass octave, E2 to D#3
+  assert.deepEqual(arp('E', 4), ['E2', 'G#2', 'B2', 'E3']);
+  assert.deepEqual(arp('D#m', 1), ['D#3']);
+  // a slash chord's bass starts each pass, below the root
+  assert.deepEqual(arp('C/E', 8), ['E2', 'C3', 'E3', 'G3', 'C4', 'G3', 'E3', 'C3']);
+  assert.deepEqual(arp('Am/G', 5), ['G2', 'A2', 'C3', 'E3', 'A3']);
+  // two beats: four notes
+  assert.equal(F.arpNotes(F.parseChord('Dm'), 4).length, 4);
+});
