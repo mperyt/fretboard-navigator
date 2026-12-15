@@ -15,6 +15,7 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `js/ui-kit.js`: small reusable controls (Menu), no app state; see "Building blocks".
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
 - `og-image.png`: the 1200×630 link preview picture (Open Graph, Twitter card). `scripts/og-image.mjs` remakes it from the single file (Neck map, A natural minor, frets 0–12): run `node scripts/og-image.mjs` after a visible change to the neck.
+- `scripts/screens.mjs`: screenshots of the built site for pull requests; see "Screenshots in pull requests".
 - `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/neckster.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, link preview tags, JSON-LD, service worker). The list of site files is `SITE` in the script.
 - `tests/logic.test.mjs`: pure music-model tests (Node only).
 - `tests/browser.test.mjs`: end-to-end tests in headless Chromium (Playwright).
@@ -47,11 +48,22 @@ npm run test:all                 # both
 npm run build                    # dist/: the site and dist/neckster.html
 npm run format                   # format the code with Prettier (CI fails if it is not formatted)
 npm run serve                    # local preview on http://localhost:8080
+npm run screens -- run prog      # screenshots of these views at 1440 and 400 px into pr-screens/
 ```
 
 `index.html` no longer works opened straight from disk (browsers do not load modules from `file://`): use `npm run serve`, or open `dist/neckster.html` after `npm run build`.
 
 Run `npm run format` and both test suites before every push. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
+
+## Screenshots in pull requests
+
+Maciej reviews the layout from the PR itself (cloud sessions cannot open the pages.dev previews). Every PR that changes something visible gets screenshots in its description:
+
+1. `npm run screens -- <views>`: builds `dist/`, serves it on 127.0.0.1 and captures each view the PR touches (`map`, `one`, `run`, `prog`; none = all four) at 1440 px and 400 px wide, whole page, into `pr-screens/<view>-<width>.png`. Put the views in the state that shows the change with `--state '{"rbox":true,"sc":"min"}'` (keys of `DEF`), and use `--lang fr`, `--theme dark`, `--click '<selector>'` (to open a menu or panel) and `--name <prefix>` for more pictures. Run it with no arguments for the usual set; it takes about 10 s.
+2. Commit `pr-screens/` and push. Then `npm run screens -- --markdown` prints a table (desktop and phone side by side) linked at that commit (raw.githubusercontent.com, the repository is public); paste it into the PR description under the preview link.
+3. In the next commit, remove `pr-screens/` (`git rm -r pr-screens`) so it never reaches `main`; the links stay valid because they point at the commit that holds the pictures. When the change moves on, take new pictures the same way and replace the table.
+
+Keep the cost low: do not open the pictures yourself unless you need to check something; attach them. A PR with no visible change needs none.
 
 ## Structure of the code
 
