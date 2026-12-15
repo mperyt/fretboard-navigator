@@ -1,0 +1,289 @@
+// Neckster: the neck drawing (SVG) and its legend, and clicks on the neck.
+import {
+  OPEN,
+  FMAX,
+  SNAME,
+  pretty,
+  prettyD,
+  model,
+  startOpts,
+  runPath,
+  cagedWindows,
+  boxWin,
+  boxNotes,
+  guideTones,
+  guideMoves,
+  progVoicings,
+  tonesIn,
+  voicingBoxes,
+} from './music.js';
+import { pluck } from './audio.js';
+import { $, esc } from './ui-kit.js';
+import { st as app, rt } from './state.js';
+import { L, strLab } from './i18n.js';
+import { boxOn } from './box.js';
+import { set, draw } from './app.js';
+export const COL = { root: ['#e5484d', '#ffffff'], core: ['#f5b83d', '#3a2600'], add: ['#4f8ff7', '#ffffff'] };
+export const LUP = '#ff6b4a',
+  LDN = '#5ec8ff',
+  GUIDE = '#d58cff'; // guide tones (3rd and 7th) in Progression
+// Draws the neck for the state passed in, which hides the app state of the same name.
+// One colour per CAGED shape, for the box outlines and fills: C blue, A green, G amber, E orange, D violet.
+export const SHAPECOL = { C: '#4fb3ff', A: '#4cc38a', G: '#f5b83d', E: '#ff7a45', D: '#b48cff' };
+// The boxes drawn in Progression with the box off (CAGED forms or Triads): those of the key that hold a whole
+// voicing of the current chord, lowest first.
+export function shownBoxes(st) {
+  if (st.view !== 'prog' || st.pbox || (st.pvoice !== 'caged' && st.pvoice !== 'triad')) return [];
+  const E = rt.PROG && rt.PROG.events.length ? rt.PROG.events : [],
+    ci = rt.P ? rt.P.idx : Math.min(rt.progSel, E.length - 1),
+    wins = cagedWindows(st.t, st.sc);
+  return ci >= 0 && E[ci] ? voicingBoxes(E[ci].c, st, wins).map(k => wins[k]) : [];
+}
+export function drawNeck(st) {
+  const m = model(st),
+    NUT = 70,
+    FW = 52,
+    Y0 = 30,
+    SP = 30;
+  const fx = f => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FW),
+    sy = s => Y0 + s * SP;
+  let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
+  // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
+  const BW = boxOn(st) ? boxWin(st) : null,
+    inBox = new Set();
+  // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
+  // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
+  const boxPts = w => {
+    const N = boxNotes(st, m, w);
+    if (w === BW) N.forEach(([s, f]) => inBox.add(s + '-' + f));
+    return notePts(N);
+  };
+  // The same outline around any notes ([string, fret]); a string with no note between two that have one takes the
+  // band of the string above it, so the outline stays in one piece.
+  const notePts = N => {
+    const B = [];
+    N.forEach(([s, f]) => {
+      const b = B[s] || (B[s] = [f, f]);
+      b[0] = Math.min(b[0], f);
+      b[1] = Math.max(b[1], f);
+    });
+    const hasB = B.map((b, s) => s).filter(s => B[s]);
+    if (hasB.length) for (let s = hasB[0] + 1; s < hasB[hasB.length - 1]; s++) if (!B[s]) B[s] = B[s - 1].slice();
+    const xl = s => (B[s][0] === 0 ? NUT - 46 : NUT + (B[s][0] - 1) * FW),
+      xr = s => NUT + B[s][1] * FW,
+      top = s => sy(s) - SP / 2,
+      ss = [0, 1, 2, 3, 4, 5].filter(s => B[s]),
+      pts = [];
+    ss.forEach(s => pts.push([xr(s), top(s)], [xr(s), top(s) + SP]));
+    ss.slice()
+      .reverse()
+      .forEach(s => pts.push([xl(s), top(s) + SP], [xl(s), top(s)]));
+    return pts;
+  };
+  const ptsStr = pts => pts.map(p => p.join(',')).join(' ');
+  if (BW) {
+    const pts = ptsStr(boxPts(BW));
+    if (pts)
+      h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity=".16" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
+  }
+  let boxAll = '';
+  // Progression with the box off, CAGED forms or Triads: the boxes of the key that hold a whole voicing of the
+  // current chord, so each voicing is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light fill
+  // under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires. Where two
+  // outlines run along the same edge, the later one (drawn on top) is dashed with the earlier one's colour, so the
+  // shared edge shows both colours in turn.
+  const drawn = [];
+  const outline = (Q, shape, cls) => {
+    if (!Q.length) return;
+    const pts = ptsStr(Q),
+      col = SHAPECOL[shape],
+      segs = Q.map((p, i) => [p, Q[(i + 1) % Q.length]]).filter(([a, b]) => a[0] !== b[0] || a[1] !== b[1]);
+    h += `<polygon class="boxfill" points="${pts}" fill="${col}" fill-opacity=".14"/>`;
+    boxAll += `<polygon class="${cls}" data-shape="${shape}" points="${pts}" fill="none" stroke="${col}" stroke-opacity=".95" stroke-width="2.5" stroke-linejoin="miter"/>`;
+    drawn.forEach(o =>
+      segs.forEach(([a, b]) =>
+        o.segs.forEach(([c, d]) => {
+          // both horizontal on one line, or both vertical on one line: draw the part they share
+          const k =
+            a[1] === b[1] && c[1] === d[1] && a[1] === c[1]
+              ? 0
+              : a[0] === b[0] && c[0] === d[0] && a[0] === c[0]
+                ? 1
+                : -1;
+          if (k < 0) return;
+          const lo = Math.max(Math.min(a[k], b[k]), Math.min(c[k], d[k])),
+            hi = Math.min(Math.max(a[k], b[k]), Math.max(c[k], d[k]));
+          if (hi - lo < 1) return;
+          const q = a[1 - k],
+            [x1, y1, x2, y2] = k ? [q, lo, q, hi] : [lo, q, hi, q];
+          boxAll += `<line class="boxshare" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.col}" stroke-width="2.5" stroke-dasharray="6 6"/>`;
+        }),
+      ),
+    );
+    drawn.push({ segs, col });
+  };
+  shownBoxes(st).forEach(w => outline(boxPts(w), w.shape, 'boxall'));
+  [3, 5, 7, 9, 15, 17, 19, 21].forEach(
+    f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
+  );
+  h += `<circle cx="${fx(12)}" cy="${Y0 + 1.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/><circle cx="${fx(12)}" cy="${Y0 + 3.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`;
+  for (let f = 1; f <= FMAX; f++)
+    h += `<line x1="${NUT + f * FW}" x2="${NUT + f * FW}" y1="${Y0 - 16}" y2="${Y0 + 5 * SP + 16}" stroke="#bdb8ae" stroke-width="3"/>`;
+  h += `<rect x="${NUT - 6}" y="${Y0 - 16}" width="8" height="${5 * SP + 32}" fill="#efe6d2"/>`;
+  SNAME.forEach(
+    (n, s) =>
+      (h += `<line x1="${NUT - 40}" x2="${NUT + FMAX * FW}" y1="${sy(s)}" y2="${sy(s)}" stroke="#d8d0c2" stroke-width="${1 + s * 0.35}"/><text x="4" y="${sy(s) + 5}" font-size="14" fill="var(--mute)">${strLab(s)}</text>`),
+  );
+  for (let f = 0; f <= FMAX; f++)
+    h += `<text x="${fx(f)}" y="${Y0 + 5 * SP + 40}" font-size="13" text-anchor="middle" fill="var(--mute)" font-weight="${[3, 5, 7, 9, 12, 15, 17, 19, 21].includes(f) ? 600 : 400}">${f}</text>`;
+  h += boxAll;
+  const RP = st.view === 'run' ? runPath(st, m) : [],
+    onP = new Set(RP.map(n => n[0] + '-' + n[1]));
+  // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.
+  const PK = rt.picking && st.view === 'run' ? new Map(startOpts(st).map((o, i) => [o[0] + '-' + o[1], i])) : null;
+  if (RP.length) {
+    if (PK) h += '<g opacity=".3">';
+    for (let i = 1; i < RP.length; i++) {
+      const a = RP[i - 1],
+        b = RP[i];
+      const slide = !!b[2];
+      h += `<line x1="${fx(a[1])}" y1="${sy(a[0])}" x2="${fx(b[1])}" y2="${sy(b[0])}" stroke="${st.rdir === 'down' ? LDN : LUP}" stroke-width="3" stroke-linecap="round"${slide ? ' stroke-dasharray="5 5"' : ''}/>`;
+    }
+    if (PK) h += '</g>';
+  }
+  const pv = st.view === 'prog',
+    key = n => n[0] + '-' + n[1];
+  let ch = st.chord >= 0 ? m.chords[st.chord] : null,
+    nx = null,
+    CP = null,
+    NP = null,
+    GT = null;
+  if (pv) {
+    ch = null;
+    if (rt.PROG && rt.PROG.events.length) {
+      const E = rt.PROG.events,
+        i = rt.P ? rt.P.idx : Math.min(rt.progSel, E.length - 1),
+        ni = (i + 1) % E.length;
+      if (i >= 0) ch = E[i].c;
+      // the next chord: during the count-in, then during the whole chord (st.pnext) or on its last beat only
+      if ((rt.P && rt.P.idx < 0) || (i >= 0 && E.length > 1 && (st.pnext || (rt.P && rt.P.last)))) nx = E[ni].c;
+      // where each chord is played: its voicing, or every chord tone (inside the box when it is on)
+      const V = progVoicings(E, st, BW),
+        at = (c, v) => v || (BW ? tonesIn(c, BW.lo, BW.hi) : tonesIn(c, 0, FMAX)),
+        cp = ch ? at(ch, V[i]) : [],
+        np = nx ? at(nx, V[ni]) : [];
+      CP = new Set(cp.map(key));
+      NP = new Set(np.map(key));
+      if (st.pguide && ch) {
+        GT = new Set(guideTones(ch).map(x => x.pc));
+        // how the guide tones move to the next chord: a line from each to where it goes, whether or not the next
+        // chord is shown. With every chord tone shown, to the same or an adjacent string; with the box on, the
+        // target may be one fret outside the box.
+        if (E.length > 1 && i >= 0) {
+          const gn = E[ni].c,
+            to = V[ni] || (BW ? tonesIn(gn, BW.lo - 1, BW.hi + 1) : tonesIn(gn, 0, FMAX));
+          guideMoves(ch, gn, cp, to, !V[i]).forEach(
+            ([s1, f1, s2, f2]) =>
+              (h += `<line class="gmove" x1="${fx(f1)}" y1="${sy(s1)}" x2="${fx(f2)}" y2="${sy(s2)}" stroke="${GUIDE}" stroke-width="4" stroke-linecap="round"/>`),
+          );
+        }
+      }
+    }
+  }
+  const ring = (s, f, w, dash, col = '#ffffff') =>
+    `<circle cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
+  for (let s = 0; s < 6; s++)
+    for (let f = 0; f <= FMAX; f++) {
+      const pc = (OPEN[s] + f) % 12,
+        d = m.deg[pc],
+        k = s + '-' + f,
+        inP = onP.has(k);
+      const inC = pv ? !!(CP && CP.has(k)) : !!(ch && ch.pcs.includes(pc)),
+        inN = pv ? !!(NP && NP.has(k) && !inC) : false;
+      if (inN) h += ring(s, f, 2, true, f === 0 ? 'var(--ink)' : '#ffffff');
+      if (pv && st.ptones && ch && !inC) continue; // chord tones only
+      if (!d && !(pv && inC)) continue;
+      let op = 1;
+      if (st.view === 'run' && !inP) op = 0.22;
+      if (st.view === 'one' && s !== st.str) op = 0.22;
+      if (BW && st.view === 'map' && !inBox.has(k)) op = 0.22;
+      if (pv && ch && !inC) op = 0.4;
+      if (BW && pv && !inC && !inBox.has(k)) op = 0.22;
+      const pk = PK ? PK.get(k) : undefined;
+      if (PK) op = pk != null ? 1 : 0.22;
+      const c = d ? COL[d.role] : ['#8f8880', '#ffffff'];
+      const lab = d ? (st.lab === 'n' ? pretty(d.name) : prettyD(d.dn)) : ch.nm[pc] || '';
+      h += `<g data-s="${s}" data-f="${f}"${pk != null ? ` data-pick="${pk}"` : ''} style="cursor:${PK && pk == null ? 'default' : 'pointer'}" opacity="${op}">`;
+      if (pk != null)
+        h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5"/>`;
+      if (inC) {
+        const g = !!(GT && GT.has(pc));
+        // in front of the nut the ring is on the page, not on the neck: drawn in the ink colour
+        h += ring(
+          s,
+          f,
+          g ? 4 : pv && pc === ch.root ? 4.5 : 2.5,
+          false,
+          g ? GUIDE : f === 0 ? 'var(--ink)' : '#ffffff',
+        );
+      }
+      h += `<circle cx="${fx(f)}" cy="${sy(s)}" r="13" fill="${c[0]}"/><text x="${fx(f)}" y="${sy(s) + 4.5}" font-size="${lab.length >= 4 ? 10 : lab.length === 3 ? 11.5 : 13}" font-weight="600" text-anchor="middle" fill="${c[1]}" style="pointer-events:none">${lab}</text></g>`;
+    }
+  if (rt.cur)
+    h += `<circle cx="${fx(rt.cur[1])}" cy="${sy(rt.cur[0])}" r="18" fill="none" stroke="#ffffff" stroke-width="3"/>`;
+  $('neck').innerHTML = h;
+}
+// The legend under the neck.
+export function legend(m, seven) {
+  const st = app;
+  const leg = [
+    ['root', L('root')],
+    ['core', seven ? L('core') : L('scalenotes')],
+  ];
+  if (seven) leg.push(['add', L('added_leg')]);
+  let lh = leg
+    .map(([r, l]) => `<span><span class="dot" style="background:${COL[r][0]}"></span>${esc(l)}</span>`)
+    .join('');
+  if (st.view === 'run' && rt.picking) lh = `<span class="pickmsg" role="status">${esc(L('pickmsg'))}</span>`;
+  else if (st.view === 'run')
+    lh += `<span><span class="lsw" style="background:${st.rdir === 'down' ? LDN : LUP}"></span>${esc(L(st.rdir === 'down' ? 'goingdown' : 'goingup'))}</span><span>${esc(L('dashed'))}</span>`;
+  if (st.view === 'prog')
+    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>${[
+      ...new Set(shownBoxes(st).map(w => w.shape)),
+    ]
+      .map(
+        k =>
+          `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`,
+      )
+      .join('')}`;
+  else if (st.chord >= 0) lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
+  // with the box on: the key's box shown, in its colour, so it is told apart from a chord's form
+  if (boxOn(st) && !(st.view === 'run' && rt.picking)) {
+    const k = boxWin(st).shape;
+    lh += `<span class="legbox"><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`;
+  }
+  $('legend').innerHTML = lh;
+}
+$('neck').addEventListener('click', e => {
+  if (rt.picking) {
+    // pick mode: only a highlighted root does something, it sets the run start
+    const g = e.target.closest('[data-pick]');
+    if (g) set({ start: +g.dataset.pick });
+    return;
+  }
+  const g = e.target.closest('[data-s]');
+  if (!g) return;
+  const s = +g.dataset.s,
+    f = +g.dataset.f;
+  pluck(OPEN[s] + f);
+  if (!rt.playing) {
+    rt.cur = [s, f];
+    draw();
+    setTimeout(() => {
+      if (!rt.playing) {
+        rt.cur = null;
+        draw();
+      }
+    }, 400);
+  }
+});

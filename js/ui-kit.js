@@ -1,9 +1,13 @@
 // Neckster: small reusable controls in Material style, drawn with the app's colour tokens (styles in style.css,
 // section "Building blocks"). No DOM outside the element passed in; no state of the app.
 // - menu(host, opts): a button that opens a list of choices (role="listbox"); it replaces a native <select>.
+// - seg(id, items, value, on): a row of toggle buttons (segmented buttons).
+// - tooltips(): the one tooltip box (#tipbox) for every element with data-tip.
+// - $(id) and esc(text): getElementById, and text made safe for HTML.
 import { icon } from './icons.js';
 
-const esc = x =>
+export const $ = id => document.getElementById(id);
+export const esc = x =>
   String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 let uid = 0;
 
@@ -139,4 +143,69 @@ function makeMenu(host) {
       }
     },
   };
+}
+
+// Segmented buttons: items [[value, html, tip, aria-label], ...]; on(value) is called on a click.
+export function seg(id, items, curv, on) {
+  const el = $(id);
+  el.innerHTML = items
+    .map(
+      ([v, l, t, a]) =>
+        `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(curv)}"${t ? ` data-tip="${esc(t)}"` : ''}${a ? ` aria-label="${esc(a)}"` : ''}>${l}</button>`,
+    )
+    .join('');
+  el.onclick = e => {
+    const b = e.target.closest('button');
+    if (b) on(b.dataset.v);
+  };
+}
+// Tooltips: an element with data-tip shows it on hover; a .tip (i) button also on focus or tap. Call once.
+export function tooltips() {
+  const box = $('tipbox');
+  let tipEl = null;
+  const show = el => {
+    const t = el.dataset.tip;
+    if (!t) return;
+    tipEl = el;
+    box.textContent = t;
+    box.style.display = 'block';
+    const r = el.getBoundingClientRect(),
+      w = box.offsetWidth,
+      h = box.offsetHeight;
+    let x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8),
+      y = r.bottom + 8;
+    if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
+    box.style.left = x + 'px';
+    box.style.top = y + 'px';
+    if (el.classList.contains('tip')) el.setAttribute('aria-expanded', 'true');
+  };
+  const hide = () => {
+    box.style.display = 'none';
+    if (tipEl && tipEl.classList.contains('tip')) tipEl.removeAttribute('aria-expanded');
+    tipEl = null;
+  };
+  document.addEventListener('mouseover', e => {
+    const el = e.target.closest('[data-tip]');
+    if (el) {
+      if (el !== tipEl) show(el);
+    } else if (tipEl && document.activeElement !== tipEl) hide();
+  });
+  document.addEventListener('focusin', e => {
+    const el = e.target.closest('.tip');
+    if (el) show(el);
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target === tipEl) hide();
+  });
+  document.addEventListener('click', e => {
+    const el = e.target.closest('.tip');
+    if (el) {
+      if (tipEl === el && box.style.display === 'block') hide();
+      else show(el);
+    } else if (tipEl && !e.target.closest('[data-tip]')) hide();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') hide();
+  });
+  window.addEventListener('scroll', hide, { passive: true });
 }
