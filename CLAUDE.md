@@ -105,7 +105,7 @@ One `keydown` listener in `js/keys.js`. Space: Play/Stop. ← →: previous/next
 
 - A key acts only when its control is shown and enabled (`shown(el)`), by clicking that control, so it does exactly what the click does.
 - Ignored in text fields, selects, the chord chart and inside an open menu (the menu stops its keys), and with Ctrl, Cmd, Alt or Meta held. On a focused button, slider or other control, Space and the arrow keys keep their usual job; elsewhere they are shortcuts, and Space never scrolls the page.
-- A new shortcut: add it to the listener, to the list in `toolbar()` (`#keystab`, `ks_` texts in both languages), to the control's tooltip and `aria-keyshortcuts`, and to the README.
+- A new shortcut: add it to the listener, to the list in `keyList()` in `js/keys.js` (`#keystab`, `ks_` texts in both languages), to the control's tooltip and `aria-keyshortcuts`, and to the README.
 
 ### State
 
@@ -188,7 +188,7 @@ Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds b
 
 ### Tooltips
 
-An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one shared `#tipbox`). Toolbar controls carry their tooltip on the control itself. Group labels get a small circled `i` button (`.tip`, id `tip-<name>`) whose text is set in `ui()` (object `TT`).
+An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one shared `#tipbox`). Toolbar controls carry their tooltip on the control itself. Group labels get a small circled `i` button (`.tip`, id `tip-<name>`) whose text is set by `headerTips()` in `js/header.js` (object `TT`).
 
 ### Service worker
 
