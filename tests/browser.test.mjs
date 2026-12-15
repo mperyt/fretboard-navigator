@@ -1174,6 +1174,54 @@ test('the chord strip holds the meter, the chart as text and saving presets', as
   await ctx.close();
 });
 
+test('chart text keeps a short last bar when only spaces change (QA R1-R3), "1 beat"', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  const beats = () => page.$$eval('#bars .card .cs small', b => b.map(x => x.textContent).join(' + '));
+  for (const bpb of [2, 3, 4, 6]) {
+    await page.click('#pbpb button');
+    await page.click(`#pbpb [role=option][data-v="${bpb}"]`);
+    if (!(await page.isVisible('#chart'))) await page.click('#pchartbtn');
+    // R1: one A of one beat; spaces at the end keep it
+    await page.fill('#chart', 'A');
+    assert.equal(await beats(), `${bpb} beats`);
+    await page.fill('#chart', 'A |');
+    assert.equal(await beats(), '1 beat', `${bpb}/4: A | is one beat`);
+    assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 beat$/);
+    await page.press('#chart', 'End');
+    await page.keyboard.type('  ');
+    assert.equal(await beats(), '1 beat', `${bpb}/4: spaces keep one beat`);
+    // R2: G7 Bb C F, 1+2+2+4; the generated text survives spaces and a change of the first chord
+    await page.fill('#chart', 'G7 Bb . C . F . . .');
+    assert.equal(await beats(), '1 beat + 2 beats + 2 beats + 4 beats');
+    await page.click('#pchartbtn');
+    await page.click('#pchartbtn');
+    const text = await page.inputValue('#chart');
+    await page.press('#chart', 'End');
+    await page.keyboard.type(' ');
+    assert.equal(await beats(), '1 beat + 2 beats + 2 beats + 4 beats', `${bpb}/4: "${text}" plus a space`);
+    await page.fill('#chart', text.replace('G7', 'Dm7'));
+    assert.equal(await beats(), '1 beat + 2 beats + 2 beats + 4 beats', `${bpb}/4: first chord changed`);
+    // R3: one full bar; spaces keep it, a bad chord leaves the chips, the error goes when the text reads again
+    await page.fill('#chart', 'C');
+    await page.press('#chart', 'End');
+    await page.keyboard.type(' ');
+    assert.equal(await beats(), `${bpb} beats`);
+    await page.fill('#chart', 'H7');
+    assert.match(await page.textContent('#perr'), /H7/);
+    assert.equal(await beats(), `${bpb} beats`);
+    await page.fill('#chart', 'C ');
+    assert.equal(await page.textContent('#perr'), '');
+  }
+  await pickLang(page, 'fr');
+  await page.fill('#chart', 'A |');
+  assert.equal(await beats(), '1 temps');
+  assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 temps$/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('an older saved state with typed chord charts loads as chips', async () => {
   const ctx = await browser.newContext();
   await ctx.addInitScript(() => {

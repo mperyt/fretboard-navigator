@@ -202,19 +202,26 @@ export function parseChord(tok) {
   if (c) c.sym = pretty(r[1] + a(r[2])) + r[3] + (r[4] ? '/' + pretty(r[4] + a(r[5])) : '');
   return c;
 }
+// Bars are separated by |. Dots count beats: in a bar with a dot (hold), each chord or dot is one beat ('A .' is two
+// beats, 'G7 Bb . C' four). A bar of chords only fills the bar, shared equally ('A' is a whole bar, 'C G' in 4/4 two
+// beats each), unless it is the last bar and closed by |: then each chord is one beat ('A |' is one beat).
+const isHold = tk => tk === '.' || tk === '-' || tk === '%';
 export function parseChart(text, bpb) {
-  const bars = String(text || '')
+  const src = String(text || '').trim();
+  const bars = src
     .split('|')
     .map(x => x.trim())
     .filter(x => x.length);
   if (!bars.length) return { err: 'e_empty' };
+  const closed = src.endsWith('|');
   const events = [];
   let beat = 0;
   for (let bi = 0; bi < bars.length; bi++) {
     const toks = bars[bi].split(/\s+/),
-      len = bpb / toks.length;
+      count = (closed && bi === bars.length - 1) || toks.some(isHold),
+      len = count ? 1 : bpb / toks.length;
     for (const tk of toks) {
-      if (tk === '.' || tk === '-' || tk === '%') {
+      if (isHold(tk)) {
         if (!events.length) return { err: 'e_hold' };
         events[events.length - 1].beats += len;
       } else {
@@ -393,7 +400,8 @@ export const presetChips = (p, sc) =>
 // The scale to use for built-in preset p when the current scale is sc: sc itself when it belongs to p's family
 // (major and major pentatonic; natural minor, harmonic minor and minor pentatonic), else p's scale.
 export const presetScale = (p, sc) => ((SC[sc].par === 'maj') === (p.sc === 'maj') ? sc : p.sc);
-// Turn a progression to plain letter chords for the chart text: bars of bpb beats, '.' holds a beat.
+// Turn a progression to plain letter chords for the chart text: bars of bpb beats, '.' holds a beat; a last bar of
+// chords only that is shorter than bpb is closed by |, so parseChart gives back the same beats.
 export function chipsChart(chips, t, sc, bpb) {
   const e = chipEvents(chips, t, sc, bpb);
   if (e.err) return '';
@@ -405,10 +413,10 @@ export function chipsChart(chips, t, sc, bpb) {
   const bars = [];
   for (let i = 0; i < beats.length; i += bpb) {
     const bar = beats.slice(i, i + bpb);
-    if (bar.length === bpb && bar.slice(1).every(x => x === '.')) bars.push(bar[0]);
+    if (bar.length === bpb && bar[0] !== '.' && bar.slice(1).every(x => x === '.')) bars.push(bar[0]);
     else if (bpb % 2 === 0 && bar.length === bpb && bar.every((x, k) => (k % (bpb / 2) ? x === '.' : x !== '.')))
       bars.push(bar[0] + ' ' + bar[bpb / 2]);
-    else bars.push(bar.join(' '));
+    else bars.push(bar.join(' ') + (bar.length < bpb && !bar.includes('.') ? ' |' : ''));
   }
   return bars.join(' | ');
 }
