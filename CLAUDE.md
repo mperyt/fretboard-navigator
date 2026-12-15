@@ -73,7 +73,7 @@ Every pull request adds one line to `CHANGELOG.md` in its first commit (or as so
 
 ## Version label
 
-The footer shows `Version <build date> · <short commit>` (`#ver`, the word from `ver` in `STR`). `index.html` holds `<span id="vernum">dev</span>`; `scripts/build.mjs` (`stampVersion`) replaces it in `dist/index.html` and in the single file with the UTC build date and the commit (`CF_PAGES_COMMIT_SHA` on Cloudflare, `GITHUB_SHA` in the workflow, else `git`; `+` after the hash when the working tree has uncommitted changes). `npm run serve` serves the source, so it shows "dev". Keep the placeholder: the build stops without it. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
+The footer shows `Version <build date> · <short commit>` (`#ver`, the word from `ver` in `STR`). `index.html` holds `<span id="vernum">dev</span>`; `scripts/build.mjs` (`stampVersion`) replaces it in `dist/index.html` and in the single file with the UTC build date and the commit (`CF_PAGES_COMMIT_SHA` on Cloudflare, `GITHUB_SHA` in the workflow, else `git`; `+` after the hash when tracked files have uncommitted changes). `npm run serve` serves the source, so it shows "dev". Keep the placeholder: the build stops without it. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
 
 ## Screenshots in pull requests
 
