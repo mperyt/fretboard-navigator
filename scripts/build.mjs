@@ -31,7 +31,10 @@ function commit() {
   if (sha) return { sha: sha.slice(0, 7), dirty: false };
   try {
     const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
-    return { sha: git('rev-parse', '--short=7', 'HEAD'), dirty: !!git('status', '--porcelain', '--untracked-files=no') };
+    return {
+      sha: git('rev-parse', '--short=7', 'HEAD'),
+      dirty: !!git('status', '--porcelain', '--untracked-files=no'),
+    };
   } catch {
     return { sha: 'unknown', dirty: false };
   }
