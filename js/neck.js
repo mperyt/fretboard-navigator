@@ -202,7 +202,7 @@ export function drawNeck(st) {
         inN = pv ? !!(NP && NP.has(k) && !inC) : false;
       if (inN) h += ring(s, f, 2, true, f === 0 ? 'var(--ink)' : '#ffffff');
       if (pv && st.ptones && ch && !inC) continue; // chord tones only
-      if (!d && !(pv && inC)) continue;
+      if (!d && !inC) continue; // a chord tone outside the scale: a grey dot
       let op = 1;
       if (st.view === 'run' && !inP) op = 0.22;
       if (st.view === 'one' && s !== st.str) op = 0.22;
@@ -219,11 +219,12 @@ export function drawNeck(st) {
       if (inC) {
         const g = !!(GT && GT.has(pc));
         // in front of the nut the ring is on the page, not on the neck: drawn in the ink colour
+        // under the neck (Chords in the key), a chord tone outside the scale gets a dashed ring
         h += ring(
           s,
           f,
           g ? 4 : pv && pc === ch.root ? 4.5 : 2.5,
-          false,
+          !pv && !d,
           g ? GUIDE : f === 0 ? 'var(--ink)' : '#ffffff',
         );
       }
@@ -256,7 +257,12 @@ export function legend(m, seven) {
           `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`,
       )
       .join('')}`;
-  else if (st.chord >= 0) lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
+  else if (st.chord >= 0) {
+    lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
+    // a chord from the parent key over a pentatonic: its tones outside the scale
+    if (m.chords[st.chord].pcs.some(pc => !m.deg[pc]))
+      lh += `<span><span class="dot grey ring next"></span>${esc(L('outscale'))}</span>`;
+  }
   // with the box on: the key's box shown, in its colour, so it is told apart from a chord's form
   if (boxOn(st) && !(st.view === 'run' && rt.picking)) {
     const k = boxWin(st).shape;
