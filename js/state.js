@@ -1,0 +1,86 @@
+// Neckster: the app state. Defaults, loading and mending the saved settings, saving them, and the flags of
+// what is playing or being picked, which several parts of the page share.
+import { chartChips } from './music.js';
+const CANON = chartChips('A | E | F#m | C#m | D | A | D | E', 4, 9, 'maj');
+export const DEF = {
+  lang: 'en',
+  nn: 'abc',
+  t: 9,
+  sc: 'maj',
+  view: 'run',
+  lab: 'n',
+  start: 0,
+  nps: 'auto',
+  str: 4,
+  cg: 0,
+  mbox: false,
+  rbox: false,
+  dir: 'up',
+  bpm: 72,
+  chord: -1,
+  rstyle: 'oct',
+  b3: 'root',
+  rdir: 'up',
+  loop: false,
+  chips: CANON,
+  bpb: 4,
+  pbpm: 90,
+  pclick: true,
+  pback: true,
+  ptones: false, // Progression: only the chord's notes (true) or the scale with the chord tones ringed
+  pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad
+  pset: 0, // triad strings: 0 = strings 1-3, 1 = 2-4, 2 = 3-5, 3 = 4-6
+  pguide: false, // guide tones (3rd and 7th) and how they move to the next chord
+  pnext: true, // the next chord's tones during the whole chord (false: on its last beat only)
+  pbox: false, // box overlay on in Progression
+  ploop: true,
+  pcount: true,
+  pmode: 'chord',
+  psel: 0,
+  presets: [{ name: 'Christmas Canon (A major)', chips: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
+};
+export const st = Object.assign({}, DEF);
+try {
+  const s = JSON.parse(localStorage.getItem('fretnav.v1') || 'null');
+  if (s) Object.assign(st, s);
+  delete st.add; // the Added notes switch is gone: older saved states may still hold add: false
+  delete st.chain; // the run chain is gone (December 2026): saved chains are dropped
+  delete st.setup; // the setup panel (only in a preview, December 2026) is gone
+  // Typed chord charts became chips (Roman numerals, December 2026): the chart and every saved preset are
+  // turned into chips in their own key; one that does not parse is dropped.
+  if (typeof st.chart === 'string' && !Array.isArray(s.chips))
+    st.chips = chartChips(st.chart, st.bpb, st.t, st.sc) || [];
+  delete st.chart;
+  st.presets = (st.presets || [])
+    .map(p => {
+      if (Array.isArray(p.chips)) return p;
+      const chips = chartChips(p.chart, p.bpb, p.t, p.sc);
+      if (!chips) return null;
+      const q = Object.assign({}, p, { chips });
+      delete q.chart;
+      return q;
+    })
+    .filter(Boolean);
+} catch (e) {}
+if (!Array.isArray(st.chips)) st.chips = CANON;
+if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed (December 2026)
+delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
+if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
+export function save() {
+  try {
+    localStorage.setItem('fretnav.v1', JSON.stringify(st));
+  } catch (e) {}
+}
+// Not saved. playing: a run, string or box plays (R: its scheduler and steps); cur: the note just heard [s, f];
+// P: the progression plays (its scheduler and position); PROG: the progression's events; progSel: the chord shown;
+// edit: the chip open in the chip editor, or -1; picking: pick mode (the run start).
+export const rt = {
+  playing: false,
+  R: null,
+  cur: null,
+  P: null,
+  PROG: null,
+  progSel: 0,
+  edit: -1,
+  picking: false,
+};

@@ -9,10 +9,21 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `js/music.js`: the music model (ES module, no DOM).
 - `js/strings.js`: every visible text, English and French (`STR`).
 - `js/audio.js`: sound (Web Audio) and the lookahead scheduler used by all playback.
-- `js/app.js`: the page script: state, drawing, controls, toolbar, keyboard shortcuts, playback, tooltips.
+- `js/app.js`: the page script's entry point: `set()`, `ui()` (calls each part below in turn), `draw()`, start-up, `globalThis.__fn`.
+- `js/state.js`: `DEF`, loading and mending the saved state, `st`, `save()`, and `rt`, the flags several parts share (not saved): `playing`, `R`, `cur`, `P`, `PROG`, `progSel`, `edit`, `picking`.
+- `js/i18n.js`: `L`, `H`, `errText`, `strLab`, `applyStatic()`, the language menu (`LANGS`, `langUi()`).
+- `js/header.js`: the app bar text, View, Scale, Tonic, Note names, Degrees (`headerUi`), and the scale degrees and chords under the neck (`scaleInfo`).
+- `js/neck.js`: the neck drawing (`drawNeck`, `shownBoxes`, colours `COL`, `SHAPECOL`), the legend, clicks on the neck.
+- `js/box.js`: the Box toggle and ◀ shape ▶ (`boxOn`, `boxSw`, `boxUi`, `showBox`).
+- `js/toolbar.js`: `toolbar()`, `syncPlay()`, the Play, Loop and tempo controls.
+- `js/keys.js`: the keyboard shortcuts (`initKeys`) and their list in the ? dialog (`keyList`).
+- `js/view-scale.js`: Neck map and One string: string and direction (`scaleUi`), playback of runs, strings and the box (`play`, `stop`, `startSteps`), the MusicXML export.
+- `js/view-run.js`: Diagonal run: run direction, style and its option chips (`runUi`), pick mode (`setPick`).
+- `js/view-prog.js`: Progression: the chord strip, chip editor, dragging, presets, Save as…, Edit as text, chord display chips (`progUi`, `renderStrip`, `look`).
+- `js/prog-play.js`: Progression playback (`progPlay`, `progStop`, count-in, click, backing).
 - `js/icons.js`: the toolbar icons, inline SVG paths copied from Material Symbols (Apache 2.0); `icon(name)` returns the `<svg>`.
 - `js/musicxml.js`: the MusicXML export (pure, no DOM): `musicXML(path, st, m, {title})` writes standard notation and a TAB staff with string and fret per note; see "Export".
-- `js/ui-kit.js`: small reusable controls (Menu), no app state; see "Building blocks".
+- `js/ui-kit.js`: small reusable controls (Menu, `seg`), `$`, `esc`, the tooltips (`tooltips()`), no app state; see "Building blocks".
 - `manifest.webmanifest`, `sw.js`, `icons/`: PWA install and offline support.
 - `og-image.png`: the 1200×630 link preview picture (Open Graph, Twitter card). `scripts/og-image.mjs` remakes it from the single file (Neck map, A natural minor, frets 0–12): run `node scripts/og-image.mjs` after a visible change to the neck.
 - `scripts/screens.mjs`: screenshots of the built site for pull requests; see "Screenshots in pull requests".
@@ -69,7 +80,7 @@ Keep the cost low: do not open the pictures yourself unless you need to check so
 
 - `style.css`: shared tokens (`--bg`, `--ink`, `--mute`, `--line`, `--panel`, `--sel`) with light/dark versions via `light-dark()`, and a `data-theme` override, then one section per part of the page.
 - `js/music.js`, the **pure music model** (no DOM): scales (`SC`, `PAR`, `DEGN`), spelling (`spell(t, sc)` picks the tonic spelling from `TON`: no double sharps or flats if avoidable, then fewest accidentals in the scale, then in the parent key signature, then the first in `TON`; harmonic minor keeps the natural minor tonic, e.g. G♯ with F𝄪; `tonicName` gives the Tonic button text; `spellScores` shows why), `model()` (degrees, roles root/core/add, diatonic chords), `parseChord`, `parseChart`, start options and run generators. Everything is exported; the logic tests import it. Keep it free of DOM access. The note-name style `NN` is set with `setNoteNames()` (an importer cannot assign to it).
-- `js/app.js`, the **page script** (loaded by `index.html` as `<script type="module">`), imports what it needs from `js/music.js`, `js/strings.js`, `js/audio.js` and `js/icons.js`: state, i18n, audio, drawing, `ui()`, event handlers, tooltips. It sets `globalThis.__fn` for the browser tests. Module code runs in strict mode: declare every variable.
+- `js/app.js`, the **page script** (loaded by `index.html` as `<script type="module">`), is the entry point: it imports the page's parts (one file per view, plus the header, toolbar, box, keys, neck, state and i18n; see "Files"), sets `globalThis.__fn` for the browser tests, and holds `set()`, `ui()` and `draw()`. The parts import `set`, `ui` and `draw` back from `js/app.js`; these circular imports work because they are only called after start-up, so export functions as `function` declarations and do not call another part's code at the top level of a module (wire event handlers there only). State shared between parts lives in `st` and `rt` (`js/state.js`), objects changed in place: an imported binding cannot be reassigned. Module code runs in strict mode: declare every variable.
 - A second small script registers the service worker (skipped inside claude.ai).
 
 ### Structure of the page
@@ -102,11 +113,11 @@ Small, reusable, no app state; styles in `style.css` ("Building blocks"); colour
 
 ### Keyboard shortcuts
 
-One `keydown` listener in `js/app.js`. Space: Play/Stop. ← →: previous/next shape (box on). ↑ ↓: tempo by one slider step (`stepUp`/`stepDown` on the visible slider, then an `input` event). B: box. L: loop. D: Degrees. 1–6: string in One string (also by `e.code` `Digit1`–`Digit6`, for AZERTY keyboards). S: pick the run start. T: chord tones only, G: guide tones, N: next chord all the time (Progression). E: export (MusicXML). Esc: cancels pick mode. ?: the shortcut list (`#keys`, a modal `<dialog>`; Esc closes it, and no other shortcut acts while it is open).
+One `keydown` listener in `js/keys.js`. Space: Play/Stop. ← →: previous/next shape (box on). ↑ ↓: tempo by one slider step (`stepUp`/`stepDown` on the visible slider, then an `input` event). B: box. L: loop. D: Degrees. 1–6: string in One string (also by `e.code` `Digit1`–`Digit6`, for AZERTY keyboards). S: pick the run start. T: chord tones only, G: guide tones, N: next chord all the time (Progression). E: export (MusicXML). Esc: cancels pick mode. ?: the shortcut list (`#keys`, a modal `<dialog>`; Esc closes it, and no other shortcut acts while it is open).
 
 - A key acts only when its control is shown and enabled (`shown(el)`), by clicking that control, so it does exactly what the click does.
 - Ignored in text fields, selects, the chord chart and inside an open menu (the menu stops its keys), and with Ctrl, Cmd, Alt or Meta held. On a focused button, slider or other control, Space and the arrow keys keep their usual job; elsewhere they are shortcuts, and Space never scrolls the page.
-- A new shortcut: add it to the listener, to the list in `toolbar()` (`#keystab`, `ks_` texts in both languages), to the control's tooltip and `aria-keyshortcuts`, and to the README.
+- A new shortcut: add it to the listener, to the list in `keyList()` in `js/keys.js` (`#keystab`, `ks_` texts in both languages), to the control's tooltip and `aria-keyshortcuts`, and to the README.
 
 ### State
 
@@ -142,7 +153,7 @@ Neck map, Diagonal run and Progression each have a Box toggle button in the tool
 
 - `cagedWindows(t, sc)` (in `js/music.js`) lists the shapes of a tonic, lowest first: `{shape, pat, lo, hi}`. Windows for tonic C (major, major pentatonic): C 0–3, A 2–5, G 5–8, E 7–10, D 9–13; minor scales use tonic A and name the shapes after the minor tonic: A 0–3, G 2–5, E 5–8, D 7–10, C 9–13 (the same frets as the relative major). Other tonics move the windows by their distance from C or A; every window on frets 0–22 is kept, each octave included. A window that starts behind the nut is kept, cut at fret 0, when it reaches fret 1 (E major: the E shape at frets −1 to 2 becomes 0 to 2), so the open strings are always in a shape; a cut window that lies inside another window is dropped. Pattern numbers: E 1, D 2, C 3, A 4, G 5. 7-note scales use their pentatonic's windows.
 - `st.cg` is the index of the shown shape (clamped by `boxIdx`); ◀ ▶ change it. A new tonic or scale picks the shape whose window starts nearest the old one (then, in Diagonal run, `boxFit`). Playback in Neck map plays `boxNotes` of the shape, low to high, one note per pitch.
-- The neck draws the shape as one polygon (`#boxshape`): per string, a band from its lowest to its highest note, half a fret wider each side (from in front of the nut when it holds an open string), one string spacing tall, in its shape's colour (`SHAPECOL` in `js/app.js`: C blue, A green, G amber, E orange, D violet, after the usual CAGED chart Maciej sent).
+- The neck draws the shape as one polygon (`#boxshape`): per string, a band from its lowest to its highest note, half a fret wider each side (from in front of the nut when it holds an open string), one string spacing tall, in its shape's colour (`SHAPECOL` in `js/neck.js`: C blue, A green, G amber, E orange, D violet, after the usual CAGED chart Maciej sent).
 
 ### Chords on the neck (Progression)
 
@@ -183,13 +194,13 @@ Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds b
 
 - `STR.en` and `STR.fr` in `js/strings.js` hold every visible string; both tables must always have the same keys. `L(key, {vars})` fills `{placeholders}`; `H(k)` = `L('h_'+k)` for the longer help texts.
 - Static HTML text uses `data-i="key"`, `data-i-aria`, `data-i-ph`; `applyStatic()` fills them on each `ui()`. **Never use a `data-i` attribute for anything else** (chips and chord cards use `data-ci`), or its text will be overwritten.
-- The language is chosen in the small menu at the right end of the app bar (`#langbtn` opens `#langmenu` below it, `role=menu` with `menuitemradio` items; arrow keys, Home/End, Escape). Languages are listed in `LANGS` in `js/app.js` (code, short text EN/FR, own name, inline SVG flag); a new language needs an entry there and a table in `STR`.
+- The language is chosen in the small menu at the right end of the app bar (`#langbtn` opens `#langmenu` below it, `role=menu` with `menuitemradio` items; arrow keys, Home/End, Escape). Languages are listed in `LANGS` in `js/i18n.js` (code, short text EN/FR, own name, inline SVG flag); a new language needs an entry there and a table in `STR`.
 - Note names go through `pretty()`, which follows the global `NN` (`abc` or `solf`). String labels use `strLab()`. Chord charts are always typed with letters.
 - French style used so far: run = *trait*, box = *position*, progression = *grille*, root = *fondamentale*; typographic apostrophe ’ and « » quotes.
 
 ### Tooltips
 
-An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one shared `#tipbox`). Toolbar controls carry their tooltip on the control itself. Group labels get a small circled `i` button (`.tip`, id `tip-<name>`) whose text is set in `ui()` (object `TT`).
+An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one shared `#tipbox`). Toolbar controls carry their tooltip on the control itself. Group labels get a small circled `i` button (`.tip`, id `tip-<name>`) whose text is set by `headerTips()` in `js/header.js` (object `TT`).
 
 ### Service worker
 
