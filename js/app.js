@@ -31,7 +31,7 @@ import { icon } from './icons.js';
 import { $, tooltips } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { applyStatic, langUi } from './i18n.js';
-import { headerUi, scaleInfo } from './header.js';
+import { headerUi, headerTips, scaleInfo } from './header.js';
 import { drawNeck, legend } from './neck.js';
 import { boxUi } from './box.js';
 import { toolbar, syncPlay } from './toolbar.js';
@@ -105,6 +105,7 @@ export function ui() {
   applyStatic();
   if (!rt.P) $('pstat').textContent = idleText();
   syncPlay();
+  headerTips(m);
   legend(m, seven);
   scaleInfo(m, seven);
   draw();

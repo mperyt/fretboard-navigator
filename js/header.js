@@ -44,6 +44,9 @@ export function headerUi(m) {
   deg.setAttribute('aria-checked', String(st.lab === 'd'));
   deg.dataset.tip = L('kt', { t: L('t_lab_d'), k: 'D' });
   deg.onclick = () => set({ lab: st.lab === 'd' ? 'n' : 'd' });
+}
+// The (i) buttons of the header and the strip: their tooltips.
+export function headerTips(m) {
   const TT = {
     view: st.view === 'run' ? H('runview') : H(st.view),
     scale: pretty(m.names[0]) + ' ' + L('scl_' + st.sc) + ': ' + m.s.idx.map(i => prettyD(m.dn[i])).join(' ') + '.',
