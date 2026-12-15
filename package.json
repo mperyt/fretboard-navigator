@@ -10,7 +10,8 @@
     "test:browser": "node --test tests/browser.test.mjs tests/single-file.test.mjs",
     "test:all": "node --test tests/*.test.mjs",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "screens": "node scripts/screens.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
