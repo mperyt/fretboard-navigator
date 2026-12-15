@@ -1031,6 +1031,7 @@ th {
 }
 .foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
   font-size: 14px;
@@ -1039,6 +1040,13 @@ th {
 }
 .foot p {
   margin: 0;
+}
+/* Version label (build date and short commit, written by scripts/build.mjs), at the right end. */
+.foot .ver {
+  margin-left: auto;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 /* Language menu: at the right end of the app bar. A small button with the flag and code
    (44 px tall to tap, drawn small); the list opens below it, aligned on the right. */

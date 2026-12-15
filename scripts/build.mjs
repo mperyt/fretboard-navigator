@@ -24,15 +24,34 @@ const SITE = ['index.html', 'style.css', 'js', 'sw.js', 'manifest.webmanifest', 
 
 const read = f => readFileSync(join(ROOT, f), 'utf8');
 
-function version() {
-  const sha = process.env.GITHUB_SHA || process.env.CF_PAGES_COMMIT_SHA;
-  if (sha) return sha.slice(0, 7);
+// The commit being built: { sha: short hash, dirty: uncommitted changes in the working tree }.
+// Cloudflare Pages sets CF_PAGES_COMMIT_SHA, GitHub Actions GITHUB_SHA.
+function commit() {
+  const sha = process.env.CF_PAGES_COMMIT_SHA || process.env.GITHUB_SHA;
+  if (sha) return { sha: sha.slice(0, 7), dirty: false };
   try {
     const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
-    return git('rev-parse', '--short', 'HEAD') + (git('status', '--porcelain') ? ' with uncommitted changes' : '');
+    return { sha: git('rev-parse', '--short=7', 'HEAD'), dirty: !!git('status', '--porcelain') };
   } catch {
-    return 'unknown';
+    return { sha: 'unknown', dirty: false };
   }
+}
+function version() {
+  const c = commit();
+  return c.sha + (c.dirty ? ' with uncommitted changes' : '');
+}
+
+// The version label in the footer: build date and short commit, e.g. "2026-12-15 · a2ec6e9"
+// ("+" after the hash when built with uncommitted changes). index.html holds "dev" in its place,
+// which is what `npm run serve` shows.
+const VERNUM = '<span id="vernum">dev</span>';
+export function versionLabel(day = new Date().toISOString().slice(0, 10)) {
+  const c = commit();
+  return `${day} · ${c.sha}${c.dirty ? '+' : ''}`;
+}
+export function stampVersion(html, label = versionLabel()) {
+  if (!html.includes(VERNUM)) throw new Error(`index.html must contain ${VERNUM} (the footer version label)`);
+  return html.replace(VERNUM, `<span id="vernum">${label}</span>`);
 }
 
 // Local files a page refers to with href="..." or src="..." (not http(s), data: or #anchors).
@@ -47,7 +66,7 @@ export function buildSingle(html = read('index.html')) {
   if (!html.startsWith('<!DOCTYPE html>')) throw new Error('index.html must start with <!DOCTYPE html>');
   const parts = html.match(/<!-- web-app\b[\s\S]*?<!-- \/web-app -->\n?/g) || [];
   if (parts.length !== 2) throw new Error(`expected 2 <!-- web-app --> parts in index.html, found ${parts.length}`);
-  let out = parts.reduce((h, p) => h.replace(p, ''), html);
+  let out = stampVersion(parts.reduce((h, p) => h.replace(p, ''), html));
   out = out.replace(
     /<link rel="stylesheet" href="(?!https?:)([^"]+)">\n?/g,
     (_, f) => `<style>\n${read(f).trimEnd()}\n</style>\n`,
@@ -80,6 +99,7 @@ export function buildSite(dist = join(ROOT, 'dist')) {
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist, { recursive: true });
   for (const f of SITE) cpSync(join(ROOT, f), join(dist, f), { recursive: true });
+  writeFileSync(join(dist, 'index.html'), stampVersion(read('index.html')));
   writeFileSync(join(dist, SINGLE), buildSingle());
   // every local file the site refers to must be in dist/
   const sw = read('sw.js').match(/const CORE\s*=\s*\[([\s\S]*?)\]/);

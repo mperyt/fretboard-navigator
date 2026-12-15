@@ -28,6 +28,7 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `og-image.png`: the 1200×630 link preview picture (Open Graph, Twitter card). `scripts/og-image.mjs` remakes it from the single file (Neck map, A natural minor, frets 0–12): run `node scripts/og-image.mjs` after a visible change to the neck.
 - `scripts/screens.mjs`: screenshots of the built site for pull requests; see "Screenshots in pull requests".
 - `scripts/build.mjs`: builds `dist/` (not committed): the hosted site plus `dist/neckster.html`, the whole app in one file that opens from disk and can be pasted into a Claude artifact. It leaves out the parts of `index.html` between `<!-- web-app -->` and `<!-- /web-app -->` (manifest, icons, link preview tags, JSON-LD, service worker). The list of site files is `SITE` in the script.
+- `CHANGELOG.md`: one line per pull request, newest first, by merge date; see "Changelog".
 - `tests/logic.test.mjs`: pure music-model tests (Node only).
 - `tests/browser.test.mjs`: end-to-end tests in headless Chromium (Playwright).
 - `tests/single-file.test.mjs`: opens the single file from disk with no network.
@@ -64,7 +65,15 @@ npm run screens -- run prog      # screenshots of these views at 1440 and 400 px
 
 `index.html` no longer works opened straight from disk (browsers do not load modules from `file://`): use `npm run serve`, or open `dist/neckster.html` after `npm run build`.
 
-Run `npm run format` and both test suites before every push. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
+Run `npm run format` and both test suites before every push.
+
+## Changelog
+
+Every pull request adds one line to `CHANGELOG.md` in its first commit (or as soon as it has a number): under today's date heading (add it if missing, newest first), `- #<PR number> <what changed for the user, in plain words>.` Keep it to one line; a PR that changes nothing visible still gets its line. If the PR merges on a later day, leave the line where it is.
+
+## Version label
+
+The footer shows `Version <build date> · <short commit>` (`#ver`, the word from `ver` in `STR`). `index.html` holds `<span id="vernum">dev</span>`; `scripts/build.mjs` (`stampVersion`) replaces it in `dist/index.html` and in the single file with the UTC build date and the commit (`CF_PAGES_COMMIT_SHA` on Cloudflare, `GITHUB_SHA` in the workflow, else `git`; `+` after the hash when the working tree has uncommitted changes). `npm run serve` serves the source, so it shows "dev". Keep the placeholder: the build stops without it. When you change run generation, keep the three reference runs in `tests/logic.test.mjs` passing (the Breakthrough Guitar example and Maciej's own up and down runs); if a change is meant to alter them, say so explicitly.
 
 ## Screenshots in pull requests
 

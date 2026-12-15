@@ -1,0 +1,35 @@
+# Changelog
+
+One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
+
+## 15 December 2026
+
+- #23 Version label in the footer (build date and short commit) and this changelog.
+- #22 Split app.js into one file per view (no behaviour change).
+- #21 Screenshots in pull requests (`npm run screens`).
+
+## 13 December 2026
+
+- #19 Progression: clearer chord shape menu, CAGED forms outlined one by one.
+- #18 Progression: CAGED shapes across the neck, every box outlined, no Arpeggio voicing.
+- #20 Progression: tap a chord chip to select it, edit with the pencil.
+- #17 Guide tone lines: adjacent strings, one fret past the box, also with Next chord off.
+- #16 Progression: chart, beats per bar and presets in the chord strip.
+- #15 Shrink the header into a slim app bar.
+- #12 Progression: Roman-numeral chips, presets menu and Transpose.
+- #14 Progression: chord tones, voicings, guide tones and next chord on the neck.
+- #11 Progression toolbar: Loop, Count-in and an Arpeggio play mode.
+- #13 Export the playable views to Guitar Pro (MusicXML with tab).
+- #10 Diagonal run controls in the toolbar: run style, root-string and notes-per-string menus, pick the start on the neck.
+
+## 12 December 2026
+
+- #9 Toolbar above the neck with icons and keyboard shortcuts.
+- #8 Language menu.
+- #7 Show the CAGED box in Neck map and Diagonal run; remove the Box view.
+- #6 Rename the app to Neckster, move to neckster.pages.dev, add page metadata.
+- #5 Box view: walk between the CAGED shapes of the tonic.
+- #2 Degrees switch beside Note names, new order of top controls.
+- #4 Tonic buttons show one name that follows the scale.
+- #3 Always show the notes a 7-note scale adds (remove the Added notes switch).
+- #1 Move hosting from GitHub Pages to Cloudflare Pages.

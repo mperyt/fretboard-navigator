@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-import { buildSingle, localRefs, SINGLE } from '../scripts/build.mjs';
+import { buildSingle, localRefs, SINGLE, stampVersion, versionLabel } from '../scripts/build.mjs';
 import { AUDIO_SPY, DEFAULT_RUN, pickLang } from './support.mjs';
 
 let dir, url, browser, html;
@@ -119,6 +119,24 @@ test('opened from disk, settings are remembered after reloading', async () => {
   await page.click('#scale button[data-v=mpent]');
   await page.reload();
   assert.equal(await page.getAttribute('#scale button[data-v=mpent]', 'aria-pressed'), 'true');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the footer shows the version label: build date and short commit, in both languages', async () => {
+  assert.match(versionLabel('2026-12-15'), /^2026-12-15 · [0-9a-f]{7}\+?$/);
+  assert.equal(stampVersion('<p><span id="vernum">dev</span></p>', 'X'), '<p><span id="vernum">X</span></p>');
+  assert.throws(() => stampVersion('<p>no label</p>'), /vernum/);
+  const { ctx, page, errors } = await openFile();
+  for (const [lang, word] of [
+    ['en', 'Version'],
+    ['fr', 'Version'],
+  ]) {
+    await pickLang(page, lang);
+    const text = await page.locator('.foot #ver').innerText();
+    assert.match(text, new RegExp(`^${word} \\d{4}-\\d{2}-\\d{2} · [0-9a-f]{7}\\+?$`), `${lang}: ${text}`);
+    assert.ok(await page.locator('.foot #ver').isVisible());
+  }
   assert.deepEqual(errors, []);
   await ctx.close();
 });
