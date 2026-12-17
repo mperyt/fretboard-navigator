@@ -14,7 +14,7 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `js/i18n.js`: `L`, `H`, `errText`, `strLab`, `applyStatic()`, the language menu (`LANGS`, `langUi()`).
 - `js/header.js`: the app bar text, View, Scale, Tonic, Note names, Degrees (`headerUi`), and the scale degrees and chords under the neck (`scaleInfo`).
 - `js/neck.js`: the neck drawing (`drawNeck`, `shownBoxes`, colours `COL`, `SHAPECOL`), the legend, clicks on the neck.
-- `js/box.js`: the Box toggle and ◀ shape ▶ (`boxOn`, `boxSw`, `boxUi`, `showBox`).
+- `js/box.js`: the Box toggle and ◀ shape ▶ (`boxOn`, `boxSw`, `boxUi`, `showBox`), and the box's extensions: the handles under the neck, − / +, Reset box (`railUi`, `selNow`, `cancelDrag`).
 - `js/toolbar.js`: `toolbar()`, `syncPlay()`, the Play, Loop and tempo controls.
 - `js/keys.js`: the keyboard shortcuts (`initKeys`) and their list in the ? dialog (`keyList`).
 - `js/view-scale.js`: Neck map and One string: string and direction (`scaleUi`), playback of runs, strings and the box (`play`, `stop`, `startSteps`), the MusicXML export.
