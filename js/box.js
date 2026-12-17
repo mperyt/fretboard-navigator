@@ -286,28 +286,31 @@ for (const [id, side] of [
     resetBox();
   });
   // The handle as a slider: ← → move this edge on the neck (so ← widens the left one), ↑ ↓ widen and narrow,
-  // Home resets this side, End widens it to the end of the neck (on a Mac laptop fn ← and fn →, which the browser
-  // reports as Home and End; also ⌘ with the arrow that points the same way on the neck: ⌘ → on the right handle
-  // widens it to the end, ⌘ ← resets it); Enter or Space open − and +; Esc closes them, or else leaves the handle
+  // Home and End push this edge as far as it goes toward the nut and toward the bridge (Maciej, 17 Dec): on the left
+  // handle Home widens it to the nut and End takes it back to the shape, on the right handle the other way round
+  // (on a Mac laptop fn ← and fn →, which the browser reports as Home and End; ⌘ ← and ⌘ → do the same);
+  // Enter or Space open − and +; Esc closes them, or else leaves the handle
   // (← → then move the shape again).
   g.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey) return;
     const out = side === 'l' ? 'ArrowLeft' : 'ArrowRight',
       inw = side === 'l' ? 'ArrowRight' : 'ArrowLeft',
       k = e.key;
-    if (e.metaKey) {
-      if (k === out) step(side, 0, FMAX + 1);
-      else if (k === inw) step(side, 0, 0);
-      else return;
-    } else if (k === 'Escape') {
+    const far =
+      k === 'Home' || (e.metaKey && k === 'ArrowLeft')
+        ? 'ArrowLeft'
+        : k === 'End' || (e.metaKey && k === 'ArrowRight')
+          ? 'ArrowRight'
+          : null;
+    if (far) step(side, 0, far === out ? FMAX + 1 : 0);
+    else if (e.metaKey) return;
+    else if (k === 'Escape') {
       if (drag) cancelDrag();
       else if (!$('bxpop').hidden) $('bxpop').hidden = true;
       // nothing to close: the handle lets go of the focus, so ← → move the shape again
       else g.blur();
     } else if (k === out || k === 'ArrowUp' || k === 'PageUp') step(side, 1);
     else if (k === inw || k === 'ArrowDown' || k === 'PageDown') step(side, -1);
-    else if (k === 'Home') step(side, 0, 0);
-    else if (k === 'End') step(side, 0, FMAX + 1);
     else if (k === 'Enter' || k === ' ') togglePop(side);
     else return;
     e.preventDefault();

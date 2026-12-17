@@ -29,7 +29,7 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 |---|---|
 | Space | Play or stop |
 | ← → | Previous or next shape, with Box on |
-| ← → Home End | On a box handle (under the neck): move that edge of the box by one scale note per string; Home resets that side, End widens it to the end of the neck (Mac laptop: fn ← / fn →, or ⌘ with the arrow toward / away from the shape); a double-click on a handle resets both sides; Esc leaves the handle, so ← → move the shape again |
+| ← → Home End | On a box handle (under the neck): move that edge of the box by one scale note per string; Home and End push that edge as far as it goes toward the nut and toward the bridge (Mac laptop: fn ← / fn →, or ⌘ ← / ⌘ →); a double-click on a handle resets both sides; Esc leaves the handle, so ← → move the shape again |
 | ↑ ↓ | Tempo faster or slower |
 | B | Box on or off (Neck map, Diagonal run) |
 | L | Loop on or off (also in Progression) |

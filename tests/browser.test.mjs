@@ -2407,6 +2407,12 @@ test('box handles: keyboard (also ⌘ arrows), tap for − and +, double-click t
   await page.keyboard.press('ArrowLeft');
   assert.equal((await saved(page)).mbxl, 1);
   assert.equal(await page.innerText('#cgfrets'), 'Frets 2 to 8');
+  // Home goes toward the nut, End toward the bridge: on the left handle Home widens it all the way, End resets it
+  await page.keyboard.press('Home');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 0 to 8');
+  await page.keyboard.press('End');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
+  await page.keyboard.press('ArrowLeft');
   assert.equal(await page.getAttribute('#bxgl', 'aria-valuetext'), 'one extra scale note per string, from fret 2');
   // a tap opens − and +; − is off at zero, + at the most
   await page.click('#bxgr');
@@ -2423,7 +2429,7 @@ test('box handles: keyboard (also ⌘ arrows), tap for − and +, double-click t
   let s = await saved(page);
   assert.deepEqual([s.mbxl, s.mbxr], [0, 0]);
   assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
-  // Mac: ⌘ with the arrow away from the shape widens a side to the end, toward the shape resets it
+  // Mac: ⌘ ← and ⌘ → do what Home and End do
   await page.focus('#bxgr');
   await page.keyboard.press('Meta+ArrowRight');
   assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 22');
