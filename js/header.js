@@ -73,6 +73,13 @@ export function scaleInfo(m, seven) {
     st.chord,
     v => set({ chord: +v }),
   );
-  $('chordnotes').textContent =
-    st.chord >= 0 ? m.chords[st.chord].name + ': ' + m.chords[st.chord].notes.join('  ') : '';
+  // a chord from the parent key over a pentatonic may have tones outside the scale: say which are where
+  const c = st.chord >= 0 ? m.chords[st.chord] : null,
+    inS = c ? c.pcs.filter(pc => m.deg[pc]).map(pc => c.nm[pc]) : [],
+    out = c ? c.pcs.filter(pc => !m.deg[pc]).map(pc => c.nm[pc]) : [];
+  $('chordnotes').textContent = !c
+    ? ''
+    : out.length
+      ? L('chordsplit', { c: c.name, x: inS.join(', ') || '–', y: out.join(', ') })
+      : c.name + ': ' + c.notes.join('  ');
 }

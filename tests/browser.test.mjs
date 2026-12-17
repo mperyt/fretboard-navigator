@@ -748,6 +748,63 @@ test('a 7-note scale shows all 7 notes in every view, even with an old saved sta
   await ctx.close();
 });
 
+test('a chord from the parent key shows its tones outside the scale (B° over A minor pentatonic)', async () => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('fretnav.v1', JSON.stringify({ t: 9, sc: 'mpent', view: 'map', lang: 'en' }));
+    }
+  });
+  const { page, errors } = await openPage(ctx);
+  // ringed notes: [pitch class, grey dot, dashed ring]
+  const ringed = () =>
+    page.$$eval('#neck g[data-s]', gs => {
+      const OPEN = [64, 59, 55, 50, 45, 40];
+      return gs
+        .map(g => {
+          const r = [...g.querySelectorAll('circle')].find(c => c.getAttribute('r') === '17.5');
+          if (!r) return null;
+          return [
+            (OPEN[+g.dataset.s] + +g.dataset.f) % 12,
+            g.querySelector('circle[r="13"]').getAttribute('fill') === '#8f8880',
+            r.hasAttribute('stroke-dasharray'),
+          ].join();
+        })
+        .filter(Boolean)
+        .sort();
+    });
+  const kinds = async () => [...new Set(await ringed())].sort();
+  await page.click('#chords button:has-text("B°")');
+  // B (11) and F (5) are outside A minor pentatonic: grey dots with a dashed ring; D (2) a scale note, solid ring
+  assert.deepEqual(await kinds(), ['11,true,true', '2,false,false', '5,true,true']);
+  assert.equal(await page.textContent('#chordnotes'), 'B°: in the scale: D · outside: B, F');
+  assert.match(await page.textContent('#legend'), /Chord note outside the scale/);
+  // the open B string and F on the high e at fret 1 are shown
+  assert.equal(await page.locator('#neck g[data-s="1"][data-f="0"]').count(), 1);
+  assert.equal(await page.locator('#neck g[data-s="0"][data-f="1"]').count(), 1);
+  // Am: every tone in the scale, nothing changes
+  await page.click('#chords button:has-text("Am")');
+  assert.deepEqual(await kinds(), ['0,false,false', '4,false,false', '9,false,false']);
+  assert.equal(await page.textContent('#chordnotes'), 'Am: A  C  E');
+  assert.doesNotMatch(await page.textContent('#legend'), /outside the scale/);
+  // French
+  await page.click('#chords button:has-text("B°")');
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('fretnav.v1'));
+    localStorage.setItem('fretnav.v1', JSON.stringify({ ...s, lang: 'fr' }));
+  });
+  await page.reload();
+  assert.equal(await page.textContent('#chordnotes'), 'B° : dans la gamme : D · hors de la gamme : B, F');
+  assert.match(await page.textContent('#legend'), /Note de l’accord hors de la gamme/);
+  // None: no ring, no grey dot
+  await page.click('#chords button[data-v="-1"]');
+  assert.deepEqual(await ringed(), []);
+  assert.equal(await page.locator('#neck circle[fill="#8f8880"]').count(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('tooltips show on hover', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
