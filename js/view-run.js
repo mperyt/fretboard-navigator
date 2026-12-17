@@ -98,9 +98,10 @@ function setDir(v) {
     nx = Object.assign({}, st, { rdir: v }),
     from = st.rdir,
     r = from === 'both' ? runLeg(st, m, 'up') : runPath(st, m),
-    e = from === 'both' && v === 'up' ? r[0] : r[r.length - 1],
-    p = { rdir: v };
-  if (e) {
+    e = r[r.length - 1],
+    p = { rdir: v },
+    low = (from === 'up' && v === 'both') || (from === 'both' && v === 'up'); // the low end stays: same start
+  if (e && !low) {
     const so = startOpts(nx),
       pe = OPEN[e[0]] + e[1];
     let i = so.findIndex(o => o[0] === e[0] && o[1] === e[1]);

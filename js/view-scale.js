@@ -8,7 +8,7 @@ import { $, seg } from './ui-kit.js';
 import { st, rt, save } from './state.js';
 import { L, strLab } from './i18n.js';
 import { syncPlay } from './toolbar.js';
-import { set, draw } from './app.js';
+import { set, draw, ui } from './app.js';
 const pitch = n => OPEN[n[0]] + n[1];
 export function stop() {
   if (rt.R) {
@@ -88,6 +88,7 @@ export function play() {
   if (D && !st.bhint) {
     st.bhint = true; // the hint under the neck has done its job
     save();
+    ui();
   }
   startSteps(q.map((n, i) => ({ n, leg: turn < 0 ? null : i < turn ? 'up' : 'down' })));
 }
