@@ -2397,6 +2397,13 @@ test('box handles: keyboard, tap for − and +, double-click and Reset box', asy
   assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 22');
   await page.keyboard.press('Home');
   assert.equal((await saved(page)).bxr, 0);
+  // Esc leaves the handle: ← → move the shape again
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement.id), '');
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await page.innerText('#cgname'), name, '→ goes to the next shape');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.innerText('#cgname'), name);
   // the left handle: ← widens it
   await page.focus('#bxgl');
   await page.keyboard.press('ArrowLeft');

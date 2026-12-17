@@ -284,7 +284,7 @@ for (const [id, side] of [
     resetBox();
   });
   // The handle as a slider: ← → move this edge on the neck (so ← widens the left one), ↑ ↓ widen and narrow,
-  // Home resets this side, End widens it to the end of the neck; Enter or Space open − and +; Esc closes them.
+  // Home resets this side, End widens it to the end of the neck; Enter or Space open − and +; Esc closes them, or else leaves the handle (← → then move the shape again).
   g.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const out = side === 'l' ? 'ArrowLeft' : 'ArrowRight',
@@ -293,7 +293,8 @@ for (const [id, side] of [
     if (k === 'Escape') {
       if (drag) cancelDrag();
       else if (!$('bxpop').hidden) $('bxpop').hidden = true;
-      else return;
+      // nothing to close: the handle lets go of the focus, so ← → move the shape again
+      else g.blur();
     } else if (k === out || k === 'ArrowUp' || k === 'PageUp') step(side, 1);
     else if (k === inw || k === 'ArrowDown' || k === 'PageDown') step(side, -1);
     else if (k === 'Home') step(side, 0, 0);

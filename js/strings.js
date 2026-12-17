@@ -288,11 +288,12 @@ export const STR = {
     bx_from: '{v}, from fret {f}',
     bx_thru: '{v}, through fret {f}',
     t_bx_grip:
-      'Drag to widen or narrow the box by one scale note per string. Tap for − and +; double-click to reset. With the handle focused: ← → move this edge, Home resets it, End widens it to the end of the neck.',
+      'Drag to widen or narrow the box by one scale note per string. Tap for − and +; double-click to reset. With the handle focused: ← → move this edge, Home resets it, End widens it to the end of the neck, Esc leaves it.',
     bx_less: 'One note fewer per string',
     bx_more: 'One note more per string',
     bx_hint: 'Drag the handles under the neck to widen the box',
-    ks_grip: 'On a box handle: move that edge; Home resets it, End widens it to the end of the neck',
+    ks_grip:
+      'On a box handle: move that edge; Home resets it, End widens it to the end of the neck; Esc leaves the handle',
     t_tempo8: 'Tempo in beats per minute; the notes are eighth notes',
     t_ptempo: 'Tempo of the progression, in beats per minute',
     t_str: 'String {n}: {s}',
@@ -607,12 +608,12 @@ export const STR = {
     bx_from: '{v}, depuis la case {f}',
     bx_thru: '{v}, jusqu’à la case {f}',
     t_bx_grip:
-      'Faites glisser pour élargir ou réduire la position d’une note de la gamme par corde. Touchez pour − et + ; double-cliquez pour réinitialiser. Poignée sélectionnée : ← → déplacent ce bord, Début le réinitialise, Fin l’élargit jusqu’au bout du manche.',
+      'Faites glisser pour élargir ou réduire la position d’une note de la gamme par corde. Touchez pour − et + ; double-cliquez pour réinitialiser. Poignée sélectionnée : ← → déplacent ce bord, Début le réinitialise, Fin l’élargit jusqu’au bout du manche, Échap la quitte.',
     bx_less: 'Une note de moins par corde',
     bx_more: 'Une note de plus par corde',
     bx_hint: 'Faites glisser les poignées sous le manche pour élargir la position',
     ks_grip:
-      'Sur une poignée de la position : déplacer ce bord ; Début le réinitialise, Fin l’élargit jusqu’au bout du manche',
+      'Sur une poignée de la position : déplacer ce bord ; Début le réinitialise, Fin l’élargit jusqu’au bout du manche ; Échap quitte la poignée',
     t_tempo8: 'Tempo en battements par minute ; les notes sont des croches',
     t_ptempo: 'Tempo de la grille, en battements par minute',
     t_str: 'Corde {n} : {s}',

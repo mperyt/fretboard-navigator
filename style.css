@@ -740,8 +740,13 @@ kbd {
 .bxgrip:hover span {
   transform: scale(1.12);
 }
-.bxgrip:focus-visible {
-  box-shadow: 0 0 0 2px var(--ink);
+/* focus: the pill itself grows and gets a thin ring, inside the handle's area (the neck's scroll box clips
+   anything drawn outside it) */
+.bxgrip:focus-visible span {
+  transform: scale(1.15);
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px var(--ink);
 }
 .bxpop {
   position: absolute;
