@@ -5,6 +5,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 ## 15 December 2026
 
 - #25 Chord chart as text keeps a short last bar: dots count beats, "A |" is one beat, and typing spaces changes nothing; cards say "1 beat".
+- #24 Chords in the key: a chord's notes outside the scale (B° over A minor pentatonic) show as grey dots with a dashed ring, and the readout says which notes are in the scale.
 - #23 Version label in the footer (build date and short commit) and this changelog.
 - #22 Split app.js into one file per view (no behaviour change).
 - #21 Screenshots in pull requests (`npm run screens`).
