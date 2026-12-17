@@ -291,7 +291,7 @@ export const STR = {
     bx_more: 'One note more per string',
     bx_hint: 'Drag the handles under the neck to widen the box',
     ks_grip:
-      'On a box handle: move that edge; Home resets it, End widens it to the end of the neck; Esc leaves the handle',
+      'On a box handle: move that edge; Home (fn ←, or ⌘ toward the shape) resets it, End (fn →, or ⌘ away from the shape) widens it to the end of the neck; Esc leaves the handle',
     t_tempo8: 'Tempo in beats per minute; the notes are eighth notes',
     t_ptempo: 'Tempo of the progression, in beats per minute',
     t_str: 'String {n}: {s}',
@@ -608,7 +608,7 @@ export const STR = {
     bx_more: 'Une note de plus par corde',
     bx_hint: 'Faites glisser les poignées sous le manche pour élargir la position',
     ks_grip:
-      'Sur une poignée de la position : déplacer ce bord ; Début le réinitialise, Fin l’élargit jusqu’au bout du manche ; Échap quitte la poignée',
+      'Sur une poignée de la position : déplacer ce bord ; Début (fn ←, ou ⌘ vers la forme) le réinitialise, Fin (fn →, ou ⌘ vers l’extérieur) l’élargit jusqu’au bout du manche ; Échap quitte la poignée',
     t_tempo8: 'Tempo en battements par minute ; les notes sont des croches',
     t_ptempo: 'Tempo de la grille, en battements par minute',
     t_str: 'Corde {n} : {s}',
