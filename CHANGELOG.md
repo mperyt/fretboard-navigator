@@ -4,7 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 17 December 2026
 
-- #PR Box: two handles under the neck widen the box by one scale note per string on either side (drag, tap for − and +, or arrow keys), kept when you move to the next shape; Reset box goes back to the shape alone.
+- #27 Box: two handles under the neck widen the box by one scale note per string on either side (drag, tap for − and +, or arrow keys), kept when you move to the next shape; Reset box goes back to the shape alone.
 - #26 Diagonal run: a Both direction plays the run up, then back down in its own fingering (each way has its own chip), drawn on one neck with warm and cold lines, arrows and side-by-side lanes where the two ways share a move.
 
 ## 15 December 2026
