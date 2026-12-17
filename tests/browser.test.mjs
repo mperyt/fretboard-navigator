@@ -2318,15 +2318,12 @@ test('box handles: dragging the right one adds a scale note per string; Play and
   assert.equal(await page.isVisible('#bxgl'), true);
   assert.equal(await page.isVisible('#bxgr'), true);
   assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +0', 'the counters show whenever the box is on');
-  assert.equal(await page.isVisible('#bxreset'), true);
-  assert.equal(await page.isDisabled('#bxreset'), true, 'nothing to reset yet');
   assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
   assert.match(await page.innerText('#legend'), /Drag the handles/);
   // drag the right handle to fret 10: Right +1 (the reference table)
   await dragGrip(page, '#bxgr', 10);
   assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10');
   assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +1');
-  assert.equal(await page.isDisabled('#bxreset'), false);
   assert.equal((await saved(page)).mbxr, 1);
   assert.doesNotMatch(await page.innerText('#legend'), /Drag the handles/, 'the hint goes after the first use');
   const want = '5,8,10|5,8,10|5,7,9|5,7,10|5,7,10|5,8,10'
@@ -2379,7 +2376,7 @@ test('box handles: Esc during a drag puts the box back; a click on a note still 
   await ctx.close();
 });
 
-test('box handles: keyboard, tap for − and +, double-click and Reset box', async () => {
+test('box handles: keyboard (also ⌘ arrows), tap for − and +, double-click to reset', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await boxPage(ctx);
   const name = await page.innerText('#cgname');
@@ -2421,24 +2418,28 @@ test('box handles: keyboard, tap for − and +, double-click and Reset box', asy
   assert.equal(await page.isDisabled('#bxminus'), false);
   await page.click('#bxminus');
   assert.equal((await saved(page)).mbxr, 1);
-  // Reset box clears both sides
-  await page.click('#bxreset');
+  // a double-click on either handle clears both sides
+  await page.dblclick('#bxgl');
   let s = await saved(page);
   assert.deepEqual([s.mbxl, s.mbxr], [0, 0]);
-  assert.equal(await page.isDisabled('#bxreset'), true);
-  // a double-click on a handle does the same
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
+  // Mac: ⌘ with the arrow away from the shape widens a side to the end, toward the shape resets it
   await page.focus('#bxgr');
-  await page.keyboard.press('ArrowRight');
-  await page.dblclick('#bxgl');
-  s = await saved(page);
-  assert.deepEqual([s.mbxl, s.mbxr], [0, 0]);
+  await page.keyboard.press('Meta+ArrowRight');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 22');
+  await page.keyboard.press('Meta+ArrowLeft');
+  assert.equal((await saved(page)).mbxr, 0);
+  await page.focus('#bxgl');
+  await page.keyboard.press('Meta+ArrowLeft');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 0 to 8');
+  await page.keyboard.press('Meta+ArrowRight');
+  assert.equal((await saved(page)).mbxl, 0);
   // in French
   await pickLang(page, 'fr');
   await page.focus('#bxgr');
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.innerText('#cgextw'), 'Gauche +0 · Droite +1');
   assert.equal(await page.getAttribute('#bxgr', 'aria-label'), 'Extension à droite');
-  assert.equal(await page.getAttribute('#bxreset', 'aria-label'), 'Réinitialiser la position');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -2502,7 +2503,6 @@ test('box handles: each view keeps its own extensions; the shape is shared', asy
   for (const v of ['run', 'prog']) {
     await page.click(`#view button[data-v=${v}]`);
     assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +0', v);
-    assert.equal(await page.isDisabled('#bxreset'), true);
     assert.equal(await page.locator('#boxbase').count(), 0);
   }
   assert.equal(await page.innerText('#cgname'), shape);

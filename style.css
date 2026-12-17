@@ -369,7 +369,7 @@ input[type='range'] {
 #cgshort {
   display: none;
 }
-/* the box's extensions: counters (Left +1 · Right +2) and Reset box, shown when the box is extended */
+/* the box's extensions: counters (Left +1 · Right +2), shown whenever the box is on */
 .cgext {
   padding: 0 8px;
   font-size: 13px;
@@ -471,9 +471,8 @@ input[type='range'] {
 }
 /* phone width: the groups dissolve and the controls flow over two or three lines, without dividers */
 @media (max-width: 500px) {
-  /* no room for the box's counters and Reset box until the box is extended */
-  .cgext.zero,
-  #bxreset:disabled {
+  /* no room for the box's counters until the box is extended */
+  .cgext.zero {
     display: none;
   }
   .tb {

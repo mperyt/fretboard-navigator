@@ -1,5 +1,5 @@
 // Neckster: the Box toggle (the key's CAGED shape over the neck) and the ◀ shape ▶ navigation in the toolbar.
-// Also the box's extensions (each view's own, BXK / bxOf in music.js): the handles under the neck, the − / + pop-up, Reset box.
+// Also the box's extensions (each view's own, BXK / bxOf in music.js): the handles under the neck and the − / + pop-up.
 import { model, boxWin, boxIdx, boxAllowed, boxFit, boxSel, bxOf, BXK, FMAX } from './music.js';
 import { $ } from './ui-kit.js';
 import { st, rt, save } from './state.js';
@@ -36,11 +36,6 @@ export function boxUi(m) {
     ok = boxAllowed(st, m);
   $('cgname').textContent = L('cgname', { s: L('cg_' + cw.shape), p: cw.pat });
   extUi(m);
-  // Reset box shows whenever the box is on, so the way back to the shape alone is always there
-  $('bxreset').hidden = false;
-  $('bxreset').disabled = !(bxOf(st).l || bxOf(st).r);
-  $('bxreset').setAttribute('aria-label', L('bx_reset'));
-  $('bxreset').dataset.tip = L('t_bx_reset');
   $('cglab').dataset.tip = L(st.view === 'run' ? 't_cg_run' : 't_cg');
   $('cgprev').setAttribute('aria-label', L('cgprev'));
   $('cgprev').dataset.tip = L('kt', { t: L('cgprev'), k: '←' });
@@ -183,11 +178,11 @@ function step(side, d, v) {
   const s = bxOf(st);
   commit(side === 'l' ? k : s.l, side === 'r' ? k : s.r);
 }
+// Both sides back to the shape alone: a double-click on either handle.
 export function resetBox() {
   $('bxpop').hidden = true;
   commit(0, 0);
 }
-$('bxreset').onclick = resetBox;
 $('bxminus').onclick = () => step($('bxpop').dataset.side, -1);
 $('bxplus').onclick = () => step($('bxpop').dataset.side, 1);
 function togglePop(side) {
@@ -291,13 +286,20 @@ for (const [id, side] of [
     resetBox();
   });
   // The handle as a slider: ← → move this edge on the neck (so ← widens the left one), ↑ ↓ widen and narrow,
-  // Home resets this side, End widens it to the end of the neck; Enter or Space open − and +; Esc closes them, or else leaves the handle (← → then move the shape again).
+  // Home resets this side, End widens it to the end of the neck (on a Mac laptop fn ← and fn →, which the browser
+  // reports as Home and End; also ⌘ with the arrow that points the same way on the neck: ⌘ → on the right handle
+  // widens it to the end, ⌘ ← resets it); Enter or Space open − and +; Esc closes them, or else leaves the handle
+  // (← → then move the shape again).
   g.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.ctrlKey || e.altKey) return;
     const out = side === 'l' ? 'ArrowLeft' : 'ArrowRight',
       inw = side === 'l' ? 'ArrowRight' : 'ArrowLeft',
       k = e.key;
-    if (k === 'Escape') {
+    if (e.metaKey) {
+      if (k === out) step(side, 0, FMAX + 1);
+      else if (k === inw) step(side, 0, 0);
+      else return;
+    } else if (k === 'Escape') {
       if (drag) cancelDrag();
       else if (!$('bxpop').hidden) $('bxpop').hidden = true;
       // nothing to close: the handle lets go of the focus, so ← → move the shape again

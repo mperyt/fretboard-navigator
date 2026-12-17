@@ -275,11 +275,9 @@ export const STR = {
     bx_extshort: '+{l} / +{r}',
     bx_lim: '{t} (limit)',
     t_bx_ext:
-      'Extensions of the box: each step adds the next scale note on every string, left or right of the shape. Drag the handles under the neck, tap one for − and +, or focus one and use ← →.',
+      'Extensions of the box: each step adds the next scale note on every string, left or right of the shape. Drag the handles under the neck, tap one for − and +, or focus one and use ← →. Double-click a handle to go back to the shape alone.',
     t_bx_lim:
       'Here the box can take only {l} on the left and {r} on the right; your choice comes back on a shape with more room.',
-    bx_reset: 'Reset box',
-    t_bx_reset: 'Back to the shape alone: no extension on either side (or double-click a handle)',
     bx_left: 'Left extension',
     bx_right: 'Right extension',
     bx_vt0: 'none',
@@ -288,7 +286,7 @@ export const STR = {
     bx_from: '{v}, from fret {f}',
     bx_thru: '{v}, through fret {f}',
     t_bx_grip:
-      'Drag to widen or narrow the box by one scale note per string. Tap for − and +; double-click to reset. With the handle focused: ← → move this edge, Home resets it, End widens it to the end of the neck, Esc leaves it.',
+      'Drag to widen or narrow the box by one scale note per string. Tap for − and +; double-click to go back to the shape alone. With the handle focused: ← → move this edge, Home (fn ←, or ⌘ toward the shape) resets it, End (fn →, or ⌘ away from the shape) widens it to the end of the neck, Esc leaves it.',
     bx_less: 'One note fewer per string',
     bx_more: 'One note more per string',
     bx_hint: 'Drag the handles under the neck to widen the box',
@@ -594,12 +592,9 @@ export const STR = {
     bx_extshort: '+{l} / +{r}',
     bx_lim: '{t} (limite)',
     t_bx_ext:
-      'Extensions de la position : chaque pas ajoute la note suivante de la gamme sur chaque corde, à gauche ou à droite de la forme. Faites glisser les poignées sous le manche, touchez-en une pour − et +, ou donnez-lui le focus et utilisez ← →.',
+      'Extensions de la position : chaque pas ajoute la note suivante de la gamme sur chaque corde, à gauche ou à droite de la forme. Faites glisser les poignées sous le manche, touchez-en une pour − et +, ou donnez-lui le focus et utilisez ← →. Double-cliquez sur une poignée pour revenir à la forme seule.',
     t_bx_lim:
       'Ici, la position ne peut prendre que {l} à gauche et {r} à droite ; votre choix revient sur une forme qui a plus de place.',
-    bx_reset: 'Réinitialiser la position',
-    t_bx_reset:
-      'Revenir à la forme seule : aucune extension d’un côté ni de l’autre (ou double-cliquez sur une poignée)',
     bx_left: 'Extension à gauche',
     bx_right: 'Extension à droite',
     bx_vt0: 'aucune',
@@ -608,7 +603,7 @@ export const STR = {
     bx_from: '{v}, depuis la case {f}',
     bx_thru: '{v}, jusqu’à la case {f}',
     t_bx_grip:
-      'Faites glisser pour élargir ou réduire la position d’une note de la gamme par corde. Touchez pour − et + ; double-cliquez pour réinitialiser. Poignée sélectionnée : ← → déplacent ce bord, Début le réinitialise, Fin l’élargit jusqu’au bout du manche, Échap la quitte.',
+      'Faites glisser pour élargir ou réduire la position d’une note de la gamme par corde. Touchez pour − et + ; double-cliquez pour revenir à la forme seule. Poignée sélectionnée : ← → déplacent ce bord, Début (fn ←, ou ⌘ vers la forme) le réinitialise, Fin (fn →, ou ⌘ vers l’extérieur) l’élargit jusqu’au bout du manche, Échap la quitte.',
     bx_less: 'Une note de moins par corde',
     bx_more: 'Une note de plus par corde',
     bx_hint: 'Faites glisser les poignées sous le manche pour élargir la position',
