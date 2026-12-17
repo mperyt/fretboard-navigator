@@ -29,6 +29,7 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 |---|---|
 | Space | Play or stop |
 | ← → | Previous or next shape, with Box on |
+| ← → Home End | On a box handle (under the neck): move that edge of the box by one scale note per string; Home resets that side, End widens it to the end of the neck |
 | ↑ ↓ | Tempo faster or slower |
 | B | Box on or off (Neck map, Diagonal run) |
 | L | Loop on or off (also in Progression) |

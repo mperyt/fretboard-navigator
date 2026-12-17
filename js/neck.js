@@ -12,6 +12,8 @@ import {
   cagedWindows,
   boxWin,
   boxNotes,
+  boxSel,
+  tonesInBox,
   guideTones,
   guideMoves,
   progVoicings,
@@ -50,15 +52,13 @@ export function drawNeck(st) {
     sy = s => Y0 + s * SP;
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
+  // With its extensions (st.bxl, st.bxr, or the counts being dragged): BX, from boxSel. BW is the shape's window.
   const BW = boxOn(st) ? boxWin(st) : null,
-    inBox = new Set();
+    BX = BW ? boxSel(st, m, BW, rt.bxp ? rt.bxp.l : st.bxl, rt.bxp ? rt.bxp.r : st.bxr) : null,
+    inBox = new Set(BX ? BX.notes.map(([s, f]) => s + '-' + f) : []);
   // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
   // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
-  const boxPts = w => {
-    const N = boxNotes(st, m, w);
-    if (w === BW) N.forEach(([s, f]) => inBox.add(s + '-' + f));
-    return notePts(N);
-  };
+  const boxPts = w => notePts(boxNotes(st, m, w));
   // The same outline around any notes ([string, fret]); a string with no note between two that have one takes the
   // band of the string above it, so the outline stays in one piece.
   const notePts = N => {
@@ -68,6 +68,11 @@ export function drawNeck(st) {
       b[0] = Math.min(b[0], f);
       b[1] = Math.max(b[1], f);
     });
+    return bandPts(B);
+  };
+  // The outline from a band [lo, hi] per string.
+  const bandPts = B0 => {
+    const B = B0.map(b => b && b.slice());
     const hasB = B.map((b, s) => s).filter(s => B[s]);
     if (hasB.length) for (let s = hasB[0] + 1; s < hasB[hasB.length - 1]; s++) if (!B[s]) B[s] = B[s - 1].slice();
     const xl = s => (B[s][0] === 0 ? NUT - 46 : NUT + (B[s][0] - 1) * FW),
@@ -82,10 +87,23 @@ export function drawNeck(st) {
     return pts;
   };
   const ptsStr = pts => pts.map(p => p.join(',')).join(' ');
+  let baseEdge = '';
   if (BW) {
-    const pts = ptsStr(boxPts(BW));
-    if (pts)
-      h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity="${st.view === 'run' && st.rdir === 'both' ? '.06' : '.16'}" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
+    // The box: one solid outline around the shape and its extensions. When it is extended, the extensions are
+    // filled more lightly than the shape itself (#boxbase), whose edge shows as a quiet dashed line (not in Diagonal
+    // run, where dashes mean slides: there only the fill tells them apart).
+    const pts = ptsStr(bandPts(BX.bands)),
+      col = SHAPECOL[BW.shape],
+      op = st.view === 'run' && st.rdir === 'both' ? 0.06 : 0.16,
+      ext = BX.L || BX.R;
+    if (pts) {
+      h += `<polygon id="boxshape" points="${pts}" fill="${col}" fill-opacity="${ext ? +(op * 0.4).toFixed(3) : op === 0.06 ? '.06' : '.16'}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
+      if (ext)
+        h += `<polygon id="boxbase" points="${ptsStr(notePts(BX.base))}" fill="${col}" fill-opacity="${+(op * 0.6).toFixed(3)}"/>`;
+      // the shape's own edge, dashed, over the frets (its edges lie on fret wires)
+      if (ext && st.view !== 'run')
+        baseEdge = `<polygon id="boxedge" points="${ptsStr(notePts(BX.base))}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    }
   }
   let boxAll = '';
   // Progression with the box off, CAGED forms or Triads: the boxes of the key that hold a whole voicing of the
@@ -137,7 +155,7 @@ export function drawNeck(st) {
   );
   for (let f = 0; f <= FMAX; f++)
     h += `<text x="${fx(f)}" y="${Y0 + 5 * SP + 40}" font-size="13" text-anchor="middle" fill="var(--mute)" font-weight="${[3, 5, 7, 9, 12, 15, 17, 19, 21].includes(f) ? 600 : 400}">${f}</text>`;
-  h += boxAll;
+  h += boxAll + baseEdge;
   const RP = st.view === 'run' ? runPath(st, m) : [],
     onP = new Set(RP.map(n => n[0] + '-' + n[1]));
   // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.
@@ -171,8 +189,8 @@ export function drawNeck(st) {
       // the next chord: during the count-in, then during the whole chord (st.pnext) or on its last beat only
       if ((rt.P && rt.P.idx < 0) || (i >= 0 && E.length > 1 && (st.pnext || (rt.P && rt.P.last)))) nx = E[ni].c;
       // where each chord is played: its voicing, or every chord tone (inside the box when it is on)
-      const V = progVoicings(E, st, BW),
-        at = (c, v) => v || (BW ? tonesIn(c, BW.lo, BW.hi) : tonesIn(c, 0, FMAX)),
+      const V = progVoicings(E, st, BX),
+        at = (c, v) => v || (BX ? tonesInBox(c, BX) : tonesIn(c, 0, FMAX)),
         cp = ch ? at(ch, V[i]) : [],
         np = nx ? at(nx, V[ni]) : [];
       CP = new Set(cp.map(key));
@@ -184,7 +202,7 @@ export function drawNeck(st) {
         // target may be one fret outside the box.
         if (E.length > 1 && i >= 0) {
           const gn = E[ni].c,
-            to = V[ni] || (BW ? tonesIn(gn, BW.lo - 1, BW.hi + 1) : tonesIn(gn, 0, FMAX));
+            to = V[ni] || (BX ? tonesInBox(gn, BX, 1) : tonesIn(gn, 0, FMAX));
           guideMoves(ch, gn, cp, to, !V[i]).forEach(
             ([s1, f1, s2, f2]) =>
               (h += `<line class="gmove" x1="${fx(f1)}" y1="${sy(s1)}" x2="${fx(f2)}" y2="${sy(s2)}" stroke="${GUIDE}" stroke-width="4" stroke-linecap="round"/>`),
@@ -386,7 +404,7 @@ export function legend(m, seven) {
   // with the box on: the key's box shown, in its colour, so it is told apart from a chord's form
   if (boxOn(st) && !(st.view === 'run' && rt.picking)) {
     const k = boxWin(st).shape;
-    lh += `<span class="legbox"><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`;
+    lh += `<span class="legbox"><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>${st.bxhint ? '' : `<span class="bxhint">${esc(L('bx_hint'))}</span>`}`;
   }
   $('legend').innerHTML = lh;
 }

@@ -97,6 +97,8 @@
       <button type="button" class="tb-btn" id="cgprev" aria-keyshortcuts="ArrowLeft"><span data-ic="chevron_left"></span></button>
       <span class="cgname" id="cglab"><b id="cgname">E shape (pattern 1)</b><span id="cgfrets">Frets 7 to 10</span><b id="cgshort">E 7–10</b></span>
       <button type="button" class="tb-btn" id="cgnext" aria-keyshortcuts="ArrowRight"><span data-ic="chevron_right"></span></button>
+      <span class="cgext" id="cgext" hidden><span id="cgextw"></span><span id="cgexts"></span></span>
+      <button type="button" class="tb-btn tb-lab" id="bxreset" hidden><span data-ic="restart_alt"></span><span class="tb-t" data-i="bx_reset">Reset box</span></button>
     </div>
   </div>
   <div class="tb-g">
@@ -136,7 +138,12 @@
   </div>
   <div class="tb-g tb-keys"><button type="button" class="tb-btn" id="keysbtn" data-for="map one run prog" aria-keyshortcuts="?"><span data-ic="keyboard"></span></button></div>
 </div>
-<div class="neckwrap"><svg class="neck" id="neck" viewBox="0 0 1240 240" role="img" data-i-aria="neckaria"></svg></div>
+<div class="neckwrap"><div class="neckbox"><svg class="neck" id="neck" viewBox="0 0 1240 240" role="img" data-i-aria="neckaria"></svg>
+<div class="bxrail" id="bxrail" hidden><span class="bxline" id="bxline"></span>
+<div class="bxgrip" id="bxgl" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><span></span></div>
+<div class="bxgrip" id="bxgr" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><span></span></div>
+<div class="bxpop" id="bxpop" hidden><button type="button" class="tb-btn" id="bxminus">−</button><button type="button" class="tb-btn" id="bxplus">+</button></div>
+</div></div></div>
 <div class="legend" id="legend"></div>
 <p class="err" id="sndmsg" hidden style="padding:6px max(4vw,16px) 0;margin:0;font-size:15px" data-i="snd"></p>
 

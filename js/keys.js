@@ -9,6 +9,7 @@ export function keyList() {
   $('keystab').innerHTML = [
     [kbd(L('k_space')), 'ks_play'],
     [kbd('←') + ' ' + kbd('→'), 'ks_shape'],
+    [kbd('←') + ' ' + kbd('→') + ' ' + kbd(L('k_home')) + ' ' + kbd(L('k_end')), 'ks_grip'],
     [kbd('↑') + ' ' + kbd('↓'), 'ks_tempo'],
     [kbd('B'), 'ks_box'],
     [kbd('L'), 'ks_loop'],
