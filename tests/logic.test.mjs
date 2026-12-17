@@ -152,6 +152,52 @@ test('chips: typed charts turn into chips and back', () => {
   assert.equal(F.chartChips('A | Hm', 4, 9, 'maj'), null);
 });
 
+test('chips: chart text keeps short bars (dots count beats, | closes a short bar)', () => {
+  const beats = (text, bpb) => plain(F.parseChart(text, bpb).events.map(e => [e.c.sym, e.beats]));
+  for (const bpb of [2, 3, 4, 6]) {
+    assert.deepEqual(beats('A', bpb), [['A', bpb]], `a lone chord fills the bar in ${bpb}/4`);
+    assert.deepEqual(beats('A |', bpb), [['A', 1]], `a closed lone chord is one beat in ${bpb}/4`);
+    assert.deepEqual(beats('A .', bpb), [['A', 2]], `dots count beats in ${bpb}/4`);
+  }
+  assert.deepEqual(beats('C G', 4), [
+    ['C', 2],
+    ['G', 2],
+  ]);
+  assert.deepEqual(beats('C G |', 4), [
+    ['C', 1],
+    ['G', 1],
+  ]);
+  // R1-R3 of the QA report, in each meter: generated text, plus spaces, reads back to the same beats.
+  const chip = (d, b, q = 'tri') => ({ d, a: 0, q, b });
+  const cases = [
+    [9, [chip(0, 1)]], // R1: A major, one A of one beat
+    [0, [chip(4, 1, '7'), { d: 6, a: -1, q: '', b: 2 }, chip(0, 2), chip(3, 4)]], // R2: G7 Bb C F, 1+2+2+4
+    [0, [chip(0, 4)]], // R3: one full bar of C
+    [0, [chip(0, 2)]],
+    [0, [chip(0, 1), chip(4, 1)]],
+    [0, [chip(0, 3), chip(4, 1), chip(5, 5), chip(3, 6), chip(1, 2)]],
+  ];
+  for (const bpb of [2, 3, 4, 6])
+    for (const [t, chips] of cases) {
+      const text = F.chipsChart(chips, t, 'maj', bpb);
+      for (const v of [text, text + ' ', ' ' + text.replace(/ /g, '  ') + '\n']) {
+        const back = F.chartChips(v, bpb, t, 'maj');
+        assert.deepEqual(
+          plain(back.map(c => c.b)),
+          chips.map(c => c.b),
+          `${bpb}/4: "${v}" keeps the beats ${chips.map(c => c.b).join('+')}`,
+        );
+      }
+    }
+  assert.equal(F.chipsChart([chip(0, 1)], 9, 'maj', 4), 'A |');
+  assert.equal(F.chipsChart([chip(0, 2)], 0, 'maj', 4), 'C .');
+  assert.equal(
+    F.chipsChart([chip(4, 1, '7'), { d: 6, a: -1, q: '', b: 2 }, chip(0, 2), chip(3, 4)], 0, 'maj', 4),
+    'G7 Bb . C | . F . . | .',
+  );
+  assert.equal(F.chipsChart([chip(0, 1), chip(4, 1)], 0, 'maj', 4), 'C G |');
+});
+
 test('chips: a built-in preset keeps the scale of its family', () => {
   const b = F.BUILTIN[0];
   assert.equal(F.presetScale(b, 'Mpent'), 'Mpent');

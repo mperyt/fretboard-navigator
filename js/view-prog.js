@@ -23,6 +23,8 @@ import { st, save, rt } from './state.js';
 import { L, errText } from './i18n.js';
 import { progStop } from './prog-play.js';
 import { set, ui, draw } from './app.js';
+// "1 beat", "2 beats" (FR « 1 temps », « 2 temps »).
+const beatsText = b => L(b === 1 ? 'beats_1' : 'beats_n', { n: +b.toFixed(2) });
 // Progression strip: the chart as text and the Save as… form, shown under the strip's head (not saved)
 let chartOpen = false,
   saveOpen = false;
@@ -39,7 +41,7 @@ function renderStrip() {
   // A tap on a card selects the chord (the neck shows it); the pencil on the selected chip (or a double click on any
   // chip) opens the editor.
   const chip = e =>
-    `<div class="chip${e.i === rt.edit ? ' edit' : ''}${e.i === rt.progSel ? ' sel' : ''}" data-ci="${e.i}" style="flex-grow:${e.beats}"><button type="button" class="card" data-ci="${e.i}" aria-label="${esc(L('chip_aria', { n: e.i + 1, rn: e.c.rn, c: e.c.sym, b: e.beats }))}" aria-pressed="${e.i === rt.progSel}"><span class="cn">${esc(e.c.rn)}</span><span class="cs">${esc(e.c.sym)}<small>${esc(L('beats_n', { n: +e.beats.toFixed(2) }))}</small></span><span class="ct">${esc(e.c.notes.join(' '))}</span><span class="pr"></span></button><button type="button" class="cx" data-ci="${e.i}" aria-label="${esc(L('chip_del', { n: e.i + 1 }))}" data-tip="${esc(L('chip_del', { n: e.i + 1 }))}">${icon('close')}</button><button type="button" class="ced" data-ci="${e.i}" aria-label="${esc(L('chip_edit', { n: e.i + 1 }))}" data-tip="${esc(L('chip_edit', { n: e.i + 1 }))}" aria-expanded="${e.i === rt.edit}" aria-controls="chipedit">${icon('edit')}</button></div>`;
+    `<div class="chip${e.i === rt.edit ? ' edit' : ''}${e.i === rt.progSel ? ' sel' : ''}" data-ci="${e.i}" style="flex-grow:${e.beats}"><button type="button" class="card" data-ci="${e.i}" aria-label="${esc(L('chip_aria', { n: e.i + 1, rn: e.c.rn, c: e.c.sym, b: beatsText(e.beats) }))}" aria-pressed="${e.i === rt.progSel}"><span class="cn">${esc(e.c.rn)}</span><span class="cs">${esc(e.c.sym)}<small>${esc(beatsText(e.beats))}</small></span><span class="ct">${esc(e.c.notes.join(' '))}</span><span class="pr"></span></button><button type="button" class="cx" data-ci="${e.i}" aria-label="${esc(L('chip_del', { n: e.i + 1 }))}" data-tip="${esc(L('chip_del', { n: e.i + 1 }))}">${icon('close')}</button><button type="button" class="ced" data-ci="${e.i}" aria-label="${esc(L('chip_edit', { n: e.i + 1 }))}" data-tip="${esc(L('chip_edit', { n: e.i + 1 }))}" aria-expanded="${e.i === rt.edit}" aria-controls="chipedit">${icon('edit')}</button></div>`;
   $('bars').innerHTML =
     by
       .map(g =>
@@ -151,7 +153,7 @@ export function progUi() {
   cb.dataset.tip = L('t_chartbtn');
   $('chartbox').hidden = !chartOpen;
   $('psavebox').hidden = !saveOpen;
-  if (document.activeElement !== $('chart')) $('chart').value = chipsChart(st.chips, st.t, st.sc, st.bpb);
+  if (document.activeElement !== $('chart')) chartRead = $('chart').value = chipsChart(st.chips, st.t, st.sc, st.bpb);
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
   // Presets: the built-in progressions, then the saved ones, then the actions Save as… and Delete (a saved one).
@@ -205,14 +207,26 @@ export function progUi() {
     onSelect: v => look({ pset: +v }),
   });
 }
-// Typing a chart (letter chords) replaces the chips when it reads; an error leaves them as they are.
+// Typing a chart (letter chords) replaces the chips when it reads; an error leaves them as they are. A change of
+// spaces only leaves them as they are too (chartRead: the text the chips were last made from or shown as).
+let chartRead = '';
+const chartKey = v =>
+  v
+    .replace(/\s+/g, ' ')
+    .replace(/ ?\| ?/g, '|')
+    .trim();
 $('chart').oninput = e => {
+  if (chartKey(e.target.value) === chartKey(chartRead)) {
+    if (chartRead) $('perr').textContent = '';
+    return;
+  }
   const p = parseChart(e.target.value, st.bpb);
   if (rt.P) progStop();
   if (p.err) {
     $('perr').textContent = errText(p);
     return;
   }
+  chartRead = e.target.value;
   st.chips = chartChips(e.target.value, st.bpb, st.t, st.sc);
   save();
   rt.progSel = 0;
