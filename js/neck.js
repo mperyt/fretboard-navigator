@@ -8,6 +8,7 @@ import {
   model,
   startOpts,
   runPath,
+  dualRun,
   cagedWindows,
   boxWin,
   boxNotes,
@@ -84,7 +85,7 @@ export function drawNeck(st) {
   if (BW) {
     const pts = ptsStr(boxPts(BW));
     if (pts)
-      h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity=".16" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
+      h += `<polygon id="boxshape" points="${pts}" fill="${SHAPECOL[BW.shape]}" fill-opacity="${st.view === 'run' && st.rdir === 'both' ? '.06' : '.16'}" stroke="${SHAPECOL[BW.shape]}" stroke-width="2" stroke-linejoin="miter"/>`;
   }
   let boxAll = '';
   // Progression with the box off, CAGED forms or Triads: the boxes of the key that hold a whole voicing of the
@@ -141,7 +142,9 @@ export function drawNeck(st) {
     onP = new Set(RP.map(n => n[0] + '-' + n[1]));
   // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.
   const PK = rt.picking && st.view === 'run' ? new Map(startOpts(st).map((o, i) => [o[0] + '-' + o[1], i])) : null;
-  if (RP.length) {
+  const DUAL = st.view === 'run' && st.rdir === 'both' ? dualRun(st, m) : null;
+  if (DUAL && DUAL.ok) h += (PK ? '<g opacity=".3">' : '') + dualLines(DUAL, fx, sy) + (PK ? '</g>' : '');
+  else if (RP.length) {
     if (PK) h += '<g opacity=".3">';
     for (let i = 1; i < RP.length; i++) {
       const a = RP[i - 1],
@@ -205,6 +208,8 @@ export function drawNeck(st) {
       if (!d && !inC) continue; // a chord tone outside the scale: a grey dot
       let op = 1;
       if (st.view === 'run' && !inP) op = 0.22;
+      // Both directions: only the notes of the two runs (the rest of the scale would hide the routes)
+      if (DUAL && !inP && !PK) continue;
       if (st.view === 'one' && s !== st.str) op = 0.22;
       if (BW && st.view === 'map' && !inBox.has(k)) op = 0.22;
       if (pv && ch && !inC) op = 0.4;
@@ -234,6 +239,109 @@ export function drawNeck(st) {
     h += `<circle cx="${fx(rt.cur[1])}" cy="${sy(rt.cur[0])}" r="18" fill="none" stroke="#ffffff" stroke-width="3"/>`;
   $('neck').innerHTML = h;
 }
+// Both directions: the lines of the way up (warm) and of the way down (cold). Each move between two notes is one
+// piece (a move along a string is cut at every note of either run on that string, for drawing only). A piece only one
+// run uses is drawn on its centre line, over a dark casing so a crossing with no shared note shows a gap, not a
+// junction. A piece both runs use gets two thin lanes, up on one side and down on the other: the side comes from one
+// normal per piece (from its lower-fret end), so it does not flip with the direction; along a string, up is above.
+// Dashes always mean a slide, each lane keeps its own. Arrows point the way each run goes, on long pieces, at a fork
+// (where the runs part at a shared note) and after the turn. While one run plays, the other is dimmed
+// (rt.leg). If the two runs are the same notes both ways with the same slides: one neutral line, arrows both ways.
+export function dualLines(D, fx, sy) {
+  const R = 13,
+    OFF = 0.3 * R,
+    k2 = n => n[0] + '-' + n[1],
+    shared = new Set(D.up.map(k2).filter(k => D.down.some(n => k2(n) === k))),
+    onStr = {};
+  D.up.concat(D.down).forEach(([s, f]) => (onStr[s] = onStr[s] || new Set()).add(f));
+  const pieces = (L, leg) => {
+    const out = [];
+    for (let i = 1; i < L.length; i++) {
+      const a = L[i - 1],
+        b = L[i],
+        sl = !!b[2],
+        first = i === 1,
+        fork = shared.has(k2(a));
+      if (a[0] === b[0]) {
+        const lo = Math.min(a[1], b[1]),
+          hi = Math.max(a[1], b[1]),
+          cut = [...onStr[a[0]]].filter(f => f > lo && f < hi).sort((x, y) => x - y),
+          fs = [lo, ...cut, hi];
+        if (b[1] < a[1]) fs.reverse();
+        for (let j = 1; j < fs.length; j++)
+          out.push({ leg, a: [a[0], fs[j - 1]], b: [a[0], fs[j]], sl, first: first && j === 1, fork: fork && j === 1 });
+      } else out.push({ leg, a, b, sl, first, fork });
+    }
+    return out;
+  };
+  const key = p => {
+      const [x, y] = [p.a, p.b].sort((u, v) => u[1] - v[1] || u[0] - v[0]);
+      return k2(x) + '_' + k2(y);
+    },
+    U = pieces(D.up, 'up'),
+    W = pieces(D.down, 'down'),
+    UK = new Map(U.map(p => [key(p), p])),
+    WK = new Map(W.map(p => [key(p), p])),
+    neutral = U.length === W.length && U.every(p => WK.has(key(p)) && WK.get(key(p)).sl === p.sl);
+  const leg = rt.playing && rt.leg && !neutral ? rt.leg : null,
+    col = p => (neutral ? '#efe6d2' : p.leg === 'down' ? LDN : LUP),
+    op = p => (leg && p.leg !== leg ? 0.35 : 1);
+  let cas = '',
+    lin = '',
+    arr = '';
+  const draw = (p, lane) => {
+    const [x1, y1, x2, y2] = [fx(p.a[1]), sy(p.a[0]), fx(p.b[1]), sy(p.b[0])],
+      len = Math.hypot(x2 - x1, y2 - y1),
+      ux = (x2 - x1) / len,
+      uy = (y2 - y1) / len;
+    let ox = 0,
+      oy = 0;
+    if (lane) {
+      // the normal of the piece from its lower-fret end: the same for both runs
+      const [c, d] = [p.a, p.b].sort((u, v) => u[1] - v[1] || u[0] - v[0]),
+        dx = fx(d[1]) - fx(c[1]),
+        dy = sy(d[0]) - sy(c[0]),
+        l = Math.hypot(dx, dy);
+      const nx = -dy / l,
+        ny = dx / l;
+      const side = p.leg === 'up' ? -1 : 1;
+      ox = nx * OFF * side;
+      oy = ny * OFF * side;
+    }
+    const X1 = x1 + ox,
+      Y1 = y1 + oy,
+      X2 = x2 + ox,
+      Y2 = y2 + oy,
+      o = op(p),
+      w = lane ? 2.5 : 3,
+      dash = p.sl ? ' stroke-dasharray="5 5"' : '';
+    if (!lane && len > 2 * R)
+      cas += `<line x1="${X1 + ux * R}" y1="${Y1 + uy * R}" x2="${X2 - ux * R}" y2="${Y2 - uy * R}" stroke="#3a2217" stroke-width="8" opacity="${o}"/>`;
+    lin += `<line class="rl ${p.leg}${lane ? ' lane' : ''}${p.sl ? ' slide' : ''}" data-a="${k2(p.a)}" data-b="${k2(p.b)}" x1="${X1}" y1="${Y1}" x2="${X2}" y2="${Y2}" stroke="${col(p)}" stroke-width="${w}" stroke-linecap="round"${dash} opacity="${o}"/>`;
+    // an arrow where there is room: past both discs, on a long piece, at a fork or after the turn
+    if (len - 2 * R >= 18 && (len >= 90 || p.fork || (p.first && p.leg === 'down'))) {
+      const t = neutral ? (p.leg === 'up' ? 0.4 : 0.6) : 0.5,
+        cx = X1 + (X2 - X1) * t,
+        cy = Y1 + (Y2 - Y1) * t,
+        a = (Math.atan2(uy, ux) * 180) / Math.PI;
+      arr += `<path class="rarrow ${p.leg}" d="M4.5 0 L-3.5 -3.6 L-3.5 3.6 Z" fill="${col(p)}" opacity="${o}" transform="translate(${cx} ${cy}) rotate(${a})"/>`;
+    }
+  };
+  // the way down is drawn over the way up, each over its own casing, so a crossing shows a gap
+  let out = '';
+  if (neutral) {
+    U.forEach(p => draw(p, false));
+    out = cas + lin;
+    W.forEach(p => draw(p, false)); // the same lines: only their arrows are kept
+  } else {
+    U.forEach(p => draw(p, WK.has(key(p))));
+    out = cas + lin;
+    cas = lin = '';
+    W.forEach(p => draw(p, UK.has(key(p))));
+    out += cas + lin;
+  }
+  return `<g id="dualrun"${neutral ? ' data-same="1"' : ''}>${out}${arr}</g>`;
+}
 // The legend under the neck.
 export function legend(m, seven) {
   const st = app;
@@ -245,8 +353,20 @@ export function legend(m, seven) {
   let lh = leg
     .map(([r, l]) => `<span><span class="dot" style="background:${COL[r][0]}"></span>${esc(l)}</span>`)
     .join('');
-  if (st.view === 'run' && rt.picking) lh = `<span class="pickmsg" role="status">${esc(L('pickmsg'))}</span>`;
-  else if (st.view === 'run')
+  // an arrow sample: a short line with its arrowhead, pointing right (up) or left (down)
+  const arrow = (c, left) =>
+    `<svg class="larr" width="34" height="10" viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round"/><path d="${left ? 'M10 5 L18 1.4 L18 8.6 Z' : 'M24 5 L16 1.4 L16 8.6 Z'}" fill="${c}"/></svg>`;
+  if (st.view === 'run' && rt.picking)
+    lh = `<span class="pickmsg" role="status">${esc(L(st.rdir === 'both' ? 'pickmsg_both' : 'pickmsg'))}</span>`;
+  else if (st.view === 'run' && st.rdir === 'both') {
+    const D = dualRun(st, m),
+      msg = rt.runnote || (!D.ok ? L('dual_none') : D.same ? L('dual_same') : !st.bhint ? L('dual_hint') : '');
+    lh += `<span>${arrow(LUP)}${esc(L('goingup'))}</span>`;
+    if (D.ok)
+      lh += `<span>${arrow(LDN, true)}${esc(L('goingdown'))}</span><span>${esc(L('dashed'))}</span><span><svg class="larr" width="34" height="10" viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="2.5" x2="32" y2="2.5" stroke="${LUP}" stroke-width="2.5"/><line x1="2" y1="7.5" x2="32" y2="7.5" stroke="${LDN}" stroke-width="2.5"/></svg>${esc(L('dual_shared'))}</span>`;
+    else lh += `<span>${esc(L('dashed'))}</span>`;
+    if (msg) lh += `<span class="dualmsg" role="status">${esc(msg)}</span>`;
+  } else if (st.view === 'run')
     lh += `<span><span class="lsw" style="background:${st.rdir === 'down' ? LDN : LUP}"></span>${esc(L(st.rdir === 'down' ? 'goingdown' : 'goingup'))}</span><span>${esc(L('dashed'))}</span>`;
   if (st.view === 'prog')
     lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>${[

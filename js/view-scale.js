@@ -1,11 +1,11 @@
 // Neckster: Neck map and One string: the string and direction controls, playback of a run, a string or the box
 // (eighth notes at st.bpm), and the MusicXML export of what Play plays.
-import { OPEN, pretty, spell, model, seqFor, boxWin } from './music.js';
+import { OPEN, pretty, spell, model, seqFor, boxWin, dualRun } from './music.js';
 import { musicXML } from './musicxml.js';
 import { pluck, startScheduler } from './audio.js';
 import { icon } from './icons.js';
 import { $, seg } from './ui-kit.js';
-import { st, rt } from './state.js';
+import { st, rt, save } from './state.js';
 import { L, strLab } from './i18n.js';
 import { syncPlay } from './toolbar.js';
 import { set, draw } from './app.js';
@@ -18,6 +18,7 @@ export function stop() {
   }
   rt.playing = false;
   rt.cur = null;
+  rt.leg = null;
   syncPlay();
 }
 // Runs, one string and box: one scheduler event per eighth note at st.bpm.
@@ -54,7 +55,22 @@ function runShow(x, now, t) {
   if (t === rt.R.shown) return;
   rt.R.shown = t;
   rt.cur = x.n;
+  rt.leg = x.leg || null;
   draw();
+  follow(x.n);
+}
+// On a narrow window the neck scrolls sideways: keep the note being heard in view, scrolling only when it would
+// leave it (not on every note), and without the smooth motion when reduced motion is asked for.
+function follow(n) {
+  const w = $('neck').parentElement;
+  if (!w || w.scrollWidth <= w.clientWidth + 1) return;
+  const r = $('neck').getBoundingClientRect(),
+    sc = r.width / 1240,
+    x = r.left - w.getBoundingClientRect().left + w.scrollLeft + (n[1] === 0 ? 46 : 70 + (n[1] - 0.5) * 52) * sc,
+    pad = 40 * sc;
+  if (x - pad >= w.scrollLeft && x + pad <= w.scrollLeft + w.clientWidth) return;
+  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  w.scrollTo({ left: Math.max(0, x - w.clientWidth / 3), behavior: smooth ? 'smooth' : 'auto' });
 }
 export function play() {
   if (rt.playing) {
@@ -62,14 +78,23 @@ export function play() {
     draw();
     return;
   }
-  const q = seqFor(st, model(st));
+  const m = model(st),
+    q = seqFor(st, m);
   if (!q.length) return;
-  startSteps(q.map(n => ({ n })));
+  // Both directions: each note knows its way, so the other way can be dimmed; the top note already belongs to the
+  // way down, so the player sees where to go next as it sounds.
+  const D = st.view === 'run' && st.rdir === 'both' ? dualRun(st, m) : null,
+    turn = D && D.ok ? D.up.length - 1 : -1;
+  if (D && !st.bhint) {
+    st.bhint = true; // the hint under the neck has done its job
+    save();
+  }
+  startSteps(q.map((n, i) => ({ n, leg: turn < 0 ? null : i < turn ? 'up' : 'down' })));
 }
 // The toolbar's Export button: the notes Play plays, as a MusicXML file with tab (Guitar Pro, MuseScore, TuxGuitar).
 function exportName() {
   const parts = [pretty(spell(st.t, st.sc)[0]) + ' ' + L('scl_' + st.sc), L('v_' + st.view)];
-  if (st.view === 'run') parts.push(L(st.rdir));
+  if (st.view === 'run') parts.push(L(st.rdir === 'both' ? 'rboth' : st.rdir));
   else {
     if (st.view === 'one') parts.push(L('string') + ' ' + (st.str + 1));
     else {

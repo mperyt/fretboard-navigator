@@ -25,7 +25,7 @@ export // The toolbar above the neck: each control shows only in the views named
 // (Neck map playback) need the box on in Neck map, data-boxon ones (shape navigation) need the box on. A group
 // with nothing shown is hidden, so the dividers stay between visible groups only. data-free controls (notes per
 // string) show only with the Free run style, data-oct ones (notes on each root's string) only with the Octave
-// diagonal style in a pentatonic scale, the only runs they change.
+// diagonal style in a pentatonic scale, the only runs they change; data-both ones (the way down's chip) only in Both.
 function toolbar(bon) {
   const tb = $('tbar');
   tb.querySelectorAll('[data-for]').forEach(el => {
@@ -35,7 +35,8 @@ function toolbar(bon) {
       ('boxon' in el.dataset && !bon) ||
       ('free' in el.dataset && st.rstyle !== 'free') ||
       ('oct' in el.dataset && (st.rstyle !== 'oct' || model(st).s.idx.length === 7)) ||
-      ('triad' in el.dataset && st.pvoice !== 'triad');
+      ('triad' in el.dataset && st.pvoice !== 'triad') ||
+      ('both' in el.dataset && st.rdir !== 'both');
   });
   tb.querySelectorAll('.tb-g').forEach(g => (g.hidden = ![...g.querySelectorAll('[data-for]')].some(el => !el.hidden)));
   const tog = (id, on, k, key, tip) => {
