@@ -1,6 +1,6 @@
 // Neckster: the Box toggle (the key's CAGED shape over the neck) and the ◀ shape ▶ navigation in the toolbar.
-// Also the box's extensions (st.bxl, st.bxr): the handles under the neck, the − / + pop-up, Reset box.
-import { model, boxWin, boxIdx, boxAllowed, boxFit, boxSel, FMAX } from './music.js';
+// Also the box's extensions (each view's own, BXK / bxOf in music.js): the handles under the neck, the − / + pop-up, Reset box.
+import { model, boxWin, boxIdx, boxAllowed, boxFit, boxSel, bxOf, BXK, FMAX } from './music.js';
 import { $ } from './ui-kit.js';
 import { st, rt, save } from './state.js';
 import { L } from './i18n.js';
@@ -36,7 +36,9 @@ export function boxUi(m) {
     ok = boxAllowed(st, m);
   $('cgname').textContent = L('cgname', { s: L('cg_' + cw.shape), p: cw.pat });
   extUi(m);
-  $('bxreset').hidden = !(st.bxl || st.bxr);
+  // Reset box shows whenever the box is on, so the way back to the shape alone is always there
+  $('bxreset').hidden = false;
+  $('bxreset').disabled = !(bxOf(st).l || bxOf(st).r);
   $('bxreset').setAttribute('aria-label', L('bx_reset'));
   $('bxreset').dataset.tip = L('t_bx_reset');
   $('cglab').dataset.tip = L(st.view === 'run' ? 't_cg_run' : 't_cg');
@@ -76,7 +78,7 @@ $('cgnext').onclick = () => {
 
 // ---------- The box's extensions ----------
 // The counts shown: the ones being dragged (rt.bxp, not saved yet), else the saved ones.
-export const bxNow = () => rt.bxp || { l: st.bxl, r: st.bxr };
+export const bxNow = () => rt.bxp || bxOf(st);
 // The box shown now, with its extensions (see boxSel).
 export const selNow = (m = model(st)) => boxSel(st, m, boxWin(st), bxNow().l, bxNow().r);
 // Where the outline's edges are, in the neck's SVG units (as drawNeck draws them).
@@ -98,12 +100,13 @@ function extUi(m) {
   $('cgfrets').textContent = L('cgfrets', { a: b.lo, b: b.hi });
   $('cgshort').textContent = L('cgshort', { s: L('cg_' + cw.shape), a: b.lo, b: b.hi });
   const ext = $('cgext');
-  ext.hidden = !(n.l || n.r);
+  ext.hidden = false; // shown whenever the box is on: the way back to the shape alone is always in sight
   const w = L('bx_ext', { l: b.L, r: b.R }),
     sh = L('bx_extshort', { l: b.L, r: b.R });
   $('cgextw').textContent = lim ? L('bx_lim', { t: w }) : w;
   $('cgexts').textContent = lim ? L('bx_lim', { t: sh }) : sh;
   ext.classList.toggle('lim', lim);
+  ext.classList.toggle('zero', !n.l && !n.r);
   ext.dataset.tip = L('t_bx_ext') + (lim ? ' ' + L('t_bx_lim', { l: b.maxL, r: b.maxR }) : '');
 }
 const vt = (k, f, side) =>
@@ -163,8 +166,10 @@ function refresh() {
 // plays the new one. Elsewhere the box is only shown: playback goes on.
 function commit(l, r) {
   rt.bxp = null;
-  if (l === st.bxl && r === st.bxr) return refresh();
-  const p = { bxl: l, bxr: r, bxhint: true };
+  const k = BXK[st.view];
+  if (!k) return refresh();
+  if (l === st[k[0]] && r === st[k[1]]) return refresh();
+  const p = { [k[0]]: l, [k[1]]: r, bxhint: true };
   if (st.view === 'map') return set(p);
   Object.assign(st, p);
   save();
@@ -175,7 +180,8 @@ function step(side, d, v) {
   const b = selNow(),
     max = side === 'l' ? b.maxL : b.maxR,
     k = Math.max(0, Math.min(max, v ?? (side === 'l' ? b.L : b.R) + d));
-  commit(side === 'l' ? k : st.bxl, side === 'r' ? k : st.bxr);
+  const s = bxOf(st);
+  commit(side === 'l' ? k : s.l, side === 'r' ? k : s.r);
 }
 export function resetBox() {
   $('bxpop').hidden = true;
@@ -273,8 +279,9 @@ for (const [id, side] of [
     }
     // only the side dragged is saved; an unchanged side keeps its count (even one clipped here)
     const v = rt.bxp[side];
-    if (v === d.from[side]) return commit(st.bxl, st.bxr);
-    commit(side === 'l' ? v : st.bxl, side === 'r' ? v : st.bxr);
+    const s = bxOf(st);
+    if (v === d.from[side]) return commit(s.l, s.r);
+    commit(side === 'l' ? v : s.l, side === 'r' ? v : s.r);
   });
   g.addEventListener('pointercancel', cancelDrag);
   g.addEventListener('lostpointercapture', cancelDrag);

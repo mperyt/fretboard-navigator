@@ -741,15 +741,23 @@ export function boxNotes(st, m, w) {
   for (let s = 5; s >= 0; s--) for (let f = w.lo; f <= w.hi; f++) if (visible(st, m, s, f)) b.push([s, f]);
   return b;
 }
-// The box with its extensions (st.bxl, st.bxr): the shape's window w, plus on each string the L nearest scale notes
+// The settings that hold the box's extensions in each view (left, right): each view keeps its own, like its Box
+// switch (the shape st.cg is shared).
+export const bxCount = v => (Number.isInteger(v) && v > 0 ? Math.min(v, FMAX + 1) : 0);
+export const BXK = { map: ['mbxl', 'mbxr'], run: ['rbxl', 'rbxr'], prog: ['pbxl', 'pbxr'] };
+// The extensions of the view of state S: {l, r}.
+export const bxOf = S => {
+  const k = BXK[S.view];
+  return k ? { l: bxCount(S[k[0]]), r: bxCount(S[k[1]]) } : { l: 0, r: 0 };
+};
+// The box with its extensions (bxOf): the shape's window w, plus on each string the L nearest scale notes
 // below the window and the R nearest above it (fewer where the string runs out). Always computed from the shape
 // itself, never from an extended box. A count above what the anchor allows is clipped (it comes back on a shape with
 // more room). Returns {notes: [string, fret] each string from low to high fret (as boxNotes), base: the shape's own
 // notes, bands: per string [lo, hi] of the outline (its lowest and highest note; the neck's end on a side extended to
 // the full), phys: per string [lo, hi] that counts as inside the box (the window, widened to the outline), L, R: the
 // counts used, maxL, maxR: the most each side can take here, lo, hi: the fret range}.
-export const bxCount = v => (Number.isInteger(v) && v > 0 ? Math.min(v, FMAX + 1) : 0);
-export function boxSel(st, m, w = boxWin(st), L = st.bxl, R = st.bxr) {
+export function boxSel(st, m, w = boxWin(st), L = bxOf(st).l, R = bxOf(st).r) {
   L = bxCount(L);
   R = bxCount(R);
   const per = [];

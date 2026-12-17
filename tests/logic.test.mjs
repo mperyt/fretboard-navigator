@@ -782,7 +782,7 @@ test('Both: a run that is the same notes both ways says so', () => {
   assert.deepEqual(plain(D.down.map(n => n.slice(0, 2))), plain(D.up.map(n => n.slice(0, 2)).reverse()));
 });
 
-// ---------- Box extensions (st.bxl, st.bxr) ----------
+// ---------- Box extensions (each view's own: BXK, bxOf) ----------
 // The box's notes per string, string 1 (high e) first: frets, each string low to high.
 const perStr = b => [0, 1, 2, 3, 4, 5].map(s => b.notes.filter(n => n[0] === s).map(n => n[1]));
 const amp = st({ t: 9, sc: 'mpent', view: 'map', mbox: true }),
@@ -985,4 +985,10 @@ test('box extensions: a chord tone inside the box (C♯ of A7 on string 3 fret 6
   for (let s = 0; s < 6; s++) for (let f = 0; f <= F.FMAX; f++) assert.equal(F.inBoxAt(z, s, f), F.inBoxAt(E, s, f));
   // stored counts: missing, negative or malformed become 0; at most one per fret
   assert.deepEqual([undefined, -2, 'x', 1.5, 3, 99].map(F.bxCount), [0, 0, 0, 0, 3, F.FMAX + 1]);
+  // each view reads its own pair; a view with no box has none
+  const all = { mbxl: 1, mbxr: 2, rbxl: 3, rbxr: 0, pbxl: 0, pbxr: 4 };
+  assert.deepEqual(F.bxOf({ ...all, view: 'map' }), { l: 1, r: 2 });
+  assert.deepEqual(F.bxOf({ ...all, view: 'run' }), { l: 3, r: 0 });
+  assert.deepEqual(F.bxOf({ ...all, view: 'prog' }), { l: 0, r: 4 });
+  assert.deepEqual(F.bxOf({ ...all, view: 'one' }), { l: 0, r: 0 });
 });

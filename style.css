@@ -471,6 +471,11 @@ input[type='range'] {
 }
 /* phone width: the groups dissolve and the controls flow over two or three lines, without dividers */
 @media (max-width: 500px) {
+  /* no room for the box's counters and Reset box until the box is extended */
+  .cgext.zero,
+  #bxreset:disabled {
+    display: none;
+  }
   .tb {
     gap: 4px 2px;
   }

@@ -13,6 +13,7 @@ import {
   boxWin,
   boxNotes,
   boxSel,
+  bxOf,
   tonesInBox,
   guideTones,
   guideMoves,
@@ -52,9 +53,9 @@ export function drawNeck(st) {
     sy = s => Y0 + s * SP;
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
-  // With its extensions (st.bxl, st.bxr, or the counts being dragged): BX, from boxSel. BW is the shape's window.
+  // With its extensions (this view's, bxOf, or the counts being dragged): BX, from boxSel. BW is the shape's window.
   const BW = boxOn(st) ? boxWin(st) : null,
-    BX = BW ? boxSel(st, m, BW, rt.bxp ? rt.bxp.l : st.bxl, rt.bxp ? rt.bxp.r : st.bxr) : null,
+    BX = BW ? boxSel(st, m, BW, (rt.bxp || bxOf(st)).l, (rt.bxp || bxOf(st)).r) : null,
     inBox = new Set(BX ? BX.notes.map(([s, f]) => s + '-' + f) : []);
   // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
   // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.

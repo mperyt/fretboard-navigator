@@ -1,6 +1,6 @@
 // Neckster: the app state. Defaults, loading and mending the saved settings, saving them, and the flags of
 // what is playing or being picked, which several parts of the page share.
-import { chartChips, bxCount } from './music.js';
+import { chartChips, bxCount, BXK } from './music.js';
 const CANON = chartChips('A | E | F#m | C#m | D | A | D | E', 4, 9, 'maj');
 export const DEF = {
   lang: 'en',
@@ -15,8 +15,14 @@ export const DEF = {
   cg: 0,
   mbox: false,
   rbox: false,
-  bxl: 0, // the box's extensions: scale notes added on each string left of the shape (bxl) and right of it (bxr),
-  bxr: 0, // shared by every view with a box, like the shape (cg)
+  // the box's extensions: scale notes added on each string left of the shape (…l) and right of it (…r), each view
+  // its own, like its Box switch: Neck map (mbx), Diagonal run (rbx), Progression (pbx)
+  mbxl: 0,
+  mbxr: 0,
+  rbxl: 0,
+  rbxr: 0,
+  pbxl: 0,
+  pbxr: 0,
   bxhint: false, // the box's handles were used once (the legend stops telling how)
   dir: 'up',
   bpm: 72,
@@ -74,8 +80,13 @@ if (!['up', 'down', 'both'].includes(st.rdir)) st.rdir = 'up';
 if (st.b3 !== 'next') st.b3 = 'root';
 if (st.b3dn !== null && st.b3dn !== 'root' && st.b3dn !== 'next') st.b3dn = null;
 // the box's extensions: whole numbers from 0, at most one per fret of a string (missing or malformed: 0)
-st.bxl = bxCount(st.bxl);
-st.bxr = bxCount(st.bxr);
+// (a preview of 17 Dec 2026 shared one pair, bxl and bxr, between the views: each view starts from it)
+for (const [l, r] of Object.values(BXK)) {
+  st[l] = bxCount(st[l] || st.bxl);
+  st[r] = bxCount(st[r] || st.bxr);
+}
+delete st.bxl;
+delete st.bxr;
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
 export function save() {
