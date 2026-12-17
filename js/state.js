@@ -19,8 +19,10 @@ export const DEF = {
   bpm: 72,
   chord: -1,
   rstyle: 'oct',
-  b3: 'root',
-  rdir: 'up',
+  b3: 'root', // Octave diagonal, pentatonics: the way up's strategy (root: as in the guide, next: next string)
+  b3dn: null, // the way down's strategy (root: root + 2, next: root + 1); null: not chosen yet, follows b3
+  rdir: 'up', // up, down or both (the way up, then back down in its own fingering)
+  bhint: false, // the Both hint under the neck was seen (after a first Play in Both)
   loop: false,
   chips: CANON,
   bpb: 4,
@@ -64,6 +66,10 @@ try {
 } catch (e) {}
 if (!Array.isArray(st.chips)) st.chips = CANON;
 if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed (December 2026)
+// a run direction or strategy this version does not know (a saved state edited by hand, or from a newer version)
+if (!['up', 'down', 'both'].includes(st.rdir)) st.rdir = 'up';
+if (st.b3 !== 'next') st.b3 = 'root';
+if (st.b3dn !== null && st.b3dn !== 'root' && st.b3dn !== 'next') st.b3dn = null;
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
 export function save() {
@@ -73,7 +79,7 @@ export function save() {
 }
 // Not saved. playing: a run, string or box plays (R: its scheduler and steps); cur: the note just heard [s, f];
 // P: the progression plays (its scheduler and position); PROG: the progression's events; progSel: the chord shown;
-// edit: the chip open in the chip editor, or -1; picking: pick mode (the run start).
+// edit: the chip open in the chip editor, or -1; picking: pick mode (the run start); leg, runnote: see below.
 export const rt = {
   playing: false,
   R: null,
@@ -83,4 +89,6 @@ export const rt = {
   progSel: 0,
   edit: -1,
   picking: false,
+  leg: null, // Both directions, while playing: the way being played ('up' or 'down'), the other is dimmed
+  runnote: '', // Diagonal run: why the last choice was refused (until the next change)
 };

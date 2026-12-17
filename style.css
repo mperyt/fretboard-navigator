@@ -398,9 +398,17 @@ input[type='range'] {
    (Free); in Progression the voicing and the triad's strings, after Chord tones */
 #nps,
 #b3,
+#b3d,
 #pvoice,
 #pset {
   margin: 0 4px;
+}
+/* Both directions: the way up's chip and the way down's chip, marked with their line colours */
+.dual-up .mk-mbtn {
+  box-shadow: inset 0 -3px 0 #ff6b4a;
+}
+.dual-dn .mk-mbtn {
+  box-shadow: inset 0 -3px 0 #5ec8ff;
 }
 /* no keyboard on a touch screen, nor room on a phone-wide window: no shortcut list button (? still opens it) */
 @media (hover: none) and (pointer: coarse), (max-width: 500px) {
@@ -576,9 +584,14 @@ input[type='range'] {
     stroke-opacity: 0.25;
   }
 }
-.pickmsg {
+.pickmsg,
+.dualmsg {
   color: var(--ink);
   font-weight: 600;
+}
+.larr {
+  vertical-align: -1px;
+  margin-right: 7px;
 }
 
 /* Keyboard shortcut list */

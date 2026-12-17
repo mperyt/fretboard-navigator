@@ -2128,3 +2128,161 @@ test('Export downloads the notes Play plays as MusicXML with tab, in every view 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// Both directions: A minor pentatonic, the reference case of Maciej's brief (17 Dec 2026)
+const dualPage = async (ctx, extra = {}) => {
+  const { page, errors } = await openPage(ctx);
+  await page.evaluate(
+    s => localStorage.setItem('fretnav.v1', JSON.stringify(s)),
+    Object.assign({ view: 'run', t: 9, sc: 'mpent', rdir: 'up', b3: 'next', start: 0, bpm: 200 }, extra),
+  );
+  await page.reload();
+  return { page, errors };
+};
+const leg = (page, cls) =>
+  page.$$eval(`#dualrun line.rl.${cls}`, ls => ls.map(l => [l.dataset.a, l.dataset.b, l.classList.contains('slide')]));
+test('Both: one neck shows the way up and the way back down, each in its own fingering', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await dualPage(ctx);
+  // a third direction button, after Up and Down; first time from Up: the way up stays, Root + 1 comes back
+  assert.deepEqual(await page.$$eval('#rdir button', b => b.map(x => x.dataset.v)), ['up', 'down', 'both']);
+  assert.equal(await page.getAttribute('#rdir button[data-v=both]', 'aria-label'), 'Both');
+  assert.match(await page.getAttribute('#rdir button[data-v=both]', 'data-tip'), /fingering/);
+  assert.equal(await page.isVisible('#b3d'), false, 'one strategy chip in Up');
+  const upOnly = await runNow(page);
+  await page.click('#rdir button[data-v=both]');
+  let s = await saved(page);
+  assert.deepEqual([s.rdir, s.b3, s.b3dn, s.start], ['both', 'next', 'next', 0]);
+  assert.equal(await page.getAttribute('#rdir button[data-v=both]', 'aria-pressed'), 'true');
+  assert.equal(await page.innerText('#b3 .mk-mval'), '↑ Next string');
+  assert.equal(await page.innerText('#b3d .mk-mval'), '↓ Root + 1');
+  assert.match(await page.getAttribute('#b3d .mk-mbtn', 'aria-label'), /^Way down: .*Root \+ 1$/);
+  assert.match(await page.getAttribute('#b3 .mk-mbtn', 'aria-label'), /^Way up: .*Next string$/);
+  const both = await runNow(page);
+  assert.equal(both.length, 31);
+  assert.deepEqual(both.slice(0, 16), upOnly, 'the way up is the run that was shown');
+  // the neck: only the 27 notes of the two runs; three shared moves drawn as two lanes each, with their own slides
+  assert.equal(await page.locator('#neck g[data-s]').count(), 27);
+  const U = await leg(page, 'up'),
+    D = await leg(page, 'down');
+  assert.equal(U.length, 15);
+  assert.equal(D.length, 15);
+  assert.equal(await page.locator('#dualrun line.lane').count(), 6);
+  const lane = (L, a, b) => L.find(x => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a));
+  assert.deepEqual([lane(U, '5-5', '5-8')[2], lane(D, '5-5', '5-8')[2]], [false, true], 'low E: plain up, slide down');
+  assert.deepEqual([lane(U, '0-12', '0-15')[2], lane(D, '0-12', '0-15')[2]], [true, true]);
+  assert.deepEqual([lane(U, '0-15', '0-17')[2], lane(D, '0-15', '0-17')[2]], [true, false]);
+  // along a string the way up is above, the way down below; the side does not flip with the direction
+  const y = cls =>
+    page.$eval(`#dualrun line.lane.${cls}[data-a="${cls === 'up' ? '5-5' : '5-8'}"]`, l => +l.getAttribute('y1'));
+  assert.ok((await y('up')) < (await y('down')));
+  // after high e fret 12 the way down goes on to B fret 15, and an arrow shows it
+  assert.ok(D.some(x => x[0] === '0-12' && x[1] === '1-15'));
+  assert.ok((await page.locator('#dualrun path.rarrow.down').count()) > 0);
+  assert.ok((await page.locator('#dualrun path.rarrow.up').count()) > 0);
+  assert.match(await page.innerText('#legend'), /Going up[\s\S]*Going down[\s\S]*Follow orange up and blue down/);
+  // Box on: the outline stays, lighter, and every note of both runs still shows
+  await page.click('#boxsw');
+  assert.equal(await page.getAttribute('#boxshape', 'fill-opacity'), '.06');
+  assert.equal(await page.locator('#neck g[data-s]').count(), 27);
+  await page.click('#boxsw');
+  // changing the way down keeps the way up and both ends
+  await page.click('#b3d .mk-mbtn');
+  await page.click('#b3d [role=option][data-v=root]');
+  s = await saved(page);
+  assert.deepEqual([s.b3, s.b3dn], ['next', 'root']);
+  const both2 = await runNow(page);
+  assert.deepEqual(both2.slice(0, 16), upOnly);
+  assert.equal(both2[15], '0-17');
+  assert.equal(both2[30], '5-5');
+  assert.notDeepEqual(both2, both);
+  await page.click('#b3d .mk-mbtn');
+  await page.click('#b3d [role=option][data-v=next]');
+  // Down plays the way down alone, from the top; Up the way up alone; Both brings the pair back unchanged
+  await page.click('#rdir button[data-v=down]');
+  assert.deepEqual(await runNow(page), both.slice(15));
+  assert.equal(await page.innerText('#b3 .mk-mval'), 'Root + 1');
+  await page.click('#rdir button[data-v=both]');
+  assert.deepEqual(await runNow(page), both);
+  await page.click('#rdir button[data-v=up]');
+  assert.deepEqual(await runNow(page), upOnly);
+  await page.click('#rdir button[data-v=both]');
+  assert.deepEqual(await runNow(page), both);
+  // in French
+  await pickLang(page, 'fr');
+  assert.equal(await page.getAttribute('#rdir button[data-v=both]', 'aria-label'), 'Aller-retour');
+  assert.equal(await page.innerText('#b3 .mk-mval'), '↑ Corde suivante');
+  assert.equal(await page.innerText('#b3d .mk-mval'), '↓ Fond. + 1');
+  // pick mode sets the low end: the roots of the way up are offered
+  await page.click('#pick');
+  const picks = await page.$$eval('#neck g[data-pick]', gs => gs.map(g => g.dataset.s + '-' + g.dataset.f).sort());
+  assert.deepEqual(picks, ['4-0', '4-12', '5-5']);
+  assert.match(await page.innerText('#legend'), /revient/);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+test('Both: Play sounds the way up and the way down, the turn once; the way not played is dimmed', async () => {
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const { page, errors } = await dualPage(ctx, { rdir: 'both', b3dn: 'next' });
+  const OPEN = [64, 59, 55, 50, 45, 40],
+    want = (await runNow(page)).map(k => OPEN[+k[0]] + +k.slice(2));
+  assert.equal(want.length, 31);
+  await page.click('#play');
+  await page.waitForFunction(() => window.__notes.length >= 3);
+  // on the way up, the way down is dimmed, and the other way round after the top note
+  assert.equal(await page.getAttribute('#dualrun line.rl.down', 'opacity'), '0.35');
+  assert.equal(await page.getAttribute('#dualrun line.rl.up', 'opacity'), '1');
+  await page.waitForFunction(() => window.__notes.length >= 18);
+  await page.waitForFunction(() => document.querySelector('#dualrun line.rl.up').getAttribute('opacity') === '0.35');
+  await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play', null, {
+    timeout: 15000,
+  });
+  assert.deepEqual(await page.evaluate(() => window.__notes), want, 'one pass: 31 notes, the last one heard');
+  assert.equal(await page.getAttribute('#dualrun line.rl.up', 'opacity'), '1', 'both ways shown again at the end');
+  assert.doesNotMatch(await page.innerText('#legend'), /Follow orange/, 'the hint goes after the first Play');
+  // a loop: the low note sounds once at each join (31 + 30 for two passes)
+  await page.evaluate(() => (window.__notes.length = 0));
+  await page.click('#loop');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__notes.length >= 62, null, { timeout: 20000 });
+  await page.click('#play');
+  const lp = await page.evaluate(() => window.__notes.slice(0, 61));
+  assert.deepEqual(lp, want.concat(want.slice(1)));
+  // a key change while playing stops it and draws the new runs
+  await page.click('#play');
+  await page.waitForFunction(() => window.__notes.length >= 3);
+  await page.click('#tonic button[data-v="4"]');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  const e = await runNow(page);
+  assert.equal(e.length, 31);
+  assert.equal((await page.locator('#dualrun line.rl').count()) >= 30, true);
+  // the export holds the whole exercise: up then down, by string and fret
+  const f = await download(page, () => page.click('#export'));
+  assert.equal(f.name, 'neckster-e-mpent-run-both.musicxml');
+  assert.match(f.xml, /<work-title>E minor pentatonic · Diagonal run · Both<\/work-title>/);
+  assert.deepEqual(
+    tabNotes(f.xml),
+    e.map(n => +n.split('-')[0] + 1 + '-' + n.split('-')[1]),
+  );
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+test('Both: a saved direction or strategy this version does not know falls back safely', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await dualPage(ctx, { rdir: 'sideways', b3: 7, b3dn: 'zigzag' });
+  assert.equal(await page.getAttribute('#rdir button[data-v=up]', 'aria-pressed'), 'true');
+  assert.equal(await page.innerText('#b3 .mk-mval'), 'On root string');
+  await page.click('#rdir button[data-v=both]');
+  const s = await saved(page);
+  assert.equal(s.rdir, 'both');
+  assert.ok(['root', 'next'].includes(s.b3dn));
+  assert.equal((await runNow(page)).length > 2, true);
+  // the keyboard reaches the direction buttons and the way down's chip
+  await page.focus('#b3d .mk-mbtn');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.isVisible('#b3d [role=listbox]'), true);
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

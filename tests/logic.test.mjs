@@ -634,3 +634,150 @@ test('boxes that hold a voicing: only those are outlined with the box off', () =
   // a box that holds no whole Bm7b5 E-form or A-form shape is left out
   assert.ok(F.voicingBoxes(chord('Bm7b5'), { pvoice: 'caged' }, w).length < w.length);
 });
+
+// ---- Both directions (Diagonal run): the way up, then back down in its own fingering ----
+// The reference case of Maciej's brief (17 Dec 2026): A minor pentatonic, up "Next string", down "Root + 1",
+// from A on string 6 fret 5. Pairs are [string number, fret], string 6 = low E.
+// prettier-ignore
+const DUAL_FIX = {
+  up: [[6, 5], [6, 8], [5, 5], [5, 7], [4, 5], [4, 7], [3, 5], [3, 7], [3, 9], [2, 8], [2, 10], [1, 8], [1, 10], [1, 12], [1, 15], [1, 17]],
+  down: [[1, 17], [1, 15], [1, 12], [2, 15], [2, 13], [3, 14], [3, 12], [4, 14], [4, 12], [4, 10], [5, 12], [5, 10], [6, 12], [6, 10], [6, 8], [6, 5]],
+};
+const dualSt = o => st(Object.assign({ sc: 'mpent', rdir: 'both', b3: 'next', b3dn: 'next', start: 0 }, o));
+const num = p => p.map(n => [n[0] + 1, n[1]]);
+const edgeKey = (a, b) => [a[0] + '-' + a[1], b[0] + '-' + b[1]].sort().join('_');
+test('Both: the reference run goes up on Next string and comes back on Root + 1, to the very same notes', () => {
+  const s = dualSt(),
+    m = F.model(s),
+    D = F.dualRun(s, m);
+  assert.equal(D.ok, true);
+  assert.equal(D.same, false);
+  assert.deepEqual(num(D.up), DUAL_FIX.up);
+  assert.deepEqual(num(D.down), DUAL_FIX.down);
+  const pu = D.up.map(n => OPEN[n[0]] + n[1]),
+    pd = D.down.map(n => OPEN[n[0]] + n[1]);
+  // A2 C3 D3 E3 G3 A3 C4 D4 E4 G4 A4 C5 D5 E5 G5 A5, and the same pitches back, octaves included
+  assert.deepEqual(pu, [45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76, 79, 81]);
+  assert.deepEqual(pd, pu.slice().reverse());
+  // the ends, by pitch and by place: A2 on string 6 fret 5, A5 on string 1 fret 17
+  assert.deepEqual([D.up[0][0], D.up[0][1], pu[0]], [5, 5, 45]);
+  assert.deepEqual([D.down[15][0], D.down[15][1], pd[15]], [5, 5, 45]);
+  assert.deepEqual([D.up[15][0], D.up[15][1], D.down[0][0], D.down[0][1], pu[15]], [0, 17, 0, 17, 81]);
+  // 27 notes on the neck, 5 of them in both runs
+  const k = n => n[0] + '-' + n[1],
+    U = new Set(D.up.map(k)),
+    all = new Set(D.up.concat(D.down).map(k));
+  assert.equal(all.size, 27);
+  assert.deepEqual(
+    D.down.filter(n => U.has(k(n))).map(n => [n[0] + 1, n[1]]),
+    [
+      [1, 17],
+      [1, 15],
+      [1, 12],
+      [6, 8],
+      [6, 5],
+    ],
+  );
+  // three moves both runs make, each with its own slide: low E 5-8, high e 12-15, high e 15-17
+  const ed = L => new Map(L.slice(1).map((b, i) => [edgeKey(L[i], b), !!b[2]])),
+    EU = ed(D.up),
+    ED = ed(D.down),
+    both = [...EU.keys()].filter(x => ED.has(x)).sort();
+  assert.deepEqual(both, ['0-12_0-15', '0-15_0-17', '5-5_5-8']);
+  assert.deepEqual(
+    both.map(x => [EU.get(x), ED.get(x)]),
+    [
+      [true, true], // e 12-15: a slide both ways
+      [true, false], // e 15-17: slide up, plain down
+      [false, true], // E 5-8: plain up, slide down
+    ],
+  );
+  // the other slides: D 5->7 and B 8->10 going up, D 12->10 going down (each on the note slid into)
+  const slides = L => L.filter(n => n[2]).map(n => [n[0] + 1, n[1]]);
+  assert.deepEqual(slides(D.up), [
+    [4, 7],
+    [2, 10],
+    [1, 15],
+    [1, 17],
+  ]);
+  assert.deepEqual(slides(D.down), [
+    [1, 12],
+    [4, 10],
+    [6, 5],
+  ]);
+  // at the top: the way up came from high e 10, the way down goes on from high e 12 to B 15
+  assert.deepEqual(num([D.up[12], D.down[3]]), [
+    [1, 10],
+    [2, 15],
+  ]);
+});
+test('Both: one pass plays 31 notes (the turn once); a loop plays the low note once at each join', () => {
+  const s = dualSt(),
+    m = F.model(s),
+    q = F.seqFor(s, m);
+  assert.equal(q.length, 31);
+  assert.deepEqual(num(q.slice(14, 18)), [
+    [1, 15],
+    [1, 17],
+    [1, 15],
+    [1, 12],
+  ]);
+  // the page's loop restarts after the first note when the sequence ends on it: 31 + 30 for two passes
+  const P = n => OPEN[n[0]] + n[1];
+  assert.equal(P(q[0]), P(q[30]));
+  assert.equal(q.length + (q.length - 1), 61);
+  // the slide into each note stays with the note it leads to, also at the join
+  assert.equal(q[16][2], false); // A -> G, plain going down
+  assert.equal(q[30][2], true); // C -> A on low E, a slide home
+});
+test('Both: each way keeps its own fingering; the down strategy follows b3 until it is chosen', () => {
+  const s = dualSt(),
+    m = F.model(s),
+    a = F.dualRun(s, m),
+    b = F.dualRun(Object.assign({}, s, { b3dn: 'root' }), m);
+  assert.equal(b.ok, true);
+  assert.deepEqual(plain(b.up), plain(a.up), 'changing the way down leaves the way up untouched');
+  assert.notDeepEqual(plain(b.down), plain(a.down));
+  assert.deepEqual(b.down[0].slice(0, 2), a.down[0].slice(0, 2), 'same turn');
+  assert.deepEqual(b.down[b.down.length - 1].slice(0, 2), a.down[a.down.length - 1].slice(0, 2), 'same end');
+  // Up and Down alone play each way on its own
+  assert.deepEqual(plain(F.runPath(Object.assign({}, s, { rdir: 'up' }), m)), plain(a.up));
+  const so = F.startOpts(Object.assign({}, s, { rdir: 'down' })),
+    i = so.findIndex(o => o[0] === 0 && o[1] === 17);
+  assert.deepEqual(plain(F.runPath(Object.assign({}, s, { rdir: 'down', start: i }), m)), plain(a.down));
+  // never chosen: the way down uses b3, as before the two were kept apart
+  assert.equal(F.legSt(st({ b3: 'next' }), 'down').b3, 'next');
+  assert.equal(F.legSt(st({ b3: 'next', b3dn: 'root' }), 'down').b3, 'root');
+  assert.equal(F.legSt(st({ b3: 'next', b3dn: 'root' }), 'up').b3, 'next');
+  // first time in Both from this run: the return that repeats the fewest notes of the way up is Root + 1
+  assert.equal(F.suggestReturn(Object.assign({}, s, { b3dn: null }), m), 'next');
+});
+test('Both: every scale, tonic, style and start has a way back to the starting note, with no jump', () => {
+  let same = 0;
+  for (const sc of Object.keys(F.SC))
+    for (const rstyle of ['oct', 'free'])
+      for (let t = 0; t < 12; t++)
+        for (const b3 of ['root', 'next'])
+          for (const b3dn of ['root', 'next'])
+            for (const nps of rstyle === 'free' ? ['auto', '3', '4'] : ['auto']) {
+              const s = st({ t, sc, rstyle, b3, b3dn, nps, rdir: 'both' }),
+                m = F.model(s);
+              F.startOpts(s).forEach((_, start) => {
+                s.start = start;
+                const D = F.dualRun(s, m);
+                assert.ok(D.ok, JSON.stringify(s));
+                const P = n => OPEN[n[0]] + n[1];
+                assert.deepEqual(D.down.map(P), D.up.map(P).reverse());
+                if (D.same) same++;
+              });
+            }
+  assert.ok(same > 0, 'some runs are the same notes both ways');
+});
+test('Both: a run that is the same notes both ways says so', () => {
+  // Free, three notes per string, C major from string 6 fret 8: the same notes back (the slides differ)
+  const s = dualSt({ t: 0, sc: 'maj', rstyle: 'free', nps: '3' }),
+    D = F.dualRun(s, F.model(s));
+  assert.equal(D.ok, true);
+  assert.equal(D.same, true);
+  assert.deepEqual(plain(D.down.map(n => n.slice(0, 2))), plain(D.up.map(n => n.slice(0, 2)).reverse()));
+});

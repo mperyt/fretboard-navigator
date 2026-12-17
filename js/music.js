@@ -623,12 +623,74 @@ export function runFreeDn(st, m, s0) {
   }
   return markSlides(trimTonic(st, out));
 }
-export function runPath(st, m) {
-  const opts = startOpts(st),
+// The settings of one leg: the run direction and its own strategy (st.b3 going up, st.b3dn going down; a down
+// strategy never chosen follows st.b3, as before both were kept apart).
+export function legSt(st, dir, b3dn) {
+  const b3 = dir === 'down' ? (b3dn ?? st.b3dn ?? st.b3) : st.b3;
+  return Object.assign({}, st, { rdir: dir, b3: b3 === 'next' ? 'next' : 'root' });
+}
+// One leg: up from a root on string 6 or 5, down from a root on string 1 or 2 (st.start), or from the note s0.
+export function runLeg(st, m, dir, s0) {
+  const ls = legSt(st, dir);
+  if (!s0) {
+    const opts = startOpts(ls);
     s0 = opts[Math.min(st.start, opts.length - 1)];
+  }
   if (!s0) return [];
-  if (st.rdir === 'down') return st.rstyle === 'free' ? runFreeDn(st, m, s0) : runOctDn(st, m, s0);
-  return st.rstyle === 'free' ? runFree(st, m, s0) : runOct(st, m, s0);
+  if (dir === 'down') return st.rstyle === 'free' ? runFreeDn(ls, m, s0) : runOctDn(ls, m, s0);
+  return st.rstyle === 'free' ? runFree(ls, m, s0) : runOct(ls, m, s0);
+}
+// Both directions (st.rdir 'both'): the run up from the start (the low end, st.start in the up options), then a run
+// down in its own fingering from the high note the ascent reached back to the very note it started on (same string,
+// same fret). The descent is cut there. It is only valid when its pitches are the ascent's in reverse, so the
+// turn and the end need no jump. {up, down, ok, why, same}: why 'noup' (no run), 'nojoin' (the way down does not come
+// back to the starting position); same: the descent is the ascent played backwards on the same notes.
+export function dualRun(st, m, b3dn) {
+  const s = b3dn ? Object.assign({}, st, { b3dn }) : st,
+    up = runLeg(s, m, 'up');
+  if (up.length < 2) return { up, down: [], ok: false, why: 'noup', same: false };
+  const top = up[up.length - 1],
+    raw = runLeg(s, m, 'down', [top[0], top[1]]),
+    j = raw.findIndex((n, i) => i > 0 && n[0] === up[0][0] && n[1] === up[0][1]),
+    down = j > 0 ? raw.slice(0, j + 1) : [],
+    P = n => OPEN[n[0]] + n[1],
+    ok =
+      down.length === up.length &&
+      down.every((n, i) => P(n) === P(up[up.length - 1 - i])) &&
+      down[0][0] === top[0] &&
+      down[0][1] === top[1];
+  if (!ok) return { up, down: [], ok: false, why: 'nojoin', same: false };
+  const same = down.every((n, i) => n[0] === up[up.length - 1 - i][0] && n[1] === up[up.length - 1 - i][1]);
+  return { up, down, ok, why: '', same };
+}
+// The down strategies that give a valid return for this run ('root', 'next'), the chosen one first. Pentatonic
+// octave diagonals only have two; elsewhere the strategy changes nothing and only the current one is listed.
+export function dualStrategies(st, m) {
+  const has = st.rstyle === 'oct' && m.s.idx.length === 5,
+    cur = legSt(st, 'down').b3,
+    list = has ? [cur, cur === 'next' ? 'root' : 'next'] : [cur];
+  return list.filter(k => dualRun(st, m, k).ok);
+}
+// The return to suggest when Both is chosen for the first time: among the valid ones, the one that repeats the fewest
+// inner positions of the ascent (different fingerings are the point), then the current one, then root before next.
+export function suggestReturn(st, m) {
+  const ok = dualStrategies(st, m);
+  if (!ok.length) return null;
+  const rep = k => {
+    const r = dualRun(st, m, k),
+      U = new Set(r.up.slice(1, -1).map(n => n[0] + '-' + n[1]));
+    return r.down.slice(1, -1).filter(n => U.has(n[0] + '-' + n[1])).length;
+  };
+  return ok.reduce((b, k) => (rep(k) < rep(b) ? k : b), ok[0]);
+}
+// The run played and drawn: one leg, or in Both the ascent and then the descent, the turn sounding once. A Both
+// setting with no valid return keeps the ascent alone (the page says why).
+export function runPath(st, m) {
+  if (st.rdir === 'both') {
+    const r = dualRun(st, m);
+    return r.ok ? r.up.concat(r.down.slice(1)) : r.up;
+  }
+  return runLeg(st, m, st.rdir === 'down' ? 'down' : 'up');
 }
 // CAGED shapes for Box view. Fret windows for tonic C (major, major pentatonic) and for tonic A (minor scales,
 // named after the minor tonic): the same frets as the relative major, other names. Pattern numbers follow the shape.

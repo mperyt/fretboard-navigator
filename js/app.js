@@ -78,6 +78,7 @@ export function set(p) {
   Object.assign(st, p);
   save();
   rt.picking = false;
+  rt.runnote = '';
   stop();
   if (rt.P) progStop();
   ui();
