@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 17 December 2026
+
+- #26 Diagonal run: a Both direction plays the run up, then back down in its own fingering (each way has its own chip), drawn on one neck with warm and cold lines, arrows and side-by-side lanes where the two ways share a move.
+
 ## 15 December 2026
 
 - #25 Chord chart as text keeps a short last bar: dots count beats, "A |" is one beat, and typing spaces changes nothing; cards say "1 beat".
