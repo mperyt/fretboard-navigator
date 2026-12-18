@@ -176,7 +176,10 @@ select {
   opacity: 0.8;
   margin-left: 4px;
 }
-/* Labels and Relative to: two menus beside the Note names buttons */
+/* Labels and Relative to: two menus beside the Note names buttons (Relative to is hidden with note names only) */
+#refsel[hidden] {
+  display: none;
+}
 .nnrow {
   align-items: center;
   gap: 6px 14px;

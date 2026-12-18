@@ -992,3 +992,96 @@ test('box extensions: a chord tone inside the box (C♯ of A7 on string 3 fret 6
   assert.deepEqual(F.bxOf({ ...all, view: 'prog' }), { l: 0, r: 4 });
   assert.deepEqual(F.bxOf({ ...all, view: 'one' }), { l: 0, r: 0 });
 });
+
+// ---------- Intervals: the neck's labels (Intervals, Both) ----------
+test('ivName: intervals from their spelling; F♯ from C is ♯4, G♭ from C is ♭5', () => {
+  assert.equal(F.ivName('C', 'F#'), '#4');
+  assert.equal(F.ivName('C', 'Gb'), 'b5');
+  assert.equal(F.ivName('C', 'C'), '1');
+  assert.equal(F.ivName('C', 'G#'), '#5');
+  assert.equal(F.ivName('C', 'Ab'), 'b6');
+  assert.equal(F.ivName('E', 'D'), 'b7');
+  assert.equal(F.ivName('A', 'G#'), '7');
+  assert.equal(F.ivName('F#', 'A'), 'b3');
+  assert.equal(F.ivName('G#', 'F##'), '7');
+  assert.equal(F.ivName('C', 'Bbb'), 'bb7');
+  assert.equal(F.prettyIv('bb7'), '𝄫7');
+  assert.equal(F.prettyIv('#4'), '♯4');
+});
+test('ivLabel: with no spelling, the pitch-class fallback for all 12 offsets from every reference', () => {
+  assert.deepEqual(F.IVFB, ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7']);
+  for (let t = 0; t < 12; t++) {
+    // a reference chord with no formula or spelling: only its root's name
+    const m = F.model({ t, sc: 'maj' }),
+      ref = { rname: m.names[0] };
+    for (let k = -12; k < 24; k++) {
+      const pc = (((t + k) % 12) + 12) % 12;
+      const got = F.ivLabel(pc, { deg: {}, names: m.names }, ref, null);
+      assert.equal(got, F.IVFB[((k % 12) + 12) % 12], `offset ${k} from ${t}`);
+    }
+  }
+});
+test('ivLabel: every scale and tonic, scale tonic reference: the degrees of the scale (major benchmark)', () => {
+  for (const sc of Object.keys(F.SC))
+    for (let t = 0; t < 12; t++) {
+      const m = F.model({ t, sc });
+      m.s.idx.forEach(i => {
+        const pc = (t + m.par[i]) % 12;
+        assert.equal(F.ivLabel(pc, m, null, null), F.DEGN[m.s.par][i]);
+        // from the chord on the tonic, a scale tone has the same interval as from the tonic
+        assert.equal(F.ivLabel(pc, m, m.chords[0], m.chords[0]), F.DEGN[m.s.par][i], `${sc} ${t} ${i}`);
+      });
+    }
+  const mp = F.model({ t: 9, sc: 'mpent' });
+  assert.deepEqual(
+    mp.s.idx.map(i => F.ivLabel((9 + mp.par[i]) % 12, mp, null, null)),
+    ['1', 'b3', '4', '5', 'b7'],
+  );
+});
+test('ivLabel: the Christmas Canon in A major, the fixed C in A minor, and E7 in A major', () => {
+  const m = F.model({ t: 9, sc: 'maj' }),
+    ch = (d, sc = 'maj', t = 9) => F.chipChord({ d, a: 0, q: 'tri', b: 4 }, t, sc),
+    labs = (c, ref, mm = m) => c.pcs.map(pc => F.ivLabel(pc, mm, ref, c));
+  assert.deepEqual(labs(ch(0), null), ['1', '3', '5']);
+  assert.deepEqual(labs(ch(4), null), ['5', '7', '2']);
+  assert.deepEqual(labs(ch(4), ch(4)), ['1', '3', '5']);
+  assert.deepEqual(labs(ch(5), null), ['6', '1', '3']);
+  assert.deepEqual(labs(ch(5), ch(5)), ['1', 'b3', '5']);
+  // A major pentatonic: G♯ is outside the scale, still 7 from A and 3 from E
+  const mp = F.model({ t: 9, sc: 'Mpent' });
+  assert.deepEqual(labs(ch(4), null, mp), ['5', '7', '2']);
+  assert.deepEqual(labs(ch(4), ch(4), mp), ['1', '3', '5']);
+  // C (pc 0) in A natural minor over Am F C G
+  const am = F.model({ t: 9, sc: 'min' });
+  assert.deepEqual(
+    ['Am', 'F', 'C', 'G'].map(s => F.ivLabel(0, am, F.parseChord(s), F.parseChord(s))),
+    ['b3', '5', '1', '4'],
+  );
+  assert.equal(F.ivLabel(0, am, null, null), 'b3');
+  // E7 in A major: G♯ and D are 7 and 4 from A, 3 and ♭7 from E, and both are guide tones
+  const e7 = F.parseChord('E7');
+  assert.deepEqual(
+    [8, 2].map(pc => [F.ivLabel(pc, m, null, e7), F.ivLabel(pc, m, e7, e7)]),
+    [
+      ['7', '3'],
+      ['4', 'b7'],
+    ],
+  );
+  assert.deepEqual(
+    F.guideTones(e7).map(g => g.pc),
+    [8, 2],
+  );
+  // the chord's own formula: m7♭5 has ♭5, dim7 its 𝄫7, aug ♯5, a 9th reduces to 2
+  const bm = F.parseChord('Bm7b5');
+  assert.deepEqual(
+    bm.pcs.map(pc => bm.iv[pc]),
+    ['1', 'b3', 'b5', 'b7'],
+  );
+  assert.equal(F.parseChord('Cdim7').iv[9], 'bb7');
+  assert.equal(F.parseChord('Caug').iv[8], '#5');
+  assert.equal(F.parseChord('C9').iv[2], '2');
+  // a slash chord's bass is measured from the harmonic root, never the other way round
+  const cg = F.parseChord('C/G');
+  assert.equal(F.ivLabel(7, m, cg, cg), '5');
+  assert.equal(F.ivLabel(0, m, cg, cg), '1');
+});

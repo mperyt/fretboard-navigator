@@ -33,7 +33,7 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | ↑ ↓ | Tempo faster or slower |
 | B | Box on or off (Neck map, Diagonal run) |
 | L | Loop on or off (also in Progression) |
-| D | Degrees on or off |
+| D | Labels: notes, or back to intervals (or both) |
 | 1 … 6 | Choose the string (One string) |
 | S | Pick the run start on the neck (Diagonal run); Esc cancels |
 | T | Chord tones only (Progression) |
