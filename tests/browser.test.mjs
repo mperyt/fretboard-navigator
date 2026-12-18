@@ -2586,3 +2586,124 @@ test('box handles in Progression: A7 keeps its C♯ inside the box, and resizing
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('progression: a click on a chord chip strums it, but not while playing nor on the pencil', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#bars .card[data-ci="1"]'); // E in A major: the open E chord, low string first
+  await page.waitForFunction(() => window.__notes.length >= 6);
+  assert.deepEqual(await page.evaluate(() => window.__notes), [40, 47, 52, 56, 59, 64]);
+  const times = await page.evaluate(() => window.__times);
+  assert.ok(times[5] - times[0] > 0.1 && times[5] - times[0] < 0.2, 'strummed, not all at once');
+  await page.click('#bars .card[data-ci="1"]'); // the selected chord again: it sounds again
+  assert.equal(await page.evaluate(() => window.__notes.length), 12);
+  await page.click('#bars .ced[data-ci="1"]'); // the pencil opens the editor, with no sound
+  assert.equal(await page.isVisible('#chipedit'), true);
+  assert.equal(await page.evaluate(() => window.__notes.length), 12);
+  await page.dblclick('#bars .card[data-ci="3"]'); // a double click opens the editor and strums once (C♯m)
+  const n = await page.evaluate(() => window.__notes.length);
+  assert.ok(n > 12 && n <= 18, `one strum, got ${n - 12} notes`);
+  assert.equal(await page.isVisible('#chipedit'), true);
+  // Box on: a grip inside the box still strums
+  await page.click('#boxsw');
+  await page.evaluate(() => (window.__notes.length = 0));
+  await page.click('#bars .card[data-ci="0"]');
+  assert.ok((await page.evaluate(() => window.__notes)).length >= 3);
+  // while the progression plays, a chip click does nothing (no strum over the backing)
+  await page.click('#play');
+  await page.waitForFunction(() => window.__osc.some(x => x.type === 'square'));
+  await page.evaluate(() => (window.__notes.length = 0));
+  await page.click('#bars .card[data-ci="2"]');
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.__notes.length), 0);
+  await page.click('#play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('progression: Play starts on the selected chip, then loops from the first one', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await fillChart(page, 'A | E | F#m | D');
+  assert.doesNotMatch(await page.innerText('#pstat'), /chord|accord/, 'from the first chip, nothing said');
+  await page.click('#bars .card[data-ci="2"]');
+  assert.match(await page.innerText('#pstat'), /Play starts on chord 3\./);
+  await page.click('#pcount'); // no count-in
+  await page.fill('#pbpm', '220');
+  await page.dispatchEvent('#pbpm', 'input');
+  await page.click('#play');
+  await page.waitForFunction(() => /Bar 3 of 4/.test(document.getElementById('pstat').textContent), null, {
+    timeout: 3000,
+  });
+  assert.equal(await page.getAttribute('#bars .card[data-ci="2"]', 'class'), 'card on');
+  await page.waitForFunction(() => /Bar 1 of 4/.test(document.getElementById('pstat').textContent), null, {
+    timeout: 5000,
+  });
+  await page.click('#play');
+  // Loop off: from chip 4, it plays one bar and ends
+  await page.click('#bars .card[data-ci="3"]');
+  await page.click('#loop');
+  await page.click('#play');
+  await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play', null, {
+    timeout: 3000,
+  });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('progression: share a link; opening it loads the chords and offers to save them, a bad link changes nothing', async () => {
+  const ctx = await browser.newContext();
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await page.click('#ptrans button');
+  await page.click('#ptrans [role=option][data-v="-2"]'); // G major
+  await fillChart(page, 'G | Em | C D7 | G');
+  await page.fill('#pbpm', '120');
+  await page.dispatchEvent('#pbpm', 'input');
+  await savePreset(page, 'Doo-wop « G »');
+  await page.click('#psharebtn');
+  assert.equal(await page.getAttribute('#psharebtn', 'aria-expanded'), 'true');
+  const link = await page.inputValue('#plink');
+  assert.match(link, /^http:\/\/localhost:\d+\/#p=[A-Za-z0-9_-]+$/);
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link, 'copied');
+  assert.match(await page.innerText('#pnote'), /Link copied/);
+  // another user (a fresh browser) opens it, in Neck map, with presets of their own
+  const ctx2 = await browser.newContext();
+  const { page: p2, errors: e2 } = await openPage(ctx2);
+  await p2.click('#view button[data-v=prog]');
+  await savePreset(p2, 'Doo-wop « G »'); // a preset of the same name, which must stay
+  await p2.click('#view button[data-v=map]');
+  const mine = await p2.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).presets);
+  await p2.goto(link);
+  assert.equal(await p2.getAttribute('#view button[data-v=prog]', 'aria-pressed'), 'true');
+  assert.equal(await p2.inputValue('#chart'), 'G | Em | C D7 | G');
+  assert.match(await p2.innerText('#now'), /^G /);
+  assert.equal(await p2.inputValue('#pbpm'), '120');
+  assert.match(await p2.innerText('#pnote'), /Opened a shared progression: “Doo-wop « G »”/);
+  assert.equal(await p2.isVisible('#psavebox'), true);
+  assert.equal(await p2.inputValue('#pname'), 'Doo-wop « G » (2)', 'the name does not replace their own');
+  assert.equal(await p2.evaluate(() => location.hash), '', 'the link is used once');
+  assert.deepEqual(await p2.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).presets), mine);
+  await p2.click('#psave');
+  const after = await p2.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).presets);
+  assert.equal(after.length, mine.length + 1);
+  assert.equal(after.at(-1).name, 'Doo-wop « G » (2)');
+  assert.equal(after.at(-1).bpm, 120);
+  // a broken link, in French: a message, and nothing changes
+  await pickLang(p2, 'fr');
+  const before = await p2.evaluate(() => localStorage.getItem('fretnav.v1'));
+  await p2.goto(link.replace(/#p=.*/, '#p=bm90IGEgcHJvZ3Jlc3Npb24'));
+  assert.match(await p2.innerText('#pnote'), /Ce lien ne contient pas de grille/);
+  assert.equal(await p2.inputValue('#chart'), 'G | Em | C D7 | G');
+  assert.deepEqual(
+    JSON.parse(await p2.evaluate(() => localStorage.getItem('fretnav.v1'))).presets,
+    JSON.parse(before).presets,
+  );
+  assert.deepEqual(e2, []);
+  await ctx2.close();
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

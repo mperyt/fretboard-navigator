@@ -1003,7 +1003,10 @@ test('a click on a chord chip strums one grip: the voicing shown, inside the box
   const s = { t: 9, sc: 'maj', pvoice: 'caged', pset: 0, cg: 2, view: 'prog' },
     w = F.cagedWindows(9, 'maj')[2],
     g = F.chipGrip(ch(0, 'tri'), s, w);
-  assert.ok(g.every(([, f]) => f >= w.lo - 1 && f <= w.hi + 1), `inside ${w.lo}-${w.hi}: ${fmt(g)}`);
+  assert.ok(
+    g.every(([, f]) => f >= w.lo - 1 && f <= w.hi + 1),
+    `inside ${w.lo}-${w.hi}: ${fmt(g)}`,
+  );
   // one note per string, low to high
   assert.deepEqual(
     g.map(x => x[0]),
