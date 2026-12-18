@@ -4,7 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 18 December 2026
 
-- #28 Box: edges drawn over the fret wires and a stronger fill; an extended box is named as such in the legend; Add box shows a second CAGED shape beside the first, each in its colour with a number, and marks the positions both share (same string and fret) so you can see where to move from one shape to the next; ◀ ▶ move both, and Play in Neck map plays every position of both.
+- #28 Box: Add box shows a second CAGED shape beside the first, each in its colour with a numbered ear you can drag to another shape, and marks the positions both share (same string and fret); ◀ ▶ move both, Play in Neck map plays every position of both; box edges show over the fret wires; the box extensions (handles under the neck) are gone.
 
 ## 17 December 2026
 

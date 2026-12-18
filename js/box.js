@@ -1,20 +1,6 @@
 // Neckster: the Box toggle (the key's CAGED shape over the neck) and the ◀ shape ▶ navigation in the toolbar.
-// Also the box's extensions (each view's own, BXK / bxOf in music.js): the handles under the neck and the − / + pop-up.
-import {
-  model,
-  boxIdx,
-  boxAllowed,
-  boxFit,
-  boxSel,
-  bxOf,
-  BXK,
-  FMAX,
-  cagedWindows,
-  boxPair,
-  boxShown,
-  pairJ,
-  pairFix,
-} from './music.js';
+// With two boxes (Add box), the numbered ears above the neck: drag one (or focus it and use ← →) to move that box.
+import { model, boxIdx, boxAllowed, boxFit, cagedWindows, boxPair, boxShown, pairJ, pairFix } from './music.js';
 import { $, esc, menu } from './ui-kit.js';
 import { st, rt, save } from './state.js';
 import { L } from './i18n.js';
@@ -58,7 +44,8 @@ export function boxUi(m) {
     ci = P.i,
     ok = boxAllowed(st, m);
   $('cgname').textContent = L('cgname', { s: L('cg_' + cw.shape), p: cw.pat });
-  extUi(m);
+  $('cgfrets').textContent = L('cgfrets', { a: cw.lo, b: cw.hi });
+  $('cgshort').textContent = L('cgshort', { s: L('cg_' + cw.shape), a: cw.lo, b: cw.hi });
   $('cglab').dataset.tip = L(st.view === 'run' ? 't_cg_run' : 't_cg');
   $('cglab').hidden = two;
   $('cgpair').hidden = !two;
@@ -180,257 +167,156 @@ function navBox(d) {
 $('cgprev').onclick = () => navBox(-1);
 $('cgnext').onclick = () => navBox(1);
 
-// ---------- The box's extensions ----------
-// The counts shown: the ones being dragged (rt.bxp, not saved yet), else the saved ones.
-export const bxNow = () => rt.bxp || bxOf(st);
-// The shape shown alone now (in Diagonal run, the run's fit when two boxes kept do not both fit the run).
-const winNow = (m = model(st)) => cagedWindows(st.t, st.sc)[boxPair(st, m).i];
-// The box shown now, with its extensions (see boxSel).
-export const selNow = (m = model(st)) => boxSel(st, m, winNow(m), bxNow().l, bxNow().r);
-// Where the outline's edges are, in the neck's SVG units (as drawNeck draws them).
+// ---------- The ears: moving one of two boxes ----------
+// Each box has a numbered ear on its upper edge: the lower box's at its left end, the higher box's at its right end.
+// Dragging an ear moves that box to another shape, as picking it in the menu would; the boxes never cross (the lower
+// one goes from the lowest shape up to just below the other, the higher one from just above the other to the
+// highest; in Diagonal run, only shapes along the run). ← → step one shape, Home End go to the ends, Esc leaves.
+// Where the ears sit, in the neck's SVG units (as drawNeck draws it).
 const NUT = 70,
   FW = 52,
   VW = 1240;
 const xLeft = f => (f === 0 ? NUT - 46 : NUT + (f - 1) * FW),
-  xRight = f => NUT + f * FW;
-const edges = b => {
-  const B = b.bands.filter(Boolean);
-  return [Math.min(...B.map(x => xLeft(x[0]))), Math.max(...B.map(x => xRight(x[1])))];
-};
-// The fret range and the counters in the toolbar (also while dragging).
-function extUi(m) {
-  // two boxes: each is its shape alone, the extensions wait (kept) until one box is left
-  if (boxPair(st, m).j != null) {
-    $('cgext').hidden = true;
-    return;
-  }
-  const cw = winNow(),
-    b = selNow(m),
-    n = bxNow(),
-    lim = n.l > b.L || n.r > b.R;
-  $('cgfrets').textContent = L('cgfrets', { a: b.lo, b: b.hi });
-  $('cgshort').textContent = L('cgshort', { s: L('cg_' + cw.shape), a: b.lo, b: b.hi });
-  const ext = $('cgext');
-  ext.hidden = false; // shown whenever the box is on: the way back to the shape alone is always in sight
-  const w = L('bx_ext', { l: b.L, r: b.R }),
-    sh = L('bx_extshort', { l: b.L, r: b.R });
-  $('cgextw').textContent = lim ? L('bx_lim', { t: w }) : w;
-  $('cgexts').textContent = lim ? L('bx_lim', { t: sh }) : sh;
-  ext.classList.toggle('lim', lim);
-  ext.classList.toggle('zero', !n.l && !n.r);
-  ext.dataset.tip = L('t_bx_ext') + (lim ? ' ' + L('t_bx_lim', { l: b.maxL, r: b.maxR }) : '');
+  xRight = f => NUT + f * FW,
+  pc = x => (x / VW) * 100 + '%';
+// The pair shown: the one being dragged (rt.pairp, not saved yet), else the saved one.
+const pairNow = m => boxPair(rt.pairp ? { ...st, ...rt.pairp } : st, m);
+// The shapes ear n (1: the first box, 2: the second) can take, lowest first, and where its ear would sit for each.
+function earStops(P, ok, W, n) {
+  const me = n === 1 ? P.i : P.j,
+    other = n === 1 ? P.j : P.i,
+    low = me < other,
+    ks = ok.filter(k => (low ? k < other : k > other));
+  return { low, ks, xs: ks.map(k => (low ? xLeft(W[k].lo) : xRight(W[k].hi))) };
 }
-const vt = (k, f, side) =>
-  L(side === 'l' ? 'bx_from' : 'bx_thru', {
-    v: k === 0 ? L('bx_vt0') : k === 1 ? L('bx_vt1') : L('bx_vtn', { n: k }),
-    f,
-  });
-// The handles under the neck: one at each outer edge of the box, on a thin line. Called after every drawing.
-export function railUi() {
-  const rail = $('bxrail'),
-    on = boxOn(st) && !rt.picking && boxPair(st, model(st)).j == null;
-  rail.hidden = !on;
-  if (!on) {
-    $('bxpop').hidden = true;
-    return;
+// The pair with box n on shape k (the other box stays where it is).
+const pairAt = (P, n, k) => (n === 1 ? { cg: k, cgd: P.j - k } : { cg: P.i, cgd: k - P.i });
+// The ears, called after every drawing.
+export function earsUi() {
+  const box = $('bxears'),
+    m = model(st),
+    P = pairNow(m),
+    on = boxOn(st) && !rt.picking && P.j != null;
+  box.hidden = !on;
+  if (!on) return;
+  const W = cagedWindows(st.t, st.sc),
+    ok = boxAllowed(st, m);
+  for (const n of [1, 2]) {
+    const e = $('bxe' + n),
+      i = n === 1 ? P.i : P.j,
+      w = W[i],
+      S = earStops(P, ok, W, n);
+    e.style.left = pc(S.low ? xLeft(w.lo) : xRight(w.hi));
+    e.classList.toggle('low', S.low);
+    e.dataset.shape = w.shape;
+    e.querySelector('b').textContent = n;
+    e.setAttribute('aria-label', L('bx_ear', { n }));
+    e.setAttribute('aria-valuemin', '1');
+    e.setAttribute('aria-valuemax', String(S.ks.length));
+    e.setAttribute('aria-valuenow', String(S.ks.indexOf(i) + 1));
+    e.setAttribute('aria-valuetext', L('bx_one', { s: L('cg_' + w.shape), a: w.lo, b: w.hi }));
+    e.dataset.tip = L('t_bx_ear');
   }
-  const b = selNow(),
-    [x1, x2] = edges(b),
-    pc = x => (x / VW) * 100 + '%',
-    sh = winNow().shape;
-  rail.dataset.shape = sh;
-  $('bxline').style.left = pc(x1);
-  $('bxline').style.width = ((x2 - x1) / VW) * 100 + '%';
-  for (const [id, side, x, k, max, f] of [
-    ['bxgl', 'l', x1, b.L, b.maxL, b.lo],
-    ['bxgr', 'r', x2, b.R, b.maxR, b.hi],
-  ]) {
-    const g = $(id);
-    g.style.left = pc(x);
-    g.setAttribute('aria-label', L(side === 'l' ? 'bx_left' : 'bx_right'));
-    g.setAttribute('aria-valuemin', '0');
-    g.setAttribute('aria-valuemax', String(max));
-    g.setAttribute('aria-valuenow', String(k));
-    g.setAttribute('aria-valuetext', vt(k, f, side));
-    g.dataset.tip = L('t_bx_grip');
-  }
-  const pop = $('bxpop');
-  if (!pop.hidden) {
-    const side = pop.dataset.side,
-      k = side === 'l' ? b.L : b.R;
-    pop.style.left = pc(side === 'l' ? x1 : x2);
-    pop.classList.toggle('left', side === 'r');
-    $('bxminus').disabled = k <= 0;
-    $('bxplus').disabled = k >= (side === 'l' ? b.maxL : b.maxR);
-  }
-  $('bxminus').setAttribute('aria-label', L('bx_less'));
-  $('bxplus').setAttribute('aria-label', L('bx_more'));
 }
-// Redraws what the extensions change, without stopping what plays: the toolbar label, the legend, the neck.
+// Redraws what a new pair changes, without stopping what plays: the toolbar, the legend, the neck.
 function refresh() {
   const m = model(st);
   toolbar(boxUi(m));
   legend(m, m.s.idx.length === 7);
   draw();
 }
-// Saves new counts. In Neck map with the box on, Play plays the box: a new box stops it (set), so the next Play
-// plays the new one. Elsewhere the box is only shown: playback goes on.
-function commit(l, r) {
-  rt.bxp = null;
-  const k = BXK[st.view];
-  if (!k) return refresh();
-  if (l === st[k[0]] && r === st[k[1]]) return refresh();
-  const p = { [k[0]]: l, [k[1]]: r, bxhint: true };
-  if (st.view === 'map') return set(p);
-  Object.assign(st, p);
-  save();
-  refresh();
-}
-// One side moved by d steps (or to v), from the count in use (a count clipped here starts from what shows).
-function step(side, d, v) {
-  const b = selNow(),
-    max = side === 'l' ? b.maxL : b.maxR,
-    k = Math.max(0, Math.min(max, v ?? (side === 'l' ? b.L : b.R) + d));
-  const s = bxOf(st);
-  commit(side === 'l' ? k : s.l, side === 'r' ? k : s.r);
-}
-// Both sides back to the shape alone: a double-click on either handle.
-export function resetBox() {
-  $('bxpop').hidden = true;
-  commit(0, 0);
-}
-$('bxminus').onclick = () => step($('bxpop').dataset.side, -1);
-$('bxplus').onclick = () => step($('bxpop').dataset.side, 1);
-function togglePop(side) {
-  const pop = $('bxpop');
-  pop.hidden = !pop.hidden && pop.dataset.side === side;
-  pop.dataset.side = side;
-  railUi();
-}
-document.addEventListener('pointerdown', e => {
-  const pop = $('bxpop');
-  if (!pop.hidden && !e.target.closest('#bxpop, .bxgrip')) pop.hidden = true;
-});
-// Dragging a handle: the box follows, snapped to whole steps, and is saved once, on release. Esc, a cancelled
-// pointer or a lost capture before release put back the box as it was.
 let drag = null;
+// A drag that ends without release (Esc, a cancelled pointer, a lost capture, any set()): the boxes go back.
 export function cancelDrag() {
-  if (!drag) return;
+  if (!drag && !rt.pairp) return;
   drag = null;
-  rt.bxp = null;
-  refresh();
+  rt.pairp = null;
+  draw();
 }
-// Where the handle sits for each count of its side (the other side kept): equal places are spread out a little,
-// outwards, so every step can be reached by dragging.
-function stops(side, other) {
+// Box n of the pair to shape k: saved (pairSet; in Neck map Play stops, as Play plays the boxes).
+function earTo(n, k) {
   const m = model(st),
-    w = winNow(),
-    max = side === 'l' ? boxSel(st, m, w, 0, 0).maxL : boxSel(st, m, w, 0, 0).maxR,
-    xs = [];
-  for (let k = 0; k <= max; k++) {
-    const e = edges(boxSel(st, m, w, side === 'l' ? k : other, side === 'r' ? k : other));
-    xs.push(side === 'l' ? e[0] : e[1]);
-  }
-  for (let i = 1; i < xs.length; i++)
-    if (side === 'l' ? xs[i] > xs[i - 1] - 12 : xs[i] < xs[i - 1] + 12) xs[i] = xs[i - 1] + (side === 'l' ? -12 : 12);
-  return xs;
+    P = boxPair(st, m),
+    cur = n === 1 ? P.i : P.j;
+  if (P.j == null || k == null || k === cur) return;
+  pairSet(pairAt(P, n, k));
 }
 const svgX = cx => {
   const r = $('neck').getBoundingClientRect();
   return ((cx - r.left) / r.width) * VW;
 };
-for (const [id, side] of [
-  ['bxgl', 'l'],
-  ['bxgr', 'r'],
-]) {
-  const g = $(id);
-  g.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || drag) return;
-    e.preventDefault();
-    const b = selNow();
-    rt.bxp = { l: b.L, r: b.R };
-    drag = { id: e.pointerId, side, x0: e.clientX, moved: false, from: { ...rt.bxp } };
-    drag.xs = stops(side, side === 'l' ? b.R : b.L);
+for (const n of [1, 2]) {
+  const e = $('bxe' + n);
+  e.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || drag) return;
+    ev.preventDefault();
+    const m = model(st),
+      P = boxPair(st, m);
+    if (P.j == null) return;
+    drag = {
+      id: ev.pointerId,
+      n,
+      x0: ev.clientX,
+      moved: false,
+      P,
+      ...earStops(P, boxAllowed(st, m), cagedWindows(st.t, st.sc), n),
+    };
     try {
-      g.setPointerCapture(e.pointerId);
+      e.setPointerCapture(ev.pointerId);
     } catch (err) {}
-    g.focus({ preventScroll: true });
+    e.focus({ preventScroll: true });
   });
-  g.addEventListener('pointermove', e => {
-    if (!drag || drag.id !== e.pointerId) return;
-    if (Math.abs(e.clientX - drag.x0) > 4) drag.moved = true;
+  e.addEventListener('pointermove', ev => {
+    if (!drag || drag.id !== ev.pointerId) return;
+    if (Math.abs(ev.clientX - drag.x0) > 4) drag.moved = true;
     if (!drag.moved) return;
     // on a narrow screen the neck scrolls: near an edge of the window onto it, scroll it along
     const wrap = document.querySelector('.neckwrap'),
       wr = wrap.getBoundingClientRect();
     if (wrap.scrollWidth > wrap.clientWidth) {
-      if (e.clientX < wr.left + 32) wrap.scrollLeft -= 16;
-      else if (e.clientX > wr.right - 32) wrap.scrollLeft += 16;
+      if (ev.clientX < wr.left + 32) wrap.scrollLeft -= 16;
+      else if (ev.clientX > wr.right - 32) wrap.scrollLeft += 16;
     }
-    const x = svgX(e.clientX),
-      cur = rt.bxp[side];
-    let best = cur;
+    const x = svgX(ev.clientX);
+    let best = 0;
     drag.xs.forEach((p, k) => {
-      if (Math.abs(x - p) + 6 < Math.abs(x - drag.xs[best])) best = k;
+      if (Math.abs(x - p) < Math.abs(x - drag.xs[best])) best = k;
     });
-    if (best !== cur) {
-      rt.bxp = { ...rt.bxp, [side]: best };
-      const m = model(st);
-      extUi(m);
-      legend(m, m.s.idx.length === 7);
+    const p = pairAt(drag.P, n, drag.ks[best]);
+    if (!rt.pairp || rt.pairp.cg !== p.cg || rt.pairp.cgd !== p.cgd) {
+      rt.pairp = p;
       draw();
     }
   });
-  g.addEventListener('pointerup', e => {
-    if (!drag || drag.id !== e.pointerId) return;
-    const d = drag;
+  e.addEventListener('pointerup', ev => {
+    if (!drag || drag.id !== ev.pointerId) return;
+    const p = rt.pairp;
     drag = null;
-    if (!d.moved) {
-      rt.bxp = null;
-      togglePop(side);
-      return;
-    }
-    // only the side dragged is saved; an unchanged side keeps its count (even one clipped here)
-    const v = rt.bxp[side];
-    const s = bxOf(st);
-    if (v === d.from[side]) return commit(s.l, s.r);
-    commit(side === 'l' ? v : s.l, side === 'r' ? v : s.r);
+    rt.pairp = null;
+    if (p && (p.cg !== st.cg || p.cgd !== st.cgd)) pairSet(p);
+    else draw();
   });
-  g.addEventListener('pointercancel', cancelDrag);
-  g.addEventListener('lostpointercapture', cancelDrag);
-  g.addEventListener('click', e => e.preventDefault());
-  g.addEventListener('dblclick', e => {
-    e.preventDefault();
-    resetBox();
-  });
-  // The handle as a slider: ← → move this edge on the neck (so ← widens the left one), ↑ ↓ widen and narrow,
-  // Home and End push this edge as far as it goes toward the nut and toward the bridge (Maciej, 17 Dec): on the left
-  // handle Home widens it to the nut and End takes it back to the shape, on the right handle the other way round
-  // (on a Mac laptop fn ← and fn →, which the browser reports as Home and End; ⌘ ← and ⌘ → do the same);
-  // Enter or Space open − and +; Esc closes them, or else leaves the handle
-  // (← → then move the shape again).
-  g.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.altKey) return;
-    const out = side === 'l' ? 'ArrowLeft' : 'ArrowRight',
-      inw = side === 'l' ? 'ArrowRight' : 'ArrowLeft',
-      k = e.key;
-    const far =
-      k === 'Home' || (e.metaKey && k === 'ArrowLeft')
-        ? 'ArrowLeft'
-        : k === 'End' || (e.metaKey && k === 'ArrowRight')
-          ? 'ArrowRight'
-          : null;
-    if (far) step(side, 0, far === out ? FMAX + 1 : 0);
-    else if (e.metaKey) return;
-    else if (k === 'Escape') {
+  e.addEventListener('pointercancel', cancelDrag);
+  e.addEventListener('lostpointercapture', () => drag && cancelDrag());
+  // The ear as a slider: ← → move this box one shape along the neck, Home and End to the farthest it can go toward
+  // the nut and toward the bridge; Esc leaves the ear (← → then move both boxes again).
+  e.addEventListener('keydown', ev => {
+    if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    const m = model(st),
+      P = boxPair(st, m);
+    if (P.j == null) return;
+    const S = earStops(P, boxAllowed(st, m), cagedWindows(st.t, st.sc), n),
+      at = S.ks.indexOf(n === 1 ? P.i : P.j),
+      k = ev.key;
+    if (k === 'Escape') {
       if (drag) cancelDrag();
-      else if (!$('bxpop').hidden) $('bxpop').hidden = true;
-      // nothing to close: the handle lets go of the focus, so ← → move the shape again
-      else g.blur();
-    } else if (k === out || k === 'ArrowUp' || k === 'PageUp') step(side, 1);
-    else if (k === inw || k === 'ArrowDown' || k === 'PageDown') step(side, -1);
-    else if (k === 'Enter' || k === ' ') togglePop(side);
+      else e.blur();
+    } else if (k === 'ArrowLeft' || k === 'ArrowDown') earTo(n, S.ks[at - 1]);
+    else if (k === 'ArrowRight' || k === 'ArrowUp') earTo(n, S.ks[at + 1]);
+    else if (k === 'Home') earTo(n, S.ks[0]);
+    else if (k === 'End') earTo(n, S.ks[S.ks.length - 1]);
     else return;
-    e.preventDefault();
+    ev.preventDefault();
+    if (k !== 'Escape' && document.activeElement !== e) e.focus({ preventScroll: true });
   });
 }

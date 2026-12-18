@@ -12,9 +12,7 @@ import {
   cagedWindows,
   boxNotes,
   boxSel,
-  bxOf,
   boxPair,
-  boxShown,
   dualSel,
   tonesInBox,
   guideTones,
@@ -55,14 +53,13 @@ export function drawNeck(st) {
     sy = s => Y0 + s * SP;
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
-  // With its extensions (this view's, bxOf, or the counts being dragged): BX, from boxSel. BW is the shape's window.
-  // Two boxes (Add box): BW2 is the second shape's window, BX from dualSel (each shape alone, no extensions); SH: the
-  // positions in both (same string and fret).
+  // BW is the shape's window, BX from boxSel. Two boxes (Add box): BW2 is the second shape's window, BX from dualSel;
+  // SH: the positions in both (same string and fret).
   const BP = boxOn(st) ? boxPair(st, m) : null,
     WINS = cagedWindows(st.t, st.sc),
     BW = BP ? WINS[BP.i] : null,
     BW2 = BP && BP.j != null ? WINS[BP.j] : null,
-    BX = BW2 ? dualSel(st, m, BW, BW2) : BW ? boxSel(st, m, BW, (rt.bxp || bxOf(st)).l, (rt.bxp || bxOf(st)).r) : null,
+    BX = BW2 ? dualSel(st, m, BW, BW2) : BW ? boxSel(st, m, BW) : null,
     inBox = new Set(BX ? BX.notes.map(([s, f]) => s + '-' + f) : []),
     SH = BW2 ? new Set(BX.shared.map(([s, f]) => s + '-' + f)) : null;
   // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
@@ -96,12 +93,10 @@ export function drawNeck(st) {
     return pts;
   };
   const ptsStr = pts => pts.map(p => p.join(',')).join(' ');
-  let baseEdge = '',
-    boxLine = '';
+  let boxLine = '';
   if (BW2) {
-    // Two boxes: each shape's own outline in its colour (solid; dashes are for an extended box's edge), lightly filled,
-    // so the positions they share show both fills. A small numbered tab on each outline's upper edge tells them apart
-    // without colour: the first at its left end, the second at its right end.
+    // Two boxes: each shape's own outline in its colour, lightly filled, so the positions they share show both fills.
+    // Their numbered ears (above the neck, js/box.js) tell them apart without colour.
     const op = st.view === 'run' && st.rdir === 'both' ? 0.1 : 0.24;
     [
       [BX.a, BW, 1],
@@ -113,31 +108,16 @@ export function drawNeck(st) {
       h += `<polygon id="${n === 1 ? 'boxshape' : 'boxshape2'}" class="boxpair" data-role="${n}" data-shape="${w.shape}" points="${pts}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
       // the outline again over the fret wires, as its sides lie on them (else only the top and bottom show)
       boxLine += `<polygon class="boxline" data-role="${n}" points="${pts}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="miter" style="pointer-events:none"/>`;
-      const s0 = b.bands.findIndex(Boolean),
-        x =
-          n === 1
-            ? (b.bands[s0][0] === 0 ? NUT - 46 : NUT + (b.bands[s0][0] - 1) * FW) + 2
-            : NUT + b.bands[s0][1] * FW - 18;
-      baseEdge += `<g class="boxtab" data-role="${n}" style="pointer-events:none"><rect x="${x}" y="${sy(s0) - SP / 2 - 14}" width="16" height="14" rx="3" fill="${col}"/><text x="${x + 8}" y="${sy(s0) - SP / 2 - 3}" font-size="11" font-weight="700" text-anchor="middle" fill="#1b1b1b">${n}</text></g>`;
     });
   } else if (BW) {
-    // The box: one solid outline around the shape and its extensions. When it is extended, the extensions are
-    // filled more lightly than the shape itself (#boxbase), whose edge shows as a quiet dashed line (not in Diagonal
-    // run, where dashes mean slides: there only the fill tells them apart).
+    // The box: one solid outline around the shape.
     const pts = ptsStr(bandPts(BX.bands)),
       col = SHAPECOL[BW.shape],
-      op = st.view === 'run' && st.rdir === 'both' ? 0.06 : 0.24,
-      ext = BX.L || BX.R;
+      op = st.view === 'run' && st.rdir === 'both' ? '.06' : '.24';
     if (pts) {
-      h += `<polygon id="boxshape" points="${pts}" fill="${col}" fill-opacity="${ext ? +(op * 0.25).toFixed(3) : op === 0.06 ? '.06' : '.24'}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
+      h += `<polygon id="boxshape" points="${pts}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
       // the outline again over the fret wires, as its sides lie on them (else only the top and bottom show)
       boxLine = `<polygon class="boxline" points="${pts}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="miter" style="pointer-events:none"/>`;
-      if (ext)
-        h += `<polygon id="boxbase" points="${ptsStr(notePts(BX.base))}" fill="${col}" fill-opacity="${+(op * 0.85).toFixed(3)}"/>`;
-      // the shape's own edge, dashed, over the frets (its edges lie on fret wires)
-      // (in Diagonal run, where dashes mean slides, a thin solid line instead)
-      if (ext)
-        baseEdge = `<polygon id="boxedge" points="${ptsStr(notePts(BX.base))}" fill="none" stroke="${col}" stroke-opacity=".8" stroke-width="1.5"${st.view === 'run' ? '' : ' stroke-dasharray="5 4"'}/>`;
     }
   }
   let boxAll = '';
@@ -190,7 +170,7 @@ export function drawNeck(st) {
   );
   for (let f = 0; f <= FMAX; f++)
     h += `<text x="${fx(f)}" y="${Y0 + 5 * SP + 40}" font-size="13" text-anchor="middle" fill="var(--mute)" font-weight="${[3, 5, 7, 9, 12, 15, 17, 19, 21].includes(f) ? 600 : 400}">${f}</text>`;
-  h += boxAll + boxLine + baseEdge;
+  h += boxAll + boxLine;
   const RP = st.view === 'run' ? runPath(st, m) : [],
     onP = new Set(RP.map(n => n[0] + '-' + n[1]));
   // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.
@@ -459,13 +439,8 @@ export function legend(m, seven) {
       );
       lh += `<span class="legshared" data-tip="${esc(L('t_bx_shared'))}"><svg class="larr" width="34" height="16" viewBox="0 0 34 16" aria-hidden="true">${n ? `<rect x="5" y="1" width="3" height="14" rx="1" fill="${cl}" stroke="#ffffff" stroke-width=".8"/><circle cx="17" cy="8" r="6" fill="var(--mute)"/><rect x="26" y="1" width="3" height="14" rx="1" fill="${cr}" stroke="#ffffff" stroke-width=".8"/>` : `<circle cx="17" cy="8" r="6" fill="none" stroke="var(--mute)" stroke-width="1.5"/>`}</svg>${esc(n ? L('bx_shared', { n }) : L('bx_noshared'))}</span>`;
     } else {
-      const k = W[P.i].shape,
-        b = boxShown(st, m, rt.bxp && rt.bxp.l, rt.bxp && rt.bxp.r);
-      // an extended box is no longer the shape: the legend names the shape (its frets) and the whole box apart
-      if (b.L || b.R)
-        lh += `<span class="legbox">${sw(k)}${esc(L('bx_one', { s: L('cg_' + k), a: W[P.i].lo, b: W[P.i].hi }))}</span><span class="legext"><span class="lbox ext" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}10"></span>${esc(L('bx_legext', { a: b.lo, b: b.hi }))}</span>`;
-      else lh += `<span class="legbox">${sw(k)}${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`;
-      lh += `${st.bxhint ? '' : `<span class="bxhint">${esc(L('bx_hint'))}</span>`}`;
+      const k = W[P.i].shape;
+      lh += `<span class="legbox">${sw(k)}${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`;
       if (P.fell) lh += `<span class="dualmsg" role="status">${esc(L('bx_fell'))}</span>`;
     }
   }

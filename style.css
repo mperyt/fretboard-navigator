@@ -369,20 +369,6 @@ input[type='range'] {
 #cgshort {
   display: none;
 }
-/* the box's extensions: counters (Left +1 · Right +2), shown whenever the box is on */
-.cgext {
-  padding: 0 8px;
-  font-size: 13px;
-  color: var(--mute);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.cgext.lim {
-  color: var(--ink);
-}
-#cgexts {
-  display: none;
-}
 /* two boxes (Add box): the two labels between ◀ and ▶, each with its shape's colour and number (as the tabs on the
    neck) and its remove button; the second is a menu chip to change it */
 .cgpair {
@@ -507,12 +493,6 @@ input[type='range'] {
   #cgshort {
     display: block;
   }
-  #cgextw {
-    display: none;
-  }
-  #cgexts {
-    display: inline;
-  }
   .cgbox .cgl {
     display: none;
   }
@@ -547,10 +527,6 @@ input[type='range'] {
 }
 /* phone width: the groups dissolve and the controls flow over two or three lines, without dividers */
 @media (max-width: 500px) {
-  /* no room for the box's counters until the box is extended */
-  .cgext.zero {
-    display: none;
-  }
   .tb {
     gap: 4px 2px;
   }
@@ -569,8 +545,14 @@ input[type='range'] {
     gap: 2px;
   }
   .cgbox {
-    gap: 2px;
+    gap: 0;
     padding-left: 4px;
+  }
+  .tb-btn.cgx {
+    width: 28px;
+  }
+  .cgbox .mk-mbtn {
+    padding: 0 0 0 8px;
   }
   .tb-tempo input[type='range'] {
     width: 80px;
@@ -805,85 +787,68 @@ kbd {
   position: relative;
   min-width: 900px;
 }
-.bxrail {
-  position: relative;
-  height: 44px;
-  margin-top: -10px;
-  --bx: #ff7a45;
-}
-.bxrail[data-shape='C'] {
-  --bx: #4fb3ff;
-}
-.bxrail[data-shape='A'] {
-  --bx: #4cc38a;
-}
-.bxrail[data-shape='G'] {
-  --bx: #f5b83d;
-}
-.bxrail[data-shape='D'] {
-  --bx: #b48cff;
-}
-.bxline {
+.bxears {
   position: absolute;
-  top: 21px;
-  height: 2px;
-  background: var(--bx);
-  opacity: 0.7;
+  inset: 0 0 auto 0;
+  height: 0;
 }
-.bxgrip {
+/* two boxes: each box's numbered ear on its upper edge (the lower box's at its left end, the higher box's at its
+   right end), a slider: drag it, or ← → when focused, to move that box */
+.bxear {
+  --bx: #ff7a45;
   position: absolute;
   top: 0;
   width: 44px;
-  height: 44px;
-  margin-left: -22px;
+  height: 30px;
+  margin-left: -4px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-left: 4px;
   cursor: ew-resize;
   touch-action: none;
-  border-radius: 22px;
   outline: none;
+  z-index: 2;
 }
-.bxgrip span {
-  width: 26px;
-  height: 16px;
-  border-radius: 8px;
-  background:
-    repeating-linear-gradient(90deg, #3a2217 0 1.5px, transparent 1.5px 3.5px) 50% / 8.5px 8px no-repeat,
-    var(--bx);
+.bxear:not(.low) {
+  margin-left: -40px;
+  justify-content: flex-end;
+  padding: 0 4px 0 0;
+}
+.bxear[data-shape='C'] {
+  --bx: #4fb3ff;
+}
+.bxear[data-shape='A'] {
+  --bx: #4cc38a;
+}
+.bxear[data-shape='G'] {
+  --bx: #f5b83d;
+}
+.bxear[data-shape='D'] {
+  --bx: #b48cff;
+}
+.bxear b {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 18px;
+  border-radius: 4px 4px 0 0;
+  background: var(--bx);
+  color: #1b1b1b;
+  font-size: 12px;
+  font-weight: 700;
   box-shadow: 0 1px 2px #0006;
 }
-.bxgrip:hover span {
+.bxear:hover b {
   transform: scale(1.12);
 }
-/* focus: the pill itself grows and gets a thin ring, inside the handle's area (the neck's scroll box clips
-   anything drawn outside it) */
-.bxgrip:focus-visible span {
-  transform: scale(1.15);
+.bxear:focus-visible b {
   box-shadow:
     0 0 0 2px var(--bg),
     0 0 0 3.5px var(--ink);
 }
-.bxpop {
-  position: absolute;
-  top: 0;
-  display: flex;
-  gap: 2px;
-  margin-left: 24px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  z-index: 3;
-}
-.bxrail[hidden],
-.bxpop[hidden] {
+.bxears[hidden] {
   display: none;
-}
-.bxpop.left {
-  transform: translateX(calc(-100% - 48px));
-}
-.bxpop button {
-  font-size: 20px;
 }
 .legend {
   display: flex;

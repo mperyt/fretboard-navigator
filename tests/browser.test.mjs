@@ -2298,316 +2298,21 @@ const boxPage = async (ctx, extra = {}) => {
   await page.reload();
   return { page, errors };
 };
-// Drags a handle so that it ends over fret line f (the right edge of fret f; for the left handle, the left edge of
-// fret f + 1). Esc before release when cancel is set.
-const dragGrip = async (page, id, f, cancel) => {
-  const g = await page.locator(id).boundingBox(),
-    n = await page.locator('#neck').boundingBox(),
-    x = n.x + ((70 + f * 52) / 1240) * n.width;
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(x, g.y + g.height / 2, { steps: 8 });
-  if (cancel) await page.keyboard.press('Escape');
-  await page.mouse.up();
-};
-const OPN = [64, 59, 55, 50, 45, 40];
-
-test('box handles: dragging the right one adds a scale note per string; Play and export use the wider box', async () => {
-  const ctx = await browser.newContext({ acceptDownloads: true });
-  const { page, errors } = await boxPage(ctx);
-  assert.equal(await page.isVisible('#bxgl'), true);
-  assert.equal(await page.isVisible('#bxgr'), true);
-  assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +0', 'the counters show whenever the box is on');
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
-  assert.match(await page.innerText('#legend'), /Drag the handles/);
-  // drag the right handle to fret 10: Right +1 (the reference table)
-  await dragGrip(page, '#bxgr', 10);
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10');
-  assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +1');
-  assert.equal((await saved(page)).mbxr, 1);
-  assert.doesNotMatch(await page.innerText('#legend'), /Drag the handles/, 'the hint goes after the first use');
-  const want = '5,8,10|5,8,10|5,7,9|5,7,10|5,7,10|5,8,10'
-    .split('|')
-    .flatMap((x, s) => x.split(',').map(f => s + '-' + f));
-  assert.deepEqual(await brightNotes(page), want.sort());
-  assert.equal(await page.locator('#boxbase').count(), 1, 'the shape itself is still drawn inside');
-  assert.equal(await page.locator('#boxedge').count(), 1);
-  // Play: every pitch of the box once, low to high; the export holds the same notes
-  await page.click('#dir button[data-v=up]');
-  const seq = await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('fretnav.v1'));
-    return window.__fn.seqFor(s, window.__fn.model(s));
-  });
-  const pitches = new Set(want.map(k => OPN[+k.split('-')[0]] + +k.split('-')[1]));
-  assert.equal(seq.length, pitches.size);
-  await page.click('#play');
-  await page.waitForFunction(k => window.__notes.length >= k, seq.length);
-  await page.click('#play');
-  assert.deepEqual(
-    (await page.evaluate(() => window.__notes)).slice(0, seq.length),
-    seq.map(n => OPN[n[0]] + n[1]),
-  );
-  const f = await download(page, () => page.click('#export'));
-  assert.deepEqual(
-    tabNotes(f.xml),
-    seq.map(n => n[0] + 1 + '-' + n[1]),
-  );
-  // dragging back to fret 8 gives back the shape alone
-  await dragGrip(page, '#bxgr', 8);
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
-  assert.equal(await page.locator('#boxbase').count(), 0);
-  assert.equal((await saved(page)).mbxr, 0);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('box handles: Esc during a drag puts the box back; a click on a note still plays it', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await boxPage(ctx);
-  const before = await page.innerHTML('#neck');
-  await dragGrip(page, '#bxgl', 1, true);
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
-  assert.equal((await saved(page)).mbxl ?? 0, 0, 'nothing saved');
-  assert.equal(await page.innerHTML('#neck'), before);
-  // a note under the box is still a note to hear
-  await page.click('#neck g[data-s="0"][data-f="5"]');
-  assert.equal(await page.evaluate(() => window.__osc.length > 0), true);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('box handles: keyboard (also ⌘ arrows), tap for − and +, double-click to reset', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await boxPage(ctx);
-  const name = await page.innerText('#cgname');
-  await page.focus('#bxgr');
-  await page.keyboard.press('ArrowRight');
-  assert.equal((await saved(page)).mbxr, 1);
-  assert.equal(await page.innerText('#cgname'), name, 'the arrow on a handle does not change the shape');
-  assert.equal(await page.getAttribute('#bxgr', 'aria-valuenow'), '1');
-  assert.equal(await page.getAttribute('#bxgr', 'aria-valuetext'), 'one extra scale note per string, through fret 10');
-  assert.equal(await page.getAttribute('#bxgr', 'aria-label'), 'Right extension');
-  await page.keyboard.press('ArrowLeft');
-  assert.equal((await saved(page)).mbxr, 0);
-  await page.keyboard.press('End');
-  const max = +(await page.getAttribute('#bxgr', 'aria-valuemax'));
-  assert.equal((await saved(page)).mbxr, max);
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 22');
-  await page.keyboard.press('Home');
-  assert.equal((await saved(page)).mbxr, 0);
-  // Esc leaves the handle: ← → move the shape again
-  await page.keyboard.press('Escape');
-  assert.equal(await page.evaluate(() => document.activeElement.id), '');
-  await page.keyboard.press('ArrowRight');
-  assert.notEqual(await page.innerText('#cgname'), name, '→ goes to the next shape');
-  await page.keyboard.press('ArrowLeft');
-  assert.equal(await page.innerText('#cgname'), name);
-  // the left handle: ← widens it
-  await page.focus('#bxgl');
-  await page.keyboard.press('ArrowLeft');
-  assert.equal((await saved(page)).mbxl, 1);
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 2 to 8');
-  // Home goes toward the nut, End toward the bridge: on the left handle Home widens it all the way, End resets it
-  await page.keyboard.press('Home');
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 0 to 8');
-  await page.keyboard.press('End');
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
-  await page.keyboard.press('ArrowLeft');
-  assert.equal(await page.getAttribute('#bxgl', 'aria-valuetext'), 'one extra scale note per string, from fret 2');
-  // a tap opens − and +; − is off at zero, + at the most
-  await page.click('#bxgr');
-  assert.equal(await page.isVisible('#bxpop'), true);
-  assert.equal(await page.isDisabled('#bxminus'), true);
-  await page.click('#bxplus');
-  await page.click('#bxplus');
-  assert.equal((await saved(page)).mbxr, 2);
-  assert.equal(await page.isDisabled('#bxminus'), false);
-  await page.click('#bxminus');
-  assert.equal((await saved(page)).mbxr, 1);
-  // a double-click on either handle clears both sides
-  await page.dblclick('#bxgl');
-  let s = await saved(page);
-  assert.deepEqual([s.mbxl, s.mbxr], [0, 0]);
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
-  // Mac: ⌘ ← and ⌘ → do what Home and End do
-  await page.focus('#bxgr');
-  await page.keyboard.press('Meta+ArrowRight');
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 22');
-  await page.keyboard.press('Meta+ArrowLeft');
-  assert.equal((await saved(page)).mbxr, 0);
-  await page.focus('#bxgl');
-  await page.keyboard.press('Meta+ArrowLeft');
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 0 to 8');
-  await page.keyboard.press('Meta+ArrowRight');
-  assert.equal((await saved(page)).mbxl, 0);
-  // in French
-  await pickLang(page, 'fr');
-  await page.focus('#bxgr');
-  await page.keyboard.press('ArrowRight');
-  assert.equal(await page.innerText('#cgextw'), 'Gauche +0 · Droite +1');
-  assert.equal(await page.getAttribute('#bxgr', 'aria-label'), 'Extension à droite');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('box handles: the counts follow the shape along the neck, clipped near the end and restored', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await boxPage(ctx, { mbxr: 1 });
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10');
-  await page.click('#cgnext');
-  assert.equal(await page.innerText('#cgname'), 'D shape (pattern 2)');
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 7 to 13');
-  await page.click('#cgprev');
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10', 'back to the same box');
-  // Right +3 on the last shape (frets 19 to 22): only what fits, marked as a limit; the 3 comes back lower
-  await page.evaluate(() => {
-    const s = JSON.parse(localStorage.getItem('fretnav.v1'));
-    localStorage.setItem('fretnav.v1', JSON.stringify(Object.assign(s, { mbxr: 3, cg: 8 })));
-  });
-  await page.reload();
-  assert.match(await page.innerText('#cgextw'), /\(limit\)/);
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 19 to 22');
-  await page.click('#cgprev');
-  await page.click('#cgprev');
-  await page.click('#cgprev');
-  assert.doesNotMatch(await page.innerText('#cgextw'), /limit/);
-  assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +3');
-  assert.equal((await saved(page)).mbxr, 3);
-  // Box off hides the handles; on again brings the same box back
-  await page.click('#boxsw');
-  assert.equal(await page.isVisible('#bxrail'), false);
-  await page.click('#boxsw');
-  assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +3');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('box handles: a saved count that is missing, negative or not a number loads as 0', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await boxPage(ctx, { mbxl: -4, mbxr: 'wide', rbxl: 2.5 });
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
-  assert.equal(await page.getAttribute('#bxgl', 'aria-valuenow'), '0');
-  assert.equal(await page.getAttribute('#bxgr', 'aria-valuenow'), '0');
-  // the next change saves them as 0
-  await page.click('#dir button[data-v=down]');
-  const s = await saved(page);
-  assert.deepEqual([s.mbxl, s.mbxr, s.rbxl], [0, 0, 0]);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('box handles: each view keeps its own extensions; the shape is shared', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await boxPage(ctx, { rbox: true, pbox: true, rdir: 'up', start: 0 });
-  // Neck map: Right +2
-  await page.focus('#bxgr');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +2');
-  // Diagonal run and Progression keep their own (none yet), on the same shape
-  const shape = await page.innerText('#cgname');
-  for (const v of ['run', 'prog']) {
-    await page.click(`#view button[data-v=${v}]`);
-    assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +0', v);
-    assert.equal(await page.locator('#boxbase').count(), 0);
-  }
-  assert.equal(await page.innerText('#cgname'), shape);
-  // back in Neck map: its box as left
-  await page.click('#view button[data-v=map]');
-  assert.equal(await page.innerText('#cgextw'), 'Left +0 · Right +2');
-  const s = await saved(page);
-  assert.deepEqual([s.mbxr, s.rbxr, s.pbxr], [2, 0, 0]);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('box handles: a preview with one shared pair (bxl, bxr) gives it to every view', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await boxPage(ctx, { bxl: 1, bxr: 2 });
-  assert.equal(await page.innerText('#cgextw'), 'Left +1 · Right +2');
-  await page.click('#dir button[data-v=down]');
-  const s = await saved(page);
-  assert.deepEqual([s.mbxl, s.mbxr, s.rbxl, s.rbxr, s.pbxl, s.pbxr], [1, 2, 1, 2, 1, 2]);
-  assert.equal('bxl' in s, false);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('box handles in Diagonal run: resizing changes neither the run, its slides, its playback nor its export', async () => {
-  const ctx = await browser.newContext({ acceptDownloads: true });
-  const { page, errors } = await boxPage(ctx, { view: 'run', rbox: true, rdir: 'both', b3: 'next', b3dn: 'root' });
-  const lines = () => page.innerHTML('#dualrun');
-  const r0 = await runNow(page),
-    l0 = await lines(),
-    f0 = await download(page, () => page.click('#export'));
-  await page.focus('#bxgr');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight');
-  await page.focus('#bxgl');
-  await page.keyboard.press('ArrowLeft');
-  const s = await saved(page);
-  assert.deepEqual([s.rbxl, s.rbxr], [1, 2]);
-  assert.deepEqual(await runNow(page), r0);
-  assert.equal(await lines(), l0, 'the same lines, slides and arrows');
-  const f1 = await download(page, () => page.click('#export'));
-  assert.equal(f1.xml, f0.xml);
-  // playback: the same number of notes as before
-  await page.click('#play');
-  await page.waitForFunction(k => window.__notes.length >= k, r0.length);
-  await page.click('#play');
-  assert.equal((await page.evaluate(() => window.__notes)).length, r0.length);
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
-test('box handles in Progression: A7 keeps its C♯ inside the box, and resizing does not stop the progression', async () => {
-  const ctx = await browser.newContext();
-  const { page, errors } = await boxPage(ctx, {
-    view: 'prog',
-    pbox: true,
-    pguide: true,
-    pbxl: 1,
-    pbxr: 1,
-    chips: [
-      { d: 0, a: 0, q: '7', b: 4 },
-      { d: 3, a: 0, q: '7', b: 4 },
-    ],
-  });
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 2 to 10');
-  // C♯ (string 3, fret 6) is a chord tone in the box, at full strength
-  assert.equal(await page.getAttribute('#neck g[data-s="2"][data-f="6"]', 'opacity'), '1');
-  await page.click('#play');
-  await page.waitForFunction(() => window.__osc.length > 4);
-  await page.focus('#bxgr');
-  await page.keyboard.press('ArrowRight');
-  assert.equal((await saved(page)).pbxr, 2);
-  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop', 'still playing');
-  await page.click('#play');
-  assert.deepEqual(errors, []);
-  await ctx.close();
-});
-
 // ---------- Two boxes (Add box) ----------
-test('two boxes: Add box shows E and D with their six shared positions; extensions wait and come back', async () => {
+test('two boxes: Add box shows E and D with their six shared positions; the old extensions are dropped', async () => {
   const ctx = await browser.newContext();
-  const { page, errors } = await boxPage(ctx, { mbxr: 1 });
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10');
-  assert.equal(await page.isVisible('#bxrail'), true);
-  // an extended box is no longer the E shape: the legend names the shape and the whole box apart
-  assert.match(await page.innerText('#legend .legbox'), /E box, frets 5 to 8/);
-  assert.match(await page.innerText('#legend .legext'), /Extended box, frets 5 to 10/);
+  const { page, errors } = await boxPage(ctx, { mbxr: 1, rbxl: 2, bxhint: true });
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
+  assert.equal(await page.isVisible('#bxears'), false, 'no ears with one box');
   await page.click('#cgadd');
-  // both labels, the rail, counters and hint gone, the first box back to its shape alone
   assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8');
   assert.match(await page.innerText('#cgp2 .mk-mbtn'), /D · 2 · 7–10/);
   assert.equal(await page.isVisible('#cglab'), false);
-  assert.equal(await page.isVisible('#cgext'), false);
   assert.equal(await page.isVisible('#cgadd'), false);
-  assert.equal(await page.isVisible('#bxrail'), false);
-  assert.equal(await page.locator('#legend .bxhint').count(), 0);
   assert.equal(await page.locator('#boxshape').getAttribute('data-shape'), 'E');
   assert.equal(await page.locator('#boxshape2').getAttribute('data-shape'), 'D');
-  assert.equal(await page.locator('#neck .boxtab').count(), 2);
+  assert.equal(await page.isVisible('#bxe1'), true);
+  assert.equal(await page.isVisible('#bxe2'), true);
   assert.equal(await page.locator('#neck .shmark').count(), 6);
   assert.match(await page.innerText('#legend'), /E box, frets 5 to 8/);
   assert.match(await page.innerText('#legend'), /D box, frets 7 to 10/);
@@ -2616,28 +2321,108 @@ test('two boxes: Add box shows E and D with their six shared positions; extensio
     await page.textContent('#bxlive'),
     /E box, frets 5 to 8 and D box, frets 7 to 10\. Shared positions \(6\)/,
   );
-  // 18 notes lit, the rest dimmed
   const lit = await page.$$eval('#neck g[data-s]', gs => gs.filter(g => g.getAttribute('opacity') === '1').length);
   assert.equal(lit, 18);
   let s = await saved(page);
-  assert.deepEqual([s.cg, s.cgd, s.mbxr], [2, 1, 1], 'the extension is kept, not saved as 0');
+  assert.deepEqual([s.cg, s.cgd], [2, 1]);
+  assert.deepEqual(
+    ['mbxl', 'mbxr', 'rbxl', 'rbxr', 'pbxl', 'pbxr', 'bxhint'].filter(k => k in s),
+    [],
+    'the extensions settings are gone',
+  );
   // ◀ ▶ move both; back gives the same pair
   await page.click('#cgnext');
   assert.equal(await page.innerText('#cgp1 .cgl'), 'D · 2 · 7–10');
   assert.match(await page.innerText('#cgp2 .mk-mbtn'), /C · 3 · 9–13/);
   await page.click('#cgprev');
   assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8');
-  // remove D: E comes back with Right +1 and the handles
+  // remove D: E alone, no ears
   await page.click('#cgx2');
-  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10');
-  assert.equal(await page.isVisible('#bxrail'), true);
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
   assert.equal(await page.locator('#boxshape2').count(), 0);
+  assert.equal(await page.isVisible('#bxears'), false);
   s = await saved(page);
-  assert.deepEqual([s.cg, s.cgd, s.mbxr], [2, 0, 1]);
-  await page.focus('#bxgr');
+  assert.deepEqual([s.cg, s.cgd], [2, 0]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// Drags ear n so that it ends over fret line x (in the neck's SVG units).
+const dragEar = async (page, n, x, cancel) => {
+  const g = await page.locator('#bxe' + n).boundingBox(),
+    nb = await page.locator('#neck').boundingBox(),
+    tx = nb.x + (x / 1240) * nb.width;
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2 + (tx > g.x ? 10 : -10), g.y + g.height / 2, { steps: 2 });
+  await page.mouse.move(tx, g.y + g.height / 2, { steps: 8 });
+  if (cancel) await page.keyboard.press('Escape');
+  await page.mouse.up();
+};
+const xR = f => 70 + f * 52,
+  xL = f => (f === 0 ? 24 : 70 + (f - 1) * 52);
+
+test('two boxes: dragging an ear moves that box to another shape; the boxes never cross', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await boxPage(ctx, { cgd: 1 });
+  // ear 2 (D, the higher box) to the right: each shape further up, as far as the last one (D 19-22)
+  await dragEar(page, 2, xR(15));
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /A · 4 · 12–15/);
+  assert.equal((await saved(page)).cgd, 3);
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8', 'the first box stays');
+  await dragEar(page, 2, xR(22));
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /D · 2 · 19–22/);
+  // to the far left: it stops just above the other box (D 7-10)
+  await dragEar(page, 2, xR(0));
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /D · 2 · 7–10/);
+  // ear 1 (E, the lower box) to the left: down to A 0-3, never past the other box going right
+  await dragEar(page, 1, xL(0));
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'A · 4 · 0–3');
+  await dragEar(page, 1, xL(20));
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8', 'it stops just below the other box');
+  // Esc during a drag puts the boxes back
+  await dragEar(page, 2, xR(15), true);
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /D · 2 · 7–10/);
+  // keyboard: → and ← on a focused ear move only that box; Home and End go to the ends; ← → elsewhere move both
+  await page.focus('#bxe2');
+  await page.keyboard.press('ArrowRight');
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /C · 3 · 9–13/);
+  await page.keyboard.press('End');
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /D · 2 · 19–22/);
+  await page.keyboard.press('Home');
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /D · 2 · 7–10/);
+  assert.equal(await page.getAttribute('#bxe2', 'aria-valuetext'), 'D box, frets 7 to 10');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'D · 2 · 7–10', '← → move both boxes again');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('two boxes in Diagonal run and Progression: moving an ear changes neither the run nor stops a progression', async () => {
+  const ctx = await browser.newContext({ acceptDownloads: true });
+  const { page, errors } = await boxPage(ctx, { view: 'run', rbox: true, rdir: 'both', b3: 'next', b3dn: 'root' });
+  const lines = () => page.innerHTML('#dualrun');
+  const r0 = await runNow(page),
+    l0 = await lines(),
+    f0 = await download(page, () => page.click('#export'));
+  await page.click('#cgadd');
+  assert.equal(await page.isVisible('#bxe2'), true);
+  await page.focus('#bxe2');
+  await page.keyboard.press('ArrowRight');
+  assert.deepEqual(await runNow(page), r0);
+  assert.equal(await lines(), l0, 'the same lines, slides and arrows');
+  const f1 = await download(page, () => page.click('#export'));
+  assert.equal(f1.xml, f0.xml);
+  // Progression: A7, the box pair on, a move of an ear does not stop the progression
+  await page.click('#view button[data-v=prog]');
+  await page.click('#boxsw');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__osc.length > 4);
+  await page.focus('#bxe1');
   await page.keyboard.press('ArrowLeft');
-  assert.equal(await page.locator('#legend .legext').count(), 0, 'the shape alone again: no extension in the legend');
-  assert.match(await page.innerText('#legend .legbox'), /^E box$/);
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop', 'still playing');
+  await page.click('#play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

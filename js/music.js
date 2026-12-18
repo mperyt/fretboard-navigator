@@ -741,62 +741,27 @@ export function boxNotes(st, m, w) {
   for (let s = 5; s >= 0; s--) for (let f = w.lo; f <= w.hi; f++) if (visible(st, m, s, f)) b.push([s, f]);
   return b;
 }
-// The settings that hold the box's extensions in each view (left, right): each view keeps its own, like its Box
-// switch (the shape st.cg is shared).
-export const bxCount = v => (Number.isInteger(v) && v > 0 ? Math.min(v, FMAX + 1) : 0);
-export const BXK = { map: ['mbxl', 'mbxr'], run: ['rbxl', 'rbxr'], prog: ['pbxl', 'pbxr'] };
-// The extensions of the view of state S: {l, r}.
-export const bxOf = S => {
-  const k = BXK[S.view];
-  return k ? { l: bxCount(S[k[0]]), r: bxCount(S[k[1]]) } : { l: 0, r: 0 };
-};
-// The box with its extensions (bxOf): the shape's window w, plus on each string the L nearest scale notes
-// below the window and the R nearest above it (fewer where the string runs out). Always computed from the shape
-// itself, never from an extended box. A count above what the anchor allows is clipped (it comes back on a shape with
-// more room). Returns {notes: [string, fret] each string from low to high fret (as boxNotes), base: the shape's own
-// notes, bands: per string [lo, hi] of the outline (its lowest and highest note; the neck's end on a side extended to
-// the full), phys: per string [lo, hi] that counts as inside the box (the window, widened to the outline), L, R: the
-// counts used, maxL, maxR: the most each side can take here, lo, hi: the fret range}.
-export function boxSel(st, m, w = boxWin(st), L = bxOf(st).l, R = bxOf(st).r) {
-  L = bxCount(L);
-  R = bxCount(R);
-  const per = [];
-  for (let s = 0; s < 6; s++) {
-    const F = [];
-    for (let f = 0; f <= FMAX; f++) if (visible(st, m, s, f)) F.push(f);
-    per.push({
-      base: F.filter(f => f >= w.lo && f <= w.hi),
-      left: F.filter(f => f < w.lo).reverse(),
-      right: F.filter(f => f > w.hi),
-    });
-  }
-  const maxL = Math.max(...per.map(p => p.left.length)),
-    maxR = Math.max(...per.map(p => p.right.length)),
-    eL = Math.min(L, maxL),
-    eR = Math.min(R, maxR),
-    notes = [],
-    base = [],
+// The box of a shape's window w: {notes: [string, fret] each string from low to high fret (as boxNotes), base: the
+// same notes, bands: per string [lo, hi] of the outline (its lowest and highest note), phys: per string [lo, hi] that
+// counts as inside the box (the window, widened to the outline), lo, hi: the fret range}.
+export function boxSel(st, m, w = boxWin(st)) {
+  const notes = [],
     bands = [],
     phys = [];
   for (let s = 5; s >= 0; s--) {
-    const p = per[s],
-      F = p.left.slice(0, eL).reverse().concat(p.base, p.right.slice(0, eR));
+    const F = [];
+    for (let f = w.lo; f <= w.hi; f++) if (visible(st, m, s, f)) F.push(f);
     F.forEach(f => notes.push([s, f]));
-    p.base.forEach(f => base.push([s, f]));
     if (F.length) {
-      bands[s] = [eL && eL === maxL ? 0 : F[0], eR && eR === maxR ? FMAX : F[F.length - 1]];
-      phys[s] = [Math.min(w.lo, bands[s][0]), Math.max(w.hi, bands[s][1])];
+      bands[s] = [F[0], F[F.length - 1]];
+      phys[s] = [Math.min(w.lo, F[0]), Math.max(w.hi, F[F.length - 1])];
     } else phys[s] = [w.lo, w.hi];
   }
   return {
     notes,
-    base,
+    base: notes,
     bands,
     phys,
-    L: eL,
-    R: eR,
-    maxL,
-    maxR,
     lo: Math.min(...phys.map(b => b[0])),
     hi: Math.max(...phys.map(b => b[1])),
   };
@@ -842,13 +807,13 @@ export function boxPair(st, m) {
   if (ok.includes(i) && ok.includes(j)) return { i, j, fell: false };
   return { i: boxFit(st, m), j: null, fell: true };
 }
-// Two boxes, each the shape alone (extensions are set aside while two boxes show): a and b from boxSel; only: the
+// Two boxes: a and b from boxSel; only: the
 // notes of one box only ([a only, b only]); shared: the notes in both (same string and fret); notes: every note once,
 // each string from low to high fret (as boxSel); bands: per string, the lowest to highest note (for the legend's
 // range); lo, hi: the fret range. Also usable as a box for inBoxAt and tonesInBox (inside either box).
 export function dualSel(st, m, wa, wb) {
-  const a = boxSel(st, m, wa, 0, 0),
-    b = boxSel(st, m, wb, 0, 0),
+  const a = boxSel(st, m, wa),
+    b = boxSel(st, m, wb),
     k = n => n[0] + '-' + n[1],
     A = new Set(a.notes.map(k)),
     B = new Set(b.notes.map(k)),
@@ -864,20 +829,15 @@ export function dualSel(st, m, wa, wb) {
     base: notes,
     shared: notes.filter(n => A.has(k(n)) && B.has(k(n))),
     only: [notes.filter(n => !B.has(k(n))), notes.filter(n => !A.has(k(n)))],
-    L: 0,
-    R: 0,
     lo: Math.min(a.lo, b.lo),
     hi: Math.max(a.hi, b.hi),
   };
 }
-// What the box shows in the current view: two boxes (dualSel) or one with this view's extensions (boxSel; L, R: the
-// counts to use, by default the saved ones).
-export function boxShown(st, m, L, R) {
+// What the box shows in the current view: two boxes (dualSel) or one (boxSel).
+export function boxShown(st, m) {
   const w = cagedWindows(st.t, st.sc),
     p = boxPair(st, m);
-  if (p.j != null) return dualSel(st, m, w[p.i], w[p.j]);
-  const e = bxOf(st);
-  return boxSel(st, m, w[p.i], L ?? e.l, R ?? e.r);
+  return p.j != null ? dualSel(st, m, w[p.i], w[p.j]) : boxSel(st, m, w[p.i]);
 }
 // The shapes the box overlay may show: all of them, except in Diagonal run, where only the shapes whose fret window
 // overlaps the run's fret range (lowest to highest fret of the run), even partly. Indexes in cagedWindows().

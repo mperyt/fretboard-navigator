@@ -1,6 +1,6 @@
 // Neckster: the app state. Defaults, loading and mending the saved settings, saving them, and the flags of
 // what is playing or being picked, which several parts of the page share.
-import { chartChips, bxCount, BXK, cagedWindows, pairJ, SC } from './music.js';
+import { chartChips, cagedWindows, pairJ, SC } from './music.js';
 const CANON = chartChips('A | E | F#m | C#m | D | A | D | E', 4, 9, 'maj');
 export const DEF = {
   lang: 'en',
@@ -16,15 +16,6 @@ export const DEF = {
   cgd: 0, // a second box: its distance from the first (st.cg) among the shapes, -1 the one below...; 0 = one box
   mbox: false,
   rbox: false,
-  // the box's extensions: scale notes added on each string left of the shape (…l) and right of it (…r), each view
-  // its own, like its Box switch: Neck map (mbx), Diagonal run (rbx), Progression (pbx)
-  mbxl: 0,
-  mbxr: 0,
-  rbxl: 0,
-  rbxr: 0,
-  pbxl: 0,
-  pbxr: 0,
-  bxhint: false, // the box's handles were used once (the legend stops telling how)
   dir: 'up',
   bpm: 72,
   chord: -1,
@@ -80,12 +71,8 @@ if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed 
 if (!['up', 'down', 'both'].includes(st.rdir)) st.rdir = 'up';
 if (st.b3 !== 'next') st.b3 = 'root';
 if (st.b3dn !== null && st.b3dn !== 'root' && st.b3dn !== 'next') st.b3dn = null;
-// the box's extensions: whole numbers from 0, at most one per fret of a string (missing or malformed: 0)
-// (a preview of 17 Dec 2026 shared one pair, bxl and bxr, between the views: each view starts from it)
-for (const [l, r] of Object.values(BXK)) {
-  st[l] = bxCount(st[l] || st.bxl);
-  st[r] = bxCount(st[r] || st.bxr);
-}
+// the box's extensions (December 2026) were replaced by a second box (Add box) on 19 Dec 2026: their settings go
+for (const k of ['mbxl', 'mbxr', 'rbxl', 'rbxr', 'pbxl', 'pbxr', 'bxhint']) delete st[k];
 delete st.bxl;
 delete st.bxr;
 // two boxes: a saved pair that is not valid (malformed, or past the end of the neck) loads as one box
@@ -116,5 +103,5 @@ export const rt = {
   picking: false,
   leg: null, // Both directions, while playing: the way being played ('up' or 'down'), the other is dimmed
   runnote: '', // Diagonal run: why the last choice was refused (until the next change)
-  bxp: null, // a box handle being dragged: the counts shown {l, r}, not saved yet
+  pairp: null, // a box's ear being dragged: the boxes shown {cg, cgd}, not saved yet
 };
