@@ -4,7 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 18 December 2026
 
-- #29 Progression: a click on a chord chip strums it, Play starts on the selected chip, and Share copies a link that opens the progression for someone else to try and save.
+- #29 Progression: a click on a chord chip plays it as the backing does, Play starts on the selected chip (Stop keeps the chord that was playing), and Share copies a link that opens the progression for someone else to try and save.
 
 ## 17 December 2026
 

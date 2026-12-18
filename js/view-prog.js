@@ -16,22 +16,14 @@ import {
   BUILTIN,
   presetScale,
   presetChips,
-  OPEN,
-  model,
-  boxWin,
-  boxSel,
-  bxOf,
-  chipGrip,
   shareCode,
   shareRead,
 } from './music.js';
-import { strum, chordNow } from './audio.js';
-import { boxOn } from './box.js';
 import { icon } from './icons.js';
 import { $, esc, seg, menu } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { L, errText } from './i18n.js';
-import { progStop, idleText } from './prog-play.js';
+import { progStop, idleText, soundChip } from './prog-play.js';
 import { set, ui, draw } from './app.js';
 // "1 beat", "2 beats" (FR « 1 temps », « 2 temps »).
 const beatsText = b => L(b === 1 ? 'beats_1' : 'beats_n', { n: +b.toFixed(2) });
@@ -302,7 +294,7 @@ $('bars').addEventListener('click', e => {
   if (!c || rt.P) return;
   const i = +c.dataset.ci;
   // the chord sounds (once for a double click, which opens the editor)
-  if (e.detail < 2) soundChip(i);
+  if (e.detail < 2 && rt.PROG && rt.PROG.events[i]) soundChip(rt.PROG.events[i]);
   if (i === rt.progSel) return;
   // another chord: the editor, if open, closes (editing is a separate step)
   rt.edit = -1;
@@ -312,17 +304,6 @@ $('bars').addEventListener('click', e => {
   $('pstat').textContent = idleText(); // where Play starts
   focusChip(i, '.card');
 });
-// A click on a chip plays its chord once: the grip the neck shows (inside the box when it is on), else a CAGED form,
-// the lowest one (chipGrip); a chord with no grip gets the backing sound. Nothing sounds while the progression plays.
-function soundChip(i) {
-  const e = rt.PROG && rt.PROG.events[i];
-  if (!e) return;
-  const BW = boxOn(st) ? boxWin(st) : null,
-    BX = BW ? boxSel(st, model(st), BW, bxOf(st).l, bxOf(st).r) : null,
-    g = chipGrip(e.c, st, BX);
-  if (g) strum(g.map(([s, f]) => OPEN[s] + f));
-  else chordNow(e.c);
-}
 $('bars').addEventListener('dblclick', e => {
   const c = e.target.closest('.card');
   if (!c || rt.P || dragged) return;

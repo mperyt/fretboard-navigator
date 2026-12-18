@@ -26,6 +26,7 @@ import {
   guideTones,
   guideMoves,
   progVoicings,
+  arpNotes,
 } from './music.js';
 import { setOnBlocked } from './audio.js';
 import { icon } from './icons.js';
@@ -63,6 +64,7 @@ globalThis.__fn = {
   parseChart,
   chipEvents,
   chartChips,
+  arpNotes,
 }; // for the browser tests
 // Change settings: saves them, stops playback, ends pick mode and draws the page again.
 export function set(p) {

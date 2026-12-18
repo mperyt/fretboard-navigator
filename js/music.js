@@ -1023,17 +1023,6 @@ export function voicingBoxes(c, st, wins) {
   const cand = st.pvoice === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
   return wins.map((w, i) => i).filter(i => cand.some(x => x.n.every(([, f]) => f >= wins[i].lo && f <= wins[i].hi)));
 }
-// A click on a chord chip strums one grip of chord c: [string, fret], low string first. The voicing the neck shows
-// (st.pvoice caged or triad, inside box when it is given), else a CAGED form (All chord tones, or no voicing of that
-// kind); the lowest on the neck when several. null: the chord has no CAGED form either (the page plays the backing
-// sound instead).
-export function chipGrip(c, st, box) {
-  let g = chordVoicings(c, st, box);
-  if (!g) g = chordVoicings(c, Object.assign({}, st, { pvoice: 'caged' }), box);
-  if (!g || !g.length) return null;
-  const n = g.reduce((b, x) => (meanFret(x.n) < meanFret(b.n) ? x : b)).n;
-  return n.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-}
 // Progression playback starts on chip i (the selected one): the beat where it starts, 0 when there is no such chip.
 export const progFrom = (events, i) => (events && events[i] ? events[i].start : 0);
 // Beat b of a playback that started on beat `from` (b counts from Play, 0 after the count-in): its beat in the

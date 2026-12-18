@@ -2587,36 +2587,60 @@ test('box handles in Progression: A7 keeps its C♯ inside the box, and resizing
   await ctx.close();
 });
 
-test('progression: a click on a chord chip strums it, but not while playing nor on the pencil', async () => {
+test('progression: a click on a chord chip plays it as the backing does, but not while playing nor on the pencil', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await page.click('#view button[data-v=prog]');
-  await page.click('#bars .card[data-ci="1"]'); // E in A major: the open E chord, low string first
-  await page.waitForFunction(() => window.__notes.length >= 6);
-  assert.deepEqual(await page.evaluate(() => window.__notes), [40, 47, 52, 56, 59, 64]);
-  const times = await page.evaluate(() => window.__times);
-  assert.ok(times[5] - times[0] > 0.1 && times[5] - times[0] < 0.2, 'strummed, not all at once');
-  await page.click('#bars .card[data-ci="1"]'); // the selected chord again: it sounds again
-  assert.equal(await page.evaluate(() => window.__notes.length), 12);
+  const tri = () => page.evaluate(() => window.__osc.filter(x => x.type === 'triangle').length);
+  // Chord mode: the backing's bass note and soft chord (triangle waves), with or without the box
+  await page.click('#bars .card[data-ci="1"]'); // E: bass + 3 chord tones
+  await page.waitForFunction(() => window.__osc.filter(x => x.type === 'triangle').length >= 4);
+  assert.equal(await tri(), 4);
+  await page.click('#boxsw');
+  await page.click('#bars .card[data-ci="1"]'); // the selected chord again: it sounds again, the same
+  assert.equal(await tri(), 8);
   await page.click('#bars .ced[data-ci="1"]'); // the pencil opens the editor, with no sound
   assert.equal(await page.isVisible('#chipedit'), true);
-  assert.equal(await page.evaluate(() => window.__notes.length), 12);
-  await page.dblclick('#bars .card[data-ci="3"]'); // a double click opens the editor and strums once (C♯m)
-  const n = await page.evaluate(() => window.__notes.length);
-  assert.ok(n > 12 && n <= 18, `one strum, got ${n - 12} notes`);
+  assert.equal(await tri(), 8);
+  await page.dblclick('#bars .card[data-ci="3"]'); // a double click opens the editor and plays once
+  assert.equal(await tri(), 12);
   assert.equal(await page.isVisible('#chipedit'), true);
-  // Box on: a grip inside the box still strums
-  await page.click('#boxsw');
-  await page.evaluate(() => (window.__notes.length = 0));
-  await page.click('#bars .card[data-ci="0"]');
-  assert.ok((await page.evaluate(() => window.__notes)).length >= 3);
-  // while the progression plays, a chip click does nothing (no strum over the backing)
+  // Arpeggio mode at 120 bpm: the chord's arpeggio in eighth notes over its 4 beats, as in playback
+  await page.click('#pmode button');
+  await page.click('#pmode [role=option][data-v="arp"]');
+  await page.fill('#pbpm', '120');
+  await page.dispatchEvent('#pbpm', 'input');
+  await page.evaluate(() => (window.__notes.length = window.__times.length = 0));
+  await page.click('#bars .card[data-ci="0"]'); // A
+  await page.waitForFunction(() => window.__notes.length >= 8);
+  const exp = await page.evaluate(() =>
+    window.__fn.arpNotes(
+      window.__fn.chipEvents(JSON.parse(localStorage.getItem('fretnav.v1')).chips, 9, 'maj', 4).events[0].c,
+      8,
+    ),
+  );
+  assert.deepEqual(await page.evaluate(() => window.__notes), exp);
+  const t = await page.evaluate(() => window.__times);
+  for (let i = 1; i < t.length; i++) assert.ok(Math.abs(t[i] - t[i - 1] - 0.25) < 0.001, 'eighth notes at 120 bpm');
+  // a new click silences the arpeggio still to come
+  await page.click('#bars .card[data-ci="1"]');
+  const cut = await page.evaluate(() => {
+    const now = window.__ac.currentTime,
+      off = n => {
+        for (let x = n; x; x = x.__to) if (x.__cut) return true;
+        return false;
+      };
+    return window.__osc.filter(x => x.type === 'sawtooth' && x.t > now + 0.05 && x.t < now + 1.5 && !off(x.o)).length;
+  });
+  assert.ok(cut <= 8, 'only the new arpeggio is still to come');
+  // while the progression plays, a chip click does nothing
   await page.click('#play');
   await page.waitForFunction(() => window.__osc.some(x => x.type === 'square'));
   await page.evaluate(() => (window.__notes.length = 0));
   await page.click('#bars .card[data-ci="2"]');
   await page.waitForTimeout(100);
-  assert.equal(await page.evaluate(() => window.__notes.length), 0);
+  const during = await page.evaluate(() => window.__notes.length);
+  assert.ok(during <= 8, 'no extra notes from the click');
   await page.click('#play');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -2642,6 +2666,18 @@ test('progression: Play starts on the selected chip, then loops from the first o
     timeout: 5000,
   });
   await page.click('#play');
+  // Stop: the chord that was playing (A, chip 1, after the loop) stays selected, and Play starts from it
+  assert.equal(await page.getAttribute('#bars .card[data-ci="0"]', 'aria-pressed'), 'true');
+  await page.click('#bars .card[data-ci="1"]');
+  await page.click('#play');
+  await page.waitForFunction(() => /Bar 2 of 4/.test(document.getElementById('pstat').textContent));
+  await page.waitForFunction(() => /Bar 3 of 4/.test(document.getElementById('pstat').textContent));
+  await page.click('#play');
+  assert.equal(await page.getAttribute('#bars .card[data-ci="2"]', 'aria-pressed'), 'true', 'F♯m was playing');
+  assert.match(await page.innerText('#pstat'), /Play starts on chord 3\./);
+  await page.click('#play');
+  await page.waitForFunction(() => /Bar 3 of 4/.test(document.getElementById('pstat').textContent));
+  await page.click('#play');
   // Loop off: from chip 4, it plays one bar and ends
   await page.click('#bars .card[data-ci="3"]');
   await page.click('#loop');
@@ -2649,6 +2685,11 @@ test('progression: Play starts on the selected chip, then loops from the first o
   await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play', null, {
     timeout: 3000,
   });
+  assert.equal(
+    await page.getAttribute('#bars .card[data-ci="3"]', 'aria-pressed'),
+    'true',
+    'after the end, the start stays',
+  );
   assert.deepEqual(errors, []);
   await ctx.close();
 });

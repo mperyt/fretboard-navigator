@@ -993,29 +993,6 @@ test('box extensions: a chord tone inside the box (C♯ of A7 on string 3 fret 6
   assert.deepEqual(F.bxOf({ ...all, view: 'one' }), { l: 0, r: 0 });
 });
 
-test('a click on a chord chip strums one grip: the voicing shown, inside the box, else the lowest CAGED form', () => {
-  const ch = (d, q, t = 9, sc = 'maj') => F.chipChord({ d, a: 0, q, b: 4 }, t, sc);
-  // A major, All chord tones, box off: the lowest CAGED form, the open A chord, low string first
-  assert.equal(fmt(F.chipGrip(ch(0, 'tri'), { pvoice: 'all', pset: 0 }, null)), 'A0 D2 G2 B2 e0');
-  // Triads on strings 1-3: the lowest one, three notes; G7 in C keeps its triad G B D
-  assert.equal(fmt(F.chipGrip(ch(4, '7th', 0), { pvoice: 'triad', pset: 0 }, null)), 'G4 B3 e3');
-  // with the box on, the grip lies inside the box: A major in the E box (frets 7 to 10 in C... here A: frets 4-7)
-  const s = { t: 9, sc: 'maj', pvoice: 'caged', pset: 0, cg: 2, view: 'prog' },
-    w = F.cagedWindows(9, 'maj')[2],
-    g = F.chipGrip(ch(0, 'tri'), s, w);
-  assert.ok(
-    g.every(([, f]) => f >= w.lo - 1 && f <= w.hi + 1),
-    `inside ${w.lo}-${w.hi}: ${fmt(g)}`,
-  );
-  // one note per string, low to high
-  assert.deepEqual(
-    g.map(x => x[0]),
-    [...new Set(g.map(x => x[0]))].sort((a, b) => b - a),
-  );
-  // a chord with no CAGED form (sus4) gets no grip: the page plays the backing sound
-  assert.equal(F.chipGrip(F.chipChord({ d: 0, a: 0, q: 'sus4', b: 4 }, 9, 'maj'), { pvoice: 'all' }, null), null);
-});
-
 test('Play starts on the selected chip and the loop wraps to the first chord', () => {
   const p = F.chipEvents(F.chartChips('A | E | F#m D', 4, 9, 'maj'), 9, 'maj', 4);
   assert.equal(F.progFrom(p.events, 0), 0);
