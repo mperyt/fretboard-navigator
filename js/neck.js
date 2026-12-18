@@ -95,12 +95,13 @@ export function drawNeck(st) {
     return pts;
   };
   const ptsStr = pts => pts.map(p => p.join(',')).join(' ');
-  let baseEdge = '';
+  let baseEdge = '',
+    boxLine = '';
   if (BW2) {
     // Two boxes: each shape's own outline in its colour (solid; dashes are for an extended box's edge), lightly filled,
     // so the positions they share show both fills. A small numbered tab on each outline's upper edge tells them apart
     // without colour: the first at its left end, the second at its right end.
-    const op = st.view === 'run' && st.rdir === 'both' ? 0.05 : 0.13;
+    const op = st.view === 'run' && st.rdir === 'both' ? 0.1 : 0.24;
     [
       [BX.a, BW, 1],
       [BX.b, BW2, 2],
@@ -109,6 +110,8 @@ export function drawNeck(st) {
         col = SHAPECOL[w.shape];
       if (!pts) return;
       h += `<polygon id="${n === 1 ? 'boxshape' : 'boxshape2'}" class="boxpair" data-role="${n}" data-shape="${w.shape}" points="${pts}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
+      // the outline again over the fret wires, as its sides lie on them (else only the top and bottom show)
+      boxLine += `<polygon class="boxline" data-role="${n}" points="${pts}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="miter" style="pointer-events:none"/>`;
       const s0 = b.bands.findIndex(Boolean),
         x =
           n === 1
@@ -122,10 +125,12 @@ export function drawNeck(st) {
     // run, where dashes mean slides: there only the fill tells them apart).
     const pts = ptsStr(bandPts(BX.bands)),
       col = SHAPECOL[BW.shape],
-      op = st.view === 'run' && st.rdir === 'both' ? 0.06 : 0.16,
+      op = st.view === 'run' && st.rdir === 'both' ? 0.06 : 0.24,
       ext = BX.L || BX.R;
     if (pts) {
-      h += `<polygon id="boxshape" points="${pts}" fill="${col}" fill-opacity="${ext ? +(op * 0.4).toFixed(3) : op === 0.06 ? '.06' : '.16'}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
+      h += `<polygon id="boxshape" points="${pts}" fill="${col}" fill-opacity="${ext ? +(op * 0.4).toFixed(3) : op === 0.06 ? '.06' : '.24'}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
+      // the outline again over the fret wires, as its sides lie on them (else only the top and bottom show)
+      boxLine = `<polygon class="boxline" points="${pts}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="miter" style="pointer-events:none"/>`;
       if (ext)
         h += `<polygon id="boxbase" points="${ptsStr(notePts(BX.base))}" fill="${col}" fill-opacity="${+(op * 0.6).toFixed(3)}"/>`;
       // the shape's own edge, dashed, over the frets (its edges lie on fret wires)
@@ -183,7 +188,7 @@ export function drawNeck(st) {
   );
   for (let f = 0; f <= FMAX; f++)
     h += `<text x="${fx(f)}" y="${Y0 + 5 * SP + 40}" font-size="13" text-anchor="middle" fill="var(--mute)" font-weight="${[3, 5, 7, 9, 12, 15, 17, 19, 21].includes(f) ? 600 : 400}">${f}</text>`;
-  h += boxAll + baseEdge;
+  h += boxAll + boxLine + baseEdge;
   const RP = st.view === 'run' ? runPath(st, m) : [],
     onP = new Set(RP.map(n => n[0] + '-' + n[1]));
   // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.

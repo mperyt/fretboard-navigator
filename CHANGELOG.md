@@ -4,7 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 18 December 2026
 
-- #28 Box: Add box shows a second CAGED shape beside the first, each in its colour with a number, and marks the positions both share (same string and fret) so you can see where to move from one shape to the next; ◀ ▶ move both, and Play in Neck map plays every position of both.
+- #28 Box: edges drawn over the fret wires and a stronger fill; Add box shows a second CAGED shape beside the first, each in its colour with a number, and marks the positions both share (same string and fret) so you can see where to move from one shape to the next; ◀ ▶ move both, and Play in Neck map plays every position of both.
 
 ## 17 December 2026
 
