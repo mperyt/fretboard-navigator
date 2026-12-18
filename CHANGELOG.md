@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 18 December 2026
+
+- #29 Progression: a click on a chord chip strums it, Play starts on the selected chip, and Share copies a link that opens the progression for someone else to try and save.
+
 ## 17 December 2026
 
 - #27 Box: two handles under the neck widen the box by one scale note per string on either side (drag, tap for − and +, or arrow keys), kept when you move to the next shape, each view with its own; a double-click on a handle goes back to the shape alone.
