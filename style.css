@@ -723,6 +723,9 @@ input[type='range'] {
   font-size: 9px;
   line-height: 1;
 }
+.lbox.ext {
+  border-style: dashed;
+}
 .legshared .larr {
   vertical-align: -3px;
 }

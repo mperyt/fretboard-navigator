@@ -291,6 +291,7 @@ export const STR = {
     bx_more: 'One note more per string',
     bx_hint: 'Drag the handles under the neck to widen the box',
     bx_add: 'Add box',
+    bx_legext: 'Extended box, frets {a} to {b}',
     t_box_two: 'Add box shows a second shape beside it, with the positions they share marked.',
     t_bx_add:
       'Show a second box beside this one, to see where the two shapes meet. A shared position is the same string and the same fret in both boxes: play up to it in one shape and go on in the other. Example in A minor pentatonic, E shape (5–8) and D shape (7–10): on the G string play 5, 7, slide to 9, then 8 and 10 on the B string.',
@@ -627,6 +628,7 @@ export const STR = {
     bx_more: 'Une note de plus par corde',
     bx_hint: 'Faites glisser les poignées sous le manche pour élargir la position',
     bx_add: 'Ajouter une position',
+    bx_legext: 'Position élargie, cases {a} à {b}',
     t_box_two: 'Ajouter une position montre une deuxième forme à côté, avec leurs cases communes marquées.',
     t_bx_add:
       'Afficher une deuxième position à côté de celle-ci, pour voir où les deux formes se rejoignent. Une case commune est la même corde et la même case dans les deux positions : jouez jusqu’à elle dans une forme et continuez dans l’autre. Exemple en la penta mineure, forme de mi (5–8) et forme de ré (7–10) : sur la corde de sol jouez 5, 7, glissez jusqu’à 9, puis 8 et 10 sur la corde de si.',

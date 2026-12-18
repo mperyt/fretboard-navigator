@@ -2593,6 +2593,9 @@ test('two boxes: Add box shows E and D with their six shared positions; extensio
   const { page, errors } = await boxPage(ctx, { mbxr: 1 });
   assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10');
   assert.equal(await page.isVisible('#bxrail'), true);
+  // an extended box is no longer the E shape: the legend names the shape and the whole box apart
+  assert.match(await page.innerText('#legend .legbox'), /E box, frets 5 to 8/);
+  assert.match(await page.innerText('#legend .legext'), /Extended box, frets 5 to 10/);
   await page.click('#cgadd');
   // both labels, the rail, counters and hint gone, the first box back to its shape alone
   assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8');
@@ -2631,6 +2634,10 @@ test('two boxes: Add box shows E and D with their six shared positions; extensio
   assert.equal(await page.locator('#boxshape2').count(), 0);
   s = await saved(page);
   assert.deepEqual([s.cg, s.cgd, s.mbxr], [2, 0, 1]);
+  await page.focus('#bxgr');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.locator('#legend .legext').count(), 0, 'the shape alone again: no extension in the legend');
+  assert.match(await page.innerText('#legend .legbox'), /^E box$/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

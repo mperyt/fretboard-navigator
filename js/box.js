@@ -375,7 +375,9 @@ for (const [id, side] of [
     });
     if (best !== cur) {
       rt.bxp = { ...rt.bxp, [side]: best };
-      extUi(model(st));
+      const m = model(st);
+      extUi(m);
+      legend(m, m.s.idx.length === 7);
       draw();
     }
   });
