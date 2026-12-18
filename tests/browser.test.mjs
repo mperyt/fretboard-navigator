@@ -2586,3 +2586,158 @@ test('box handles in Progression: A7 keeps its C♯ inside the box, and resizing
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// ---------- Two boxes (Add box) ----------
+test('two boxes: Add box shows E and D with their six shared positions; extensions wait and come back', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await boxPage(ctx, { mbxr: 1 });
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10');
+  assert.equal(await page.isVisible('#bxrail'), true);
+  await page.click('#cgadd');
+  // both labels, the rail, counters and hint gone, the first box back to its shape alone
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8');
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /D · 2 · 7–10/);
+  assert.equal(await page.isVisible('#cglab'), false);
+  assert.equal(await page.isVisible('#cgext'), false);
+  assert.equal(await page.isVisible('#cgadd'), false);
+  assert.equal(await page.isVisible('#bxrail'), false);
+  assert.equal(await page.locator('#legend .bxhint').count(), 0);
+  assert.equal(await page.locator('#boxshape').getAttribute('data-shape'), 'E');
+  assert.equal(await page.locator('#boxshape2').getAttribute('data-shape'), 'D');
+  assert.equal(await page.locator('#neck .boxtab').count(), 2);
+  assert.equal(await page.locator('#neck .shmark').count(), 6);
+  assert.match(await page.innerText('#legend'), /E box, frets 5 to 8/);
+  assert.match(await page.innerText('#legend'), /D box, frets 7 to 10/);
+  assert.match(await page.innerText('#legend'), /Shared positions \(6\)/);
+  assert.match(
+    await page.textContent('#bxlive'),
+    /E box, frets 5 to 8 and D box, frets 7 to 10\. Shared positions \(6\)/,
+  );
+  // 18 notes lit, the rest dimmed
+  const lit = await page.$$eval('#neck g[data-s]', gs => gs.filter(g => g.getAttribute('opacity') === '1').length);
+  assert.equal(lit, 18);
+  let s = await saved(page);
+  assert.deepEqual([s.cg, s.cgd, s.mbxr], [2, 1, 1], 'the extension is kept, not saved as 0');
+  // ◀ ▶ move both; back gives the same pair
+  await page.click('#cgnext');
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'D · 2 · 7–10');
+  assert.match(await page.innerText('#cgp2 .mk-mbtn'), /C · 3 · 9–13/);
+  await page.click('#cgprev');
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8');
+  // remove D: E comes back with Right +1 and the handles
+  await page.click('#cgx2');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 10');
+  assert.equal(await page.isVisible('#bxrail'), true);
+  assert.equal(await page.locator('#boxshape2').count(), 0);
+  s = await saved(page);
+  assert.deepEqual([s.cg, s.cgd, s.mbxr], [2, 0, 1]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('two boxes: the second box picker, removing the first, the top of the neck and the arrows', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await boxPage(ctx);
+  await page.click('#cgadd');
+  // the picker: the first box's neighbours first, then the others (not the first box itself)
+  await page.click('#cgp2 .mk-mbtn');
+  const items = await page.$$eval('#cgp2 [role=option]', li => li.map(x => x.textContent));
+  assert.deepEqual(items.slice(0, 2), ['G · 5 · 2–5', 'D · 2 · 7–10']);
+  assert.ok(!items.includes('E · 1 · 5–8'));
+  assert.ok(items.includes('A · 4 · 12–15'));
+  // Esc closes it without a change
+  await page.keyboard.press('Escape');
+  assert.equal((await saved(page)).cgd, 1);
+  // 1 + 4: no shared positions, the gap stays dim
+  await page.click('#cgp2 .mk-mbtn');
+  await page.click('#cgp2 [role=option]:has-text("A · 4 · 12–15")');
+  assert.equal((await saved(page)).cgd, 3);
+  assert.equal(await page.locator('#neck .shmark').count(), 0);
+  assert.match(await page.innerText('#legend'), /No shared positions/);
+  const g10 = await page.getAttribute('#neck g[data-s="2"][data-f="9"]', 'opacity');
+  assert.equal(g10, '0.22');
+  // keyboard arrows move both
+  await page.locator('#boxsw').focus();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'D · 2 · 7–10');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8');
+  // remove the first: the second stays, alone
+  await page.click('#cgx1');
+  assert.equal(await page.innerText('#cgname'), 'A shape (pattern 4)');
+  let s = await saved(page);
+  assert.deepEqual([s.cg, s.cgd], [5, 0]);
+  // at the top of the neck Add box takes the shape below; ▶ stops at the end
+  await page.evaluate(() => {
+    const o = JSON.parse(localStorage.getItem('fretnav.v1'));
+    localStorage.setItem('fretnav.v1', JSON.stringify(Object.assign(o, { cg: 8, cgd: 0 })));
+  });
+  await page.reload();
+  await page.click('#cgadd');
+  s = await saved(page);
+  assert.deepEqual([s.cg, s.cgd], [8, -1]);
+  assert.equal(await page.isDisabled('#cgnext'), true);
+  assert.equal(await page.isDisabled('#cgprev'), false);
+  // Box off and on: the pair comes back
+  await page.click('#boxsw');
+  assert.equal(await page.locator('#boxshape2').count(), 0);
+  await page.click('#boxsw');
+  assert.equal(await page.locator('#boxshape2').count(), 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('two boxes: a saved pair that is not valid loads as one box; a new tonic keeps the pair', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await boxPage(ctx, { cg: 8, cgd: 4 });
+  assert.equal(await page.isVisible('#cglab'), true);
+  assert.equal(await page.locator('#boxshape2').count(), 0);
+  await page.click('#dir button[data-v=down]');
+  assert.equal((await saved(page)).cgd, 0);
+  await page.click('#cgprev');
+  await page.click('#cgadd');
+  await page.click('#tonic button:has-text("B")');
+  // at the top of the neck in B the shape above is gone: the neighbour below takes its place
+  const s = await saved(page);
+  assert.equal(Math.abs(s.cgd), 1);
+  assert.equal(await page.locator('#boxshape2').count(), 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('two boxes: Play in Neck map plays both boxes; in Progression and French the labels are translated', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await boxPage(ctx, { cgd: 1, pbox: true });
+  const q = await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('fretnav.v1'));
+    return window.__fn.seqFor(s, window.__fn.model(s)).length;
+  });
+  assert.equal(q, 18, 'every position once, string by string');
+  await pickLang(page, 'fr');
+  assert.match(await page.innerText('#legend'), /Cases communes \(6\)/);
+  assert.match(
+    await page.getAttribute('#cgx2', 'aria-label'),
+    /Retirer la deuxième position, Position de ré, cases 7 à 10/,
+  );
+  await page.click('#view button[data-v=prog]');
+  assert.equal(await page.locator('#boxshape2').count(), 1);
+  assert.match(await page.innerText('#legend'), /Position de mi, cases 5 à 8/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('two boxes: at 400 px the toolbar does not overflow and ◀, both boxes and ▶ share one line', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } });
+  const { page, errors } = await boxPage(ctx, { cgd: 1 });
+  const r = await page.evaluate(() => {
+    const tb = document.getElementById('tbar');
+    const y = id => Math.round(document.getElementById(id).getBoundingClientRect().top);
+    return { over: tb.scrollWidth > tb.clientWidth, ys: ['cgprev', 'cgb1', 'cgb2', 'cgnext'].map(y) };
+  });
+  assert.equal(r.over, false);
+  assert.ok(Math.max(...r.ys) - Math.min(...r.ys) < 20, JSON.stringify(r.ys));
+  assert.equal(await page.innerText('#cgp1 .cgs'), 'E 5–8');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

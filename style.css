@@ -383,6 +383,73 @@ input[type='range'] {
 #cgexts {
   display: none;
 }
+/* two boxes (Add box): the two labels between ◀ and ▶, each with its shape's colour and number (as the tabs on the
+   neck) and its remove button; the second is a menu chip to change it */
+.cgpair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cgbox {
+  --bx: #ff7a45;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 6px;
+  border-left: 4px solid var(--bx);
+  border-radius: 4px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cgbox[data-shape='C'] {
+  --bx: #4fb3ff;
+}
+.cgbox[data-shape='A'] {
+  --bx: #4cc38a;
+}
+.cgbox[data-shape='G'] {
+  --bx: #f5b83d;
+}
+.cgbox[data-shape='D'] {
+  --bx: #b48cff;
+}
+.cgbox .cgs {
+  display: none;
+}
+.cgbox > b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.cgtab {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: var(--bx);
+  color: #1b1b1b;
+  font-size: 11px;
+  font-weight: 700;
+}
+.cgbox .mk-mbtn {
+  font-size: 15px;
+}
+.tb-btn.cgx {
+  width: 32px;
+}
+.tb-btn.cgx .ic {
+  width: 18px;
+  height: 18px;
+}
+/* said by screen readers only */
+.vh {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .tb-tempo {
   display: flex;
   align-items: center;
@@ -446,6 +513,15 @@ input[type='range'] {
   #cgexts {
     display: inline;
   }
+  .cgbox .cgl {
+    display: none;
+  }
+  .cgbox .cgs {
+    display: inline;
+  }
+  .cgbox .mk-mbtn {
+    padding-left: 8px;
+  }
   .cgname {
     min-width: 64px;
   }
@@ -482,6 +558,19 @@ input[type='range'] {
   .tb-seg,
   .tb-cg {
     display: contents;
+  }
+  /* two boxes: ◀, both labels and ▶ stay together on their own line */
+  .tb-cg.two {
+    display: flex;
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+  .cgpair {
+    gap: 2px;
+  }
+  .cgbox {
+    gap: 2px;
+    padding-left: 4px;
   }
   .tb-tempo input[type='range'] {
     width: 80px;
@@ -616,6 +705,26 @@ input[type='range'] {
 .larr {
   vertical-align: -1px;
   margin-right: 7px;
+}
+.lbox {
+  position: relative;
+}
+/* the number of a box in the legend (two boxes), as the tab on its outline */
+.ltab {
+  position: absolute;
+  top: -9px;
+  left: -6px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  color: #1b1b1b;
+  font-size: 9px;
+  line-height: 1;
+}
+.legshared .larr {
+  vertical-align: -3px;
 }
 
 /* Keyboard shortcut list */

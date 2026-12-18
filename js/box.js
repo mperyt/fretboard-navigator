@@ -1,7 +1,21 @@
 // Neckster: the Box toggle (the key's CAGED shape over the neck) and the ◀ shape ▶ navigation in the toolbar.
 // Also the box's extensions (each view's own, BXK / bxOf in music.js): the handles under the neck and the − / + pop-up.
-import { model, boxWin, boxIdx, boxAllowed, boxFit, boxSel, bxOf, BXK, FMAX } from './music.js';
-import { $ } from './ui-kit.js';
+import {
+  model,
+  boxIdx,
+  boxAllowed,
+  boxFit,
+  boxSel,
+  bxOf,
+  BXK,
+  FMAX,
+  cagedWindows,
+  boxPair,
+  boxShown,
+  pairJ,
+  pairFix,
+} from './music.js';
+import { $, esc, menu } from './ui-kit.js';
 import { st, rt, save } from './state.js';
 import { L } from './i18n.js';
 import { set, draw } from './app.js';
@@ -16,35 +30,128 @@ export function boxUi(m) {
   // shapes that overlap the run are allowed: when the run changes, the shape moves to the nearest allowed one.
   const bon = boxSw(),
     bsw = $('boxsw');
-  if (st.view === 'run' && st.rbox) st.cg = boxFit(st, m);
+  // with two boxes kept, the run's fit is shown without being saved (boxPair), so the pair comes back elsewhere
+  if (st.view === 'run' && st.rbox && !pairKept()) st.cg = boxFit(st, m);
   bsw.setAttribute('aria-pressed', String(!!bon));
   bsw.setAttribute('aria-label', L('box'));
   bsw.dataset.tip =
     L('kt', { t: L('box'), k: 'B' }) +
     '. ' +
-    L(st.view === 'run' ? 't_box_run' : st.view === 'prog' ? 't_box_prog' : 't_box_map');
+    L(st.view === 'run' ? 't_box_run' : st.view === 'prog' ? 't_box_prog' : 't_box_map') +
+    ' ' +
+    L('t_box_two');
   bsw.onclick = () => {
     if (st.view === 'prog') return set({ pbox: !st.pbox });
     if (st.view !== 'run') return set({ mbox: !st.mbox });
     if (st.rbox) return set({ rbox: false });
-    // turning the box on in Diagonal run: the allowed shape nearest the nut for an up run, nearest the bridge going down
-    const ok = boxAllowed(st, model(st));
+    // turning the box on in Diagonal run: two boxes kept come back when both are along the run; else the allowed
+    // shape nearest the nut for an up run, nearest the bridge going down
+    const m2 = model(st),
+      ok = boxAllowed(st, m2);
+    if (boxPair({ ...st, rbox: true }, m2).j != null) return set({ rbox: true });
     set({ rbox: true, cg: st.rdir === 'down' ? ok[ok.length - 1] : ok[0] });
   };
-  const cw = boxWin(st),
-    ci = boxIdx(st),
+  const W = cagedWindows(st.t, st.sc),
+    P = boxPair(st, m),
+    two = P.j != null,
+    cw = W[P.i],
+    ci = P.i,
     ok = boxAllowed(st, m);
   $('cgname').textContent = L('cgname', { s: L('cg_' + cw.shape), p: cw.pat });
   extUi(m);
   $('cglab').dataset.tip = L(st.view === 'run' ? 't_cg_run' : 't_cg');
-  $('cgprev').setAttribute('aria-label', L('cgprev'));
-  $('cgprev').dataset.tip = L('kt', { t: L('cgprev'), k: '←' });
-  $('cgnext').setAttribute('aria-label', L('cgnext'));
-  $('cgnext').dataset.tip = L('kt', { t: L('cgnext'), k: '→' });
-  $('cgprev').disabled = !ok.some(j => j < ci);
-  $('cgnext').disabled = !ok.some(j => j > ci);
+  $('cglab').hidden = two;
+  $('cgpair').hidden = !two;
+  $('cgnav').classList.toggle('two', two);
+  if (two) pairUi(W, P, ok);
+  // Add box: the shape just above, or just below at the top of the neck (in Diagonal run, along the run only)
+  const add = $('cgadd'),
+    to = [ci + 1, ci - 1].find(j => ok.includes(j));
+  add.hidden = two || P.fell;
+  add.disabled = to == null;
+  add.setAttribute('aria-label', L('bx_add'));
+  add.dataset.tip = to == null ? L('t_bx_noadd') : L('t_bx_add');
+  const pv = two ? 'cgprev2' : 'cgprev',
+    nx = two ? 'cgnext2' : 'cgnext';
+  $('cgprev').setAttribute('aria-label', L(pv));
+  $('cgprev').dataset.tip = L('kt', { t: L(pv), k: '←' });
+  $('cgnext').setAttribute('aria-label', L(nx));
+  $('cgnext').dataset.tip = L('kt', { t: L(nx), k: '→' });
+  // two boxes move together, one shape at a time, only when both can (no wrap from one end of the neck to the other)
+  $('cgprev').disabled = two ? !(ok.includes(P.i - 1) && ok.includes(P.j - 1)) : !ok.some(j => j < ci);
+  $('cgnext').disabled = two ? !(ok.includes(P.i + 1) && ok.includes(P.j + 1)) : !ok.some(j => j > ci);
+  // said by screen readers when the boxes change
+  const one = i => L('bx_one', { s: L('cg_' + W[i].shape), a: W[i].lo, b: W[i].hi });
+  let live = '';
+  if (bon && two) {
+    const n = boxShown(st, m).shared.length;
+    live = L('bx_live', { a: one(P.i), b: one(P.j), c: n ? L('bx_shared', { n }) : L('bx_noshared') });
+  } else if (bon) live = one(P.i);
+  if ($('bxlive').textContent !== live) $('bxlive').textContent = live;
   return bon;
 }
+// Two boxes kept (st.cgd) for the current shape: shown in every view where both fit (boxPair).
+const pairKept = () => pairJ(cagedWindows(st.t, st.sc).length, boxIdx(st), st.cgd) != null;
+// A change of the two boxes. In Neck map Play plays the boxes: it stops (set). Elsewhere the boxes are only shown:
+// what plays goes on (the beat and the chart of a progression, a run).
+function pairSet(p) {
+  if (st.view === 'map') return set(p);
+  cancelDrag();
+  if ('cg' in p && !('cgd' in p)) p = { ...p, cgd: pairFix(cagedWindows(st.t, st.sc).length, p.cg, st.cgd) };
+  Object.assign(st, p);
+  save();
+  refresh();
+}
+// The two labels between ◀ and ▶: the first box (with its remove button), the second as a menu to change it (and
+// its remove button). Each label carries its shape's colour and its number, as on the neck.
+function pairUi(W, P, ok) {
+  const lab = i => L('bx_lab', { s: L('cg_' + W[i].shape), p: W[i].pat, a: W[i].lo, b: W[i].hi }),
+    one = i => L('bx_one', { s: L('cg_' + W[i].shape), a: W[i].lo, b: W[i].hi });
+  $('cgb1').dataset.shape = W[P.i].shape;
+  $('cgb2').dataset.shape = W[P.j].shape;
+  const short = i => L('cgshort', { s: L('cg_' + W[i].shape), a: W[i].lo, b: W[i].hi });
+  $('cgp1').innerHTML = `<span class="cgl">${esc(lab(P.i))}</span><span class="cgs">${esc(short(P.i))}</span>`;
+  $('cgb1').dataset.tip = one(P.i);
+  for (const [id, k, i] of [
+    ['cgx1', 'bx_rm1', P.i],
+    ['cgx2', 'bx_rm2', P.j],
+  ]) {
+    $(id).setAttribute('aria-label', L(k, { t: one(i) }));
+    $(id).dataset.tip = L(k, { t: one(i) });
+  }
+  // the second box: the first box's neighbours first, then the other shapes (all but the first box), lowest first
+  const near = [P.i - 1, P.i + 1].filter(j => ok.includes(j)),
+    rest = ok.filter(j => j !== P.i && !near.includes(j));
+  menu($('cgp2'), {
+    items: near.map(j => [j, lab(j)]).concat(rest.map((j, k) => [j, lab(j), k === 0 && near.length > 0])),
+    value: P.j,
+    label: L('bx_second'),
+    text: lab(P.j),
+    short: short(P.j),
+    tip: L('t_bx_second'),
+    chip: true,
+    onSelect: j => pairSet({ cgd: +j - P.i }),
+  });
+}
+$('cgadd').onclick = () => {
+  const m = model(st),
+    P = boxPair(st, m),
+    ok = boxAllowed(st, m),
+    to = [P.i + 1, P.i - 1].find(j => ok.includes(j));
+  if (P.j != null || to == null) return;
+  pairSet({ cg: P.i, cgd: to - P.i });
+};
+// Remove the second box: back to the first alone, with its extensions. Remove the first: the second stays, alone.
+$('cgx2').onclick = () => {
+  pairSet({ cgd: 0 });
+  $('cgadd').focus();
+};
+$('cgx1').onclick = () => {
+  const P = boxPair(st, model(st));
+  if (P.j == null) return;
+  pairSet({ cg: P.j, cgd: 0 });
+  $('cgadd').focus();
+};
 // On a narrow screen the neck scrolls sideways: bring the new shape into view.
 function showBox() {
   const el = $('boxshape'),
@@ -55,27 +162,31 @@ function showBox() {
   if (r.left < w.left || r.right > w.right)
     wrap.scrollBy({ left: r.left + r.width / 2 - (w.left + w.width / 2), behavior: 'smooth' });
 }
-// ◀ ▶ go to the previous or next allowed shape.
-$('cgprev').onclick = () => {
-  const i = boxIdx(st),
-    ok = boxAllowed(st, model(st)).filter(j => j < i);
-  if (!ok.length) return;
-  set({ cg: ok[ok.length - 1] });
+// ◀ ▶ go to the previous or next allowed shape. Two boxes move together, one shape each, keeping their order.
+function navBox(d) {
+  const m = model(st),
+    P = boxPair(st, m),
+    ok = boxAllowed(st, m);
+  if (P.j != null) {
+    if (!ok.includes(P.i + d) || !ok.includes(P.j + d)) return;
+    set({ cg: P.i + d });
+  } else {
+    const c = ok.filter(j => (d < 0 ? j < P.i : j > P.i));
+    if (!c.length) return;
+    set({ cg: d < 0 ? c[c.length - 1] : c[0] });
+  }
   showBox();
-};
-$('cgnext').onclick = () => {
-  const i = boxIdx(st),
-    ok = boxAllowed(st, model(st)).find(j => j > i);
-  if (ok == null) return;
-  set({ cg: ok });
-  showBox();
-};
+}
+$('cgprev').onclick = () => navBox(-1);
+$('cgnext').onclick = () => navBox(1);
 
 // ---------- The box's extensions ----------
 // The counts shown: the ones being dragged (rt.bxp, not saved yet), else the saved ones.
 export const bxNow = () => rt.bxp || bxOf(st);
+// The shape shown alone now (in Diagonal run, the run's fit when two boxes kept do not both fit the run).
+const winNow = (m = model(st)) => cagedWindows(st.t, st.sc)[boxPair(st, m).i];
 // The box shown now, with its extensions (see boxSel).
-export const selNow = (m = model(st)) => boxSel(st, m, boxWin(st), bxNow().l, bxNow().r);
+export const selNow = (m = model(st)) => boxSel(st, m, winNow(m), bxNow().l, bxNow().r);
 // Where the outline's edges are, in the neck's SVG units (as drawNeck draws them).
 const NUT = 70,
   FW = 52,
@@ -88,7 +199,12 @@ const edges = b => {
 };
 // The fret range and the counters in the toolbar (also while dragging).
 function extUi(m) {
-  const cw = boxWin(st),
+  // two boxes: each is its shape alone, the extensions wait (kept) until one box is left
+  if (boxPair(st, m).j != null) {
+    $('cgext').hidden = true;
+    return;
+  }
+  const cw = winNow(),
     b = selNow(m),
     n = bxNow(),
     lim = n.l > b.L || n.r > b.R;
@@ -112,7 +228,7 @@ const vt = (k, f, side) =>
 // The handles under the neck: one at each outer edge of the box, on a thin line. Called after every drawing.
 export function railUi() {
   const rail = $('bxrail'),
-    on = boxOn(st) && !rt.picking;
+    on = boxOn(st) && !rt.picking && boxPair(st, model(st)).j == null;
   rail.hidden = !on;
   if (!on) {
     $('bxpop').hidden = true;
@@ -121,7 +237,7 @@ export function railUi() {
   const b = selNow(),
     [x1, x2] = edges(b),
     pc = x => (x / VW) * 100 + '%',
-    sh = boxWin(st).shape;
+    sh = winNow().shape;
   rail.dataset.shape = sh;
   $('bxline').style.left = pc(x1);
   $('bxline').style.width = ((x2 - x1) / VW) * 100 + '%';
@@ -208,7 +324,7 @@ export function cancelDrag() {
 // outwards, so every step can be reached by dragging.
 function stops(side, other) {
   const m = model(st),
-    w = boxWin(st),
+    w = winNow(),
     max = side === 'l' ? boxSel(st, m, w, 0, 0).maxL : boxSel(st, m, w, 0, 0).maxR,
     xs = [];
   for (let k = 0; k <= max; k++) {

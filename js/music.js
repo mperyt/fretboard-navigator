@@ -801,9 +801,84 @@ export function boxSel(st, m, w = boxWin(st), L = bxOf(st).l, R = bxOf(st).r) {
     hi: Math.max(...phys.map(b => b[1])),
   };
 }
-// Whether string s, fret f is inside box b: a window {lo, hi}, or a box from boxSel (its phys bands); pad widens it.
+// Whether string s, fret f is inside box b: a window {lo, hi}, a box from boxSel (its phys bands), or two boxes from
+// dualSel (inside either); pad widens it.
 export const inBoxAt = (b, s, f, pad = 0) =>
-  b.phys ? f >= b.phys[s][0] - pad && f <= b.phys[s][1] + pad : f >= b.lo - pad && f <= b.hi + pad;
+  b.parts
+    ? b.parts.some(p => inBoxAt(p, s, f, pad))
+    : b.phys
+      ? f >= b.phys[s][0] - pad && f <= b.phys[s][1] + pad
+      : f >= b.lo - pad && f <= b.hi + pad;
+// ---------- Two boxes (Add box) ----------
+// The second box is kept as its distance from the first in cagedWindows() (st.cgd: 0 = one box, -1 = the shape just
+// below, 1 = the one just above...), so ◀ ▶ move both and keep their order, and a new tonic tries the same distance.
+// The first box (st.cg) stays the anchor, even when the second is lower on the neck.
+export const cgdOf = v => (Number.isInteger(v) ? v : 0);
+// The second box's index for first box i among n shapes, or null (one box).
+export function pairJ(n, i, d) {
+  d = cgdOf(d);
+  const j = i + d;
+  return d && j >= 0 && j < n ? j : null;
+}
+// The distance to keep when the first box is now i of n (a new tonic, scale or first box): the same, else the
+// neighbour on that side, else the neighbour on the other side, else 0 (one box).
+export function pairFix(n, i, d) {
+  d = cgdOf(d);
+  if (!d) return 0;
+  const sg = Math.sign(d);
+  for (const x of [d, sg, -sg]) if (pairJ(n, i, x) != null) return x;
+  return 0;
+}
+// The boxes shown in the current view: {i, j}, indexes in cagedWindows() (j null for one box); fell: two boxes are
+// kept but they do not both fit this view (Diagonal run shows the shapes along the run only), so one box shows (the
+// usual fit), and the saved pair is not touched.
+export function boxPair(st, m) {
+  const n = cagedWindows(st.t, st.sc).length,
+    i = boxIdx(st),
+    j = pairJ(n, i, st.cgd);
+  if (st.view !== 'run') return { i, j, fell: false };
+  if (j == null) return { i, j, fell: false };
+  const ok = boxAllowed(st, m);
+  if (ok.includes(i) && ok.includes(j)) return { i, j, fell: false };
+  return { i: boxFit(st, m), j: null, fell: true };
+}
+// Two boxes, each the shape alone (extensions are set aside while two boxes show): a and b from boxSel; only: the
+// notes of one box only ([a only, b only]); shared: the notes in both (same string and fret); notes: every note once,
+// each string from low to high fret (as boxSel); bands: per string, the lowest to highest note (for the legend's
+// range); lo, hi: the fret range. Also usable as a box for inBoxAt and tonesInBox (inside either box).
+export function dualSel(st, m, wa, wb) {
+  const a = boxSel(st, m, wa, 0, 0),
+    b = boxSel(st, m, wb, 0, 0),
+    k = n => n[0] + '-' + n[1],
+    A = new Set(a.notes.map(k)),
+    B = new Set(b.notes.map(k)),
+    notes = [];
+  for (let s = 5; s >= 0; s--)
+    for (let f = 0; f <= FMAX; f++) if (A.has(s + '-' + f) || B.has(s + '-' + f)) notes.push([s, f]);
+  return {
+    dual: true,
+    a,
+    b,
+    parts: [a, b],
+    notes,
+    base: notes,
+    shared: notes.filter(n => A.has(k(n)) && B.has(k(n))),
+    only: [notes.filter(n => !B.has(k(n))), notes.filter(n => !A.has(k(n)))],
+    L: 0,
+    R: 0,
+    lo: Math.min(a.lo, b.lo),
+    hi: Math.max(a.hi, b.hi),
+  };
+}
+// What the box shows in the current view: two boxes (dualSel) or one with this view's extensions (boxSel; L, R: the
+// counts to use, by default the saved ones).
+export function boxShown(st, m, L, R) {
+  const w = cagedWindows(st.t, st.sc),
+    p = boxPair(st, m);
+  if (p.j != null) return dualSel(st, m, w[p.i], w[p.j]);
+  const e = bxOf(st);
+  return boxSel(st, m, w[p.i], L ?? e.l, R ?? e.r);
+}
 // The shapes the box overlay may show: all of them, except in Diagonal run, where only the shapes whose fret window
 // overlaps the run's fret range (lowest to highest fret of the run), even partly. Indexes in cagedWindows().
 export function boxAllowed(st, m) {
@@ -837,15 +912,21 @@ export function seqFor(st, m) {
   else if (st.view === 'one') {
     for (let f = 0; f <= FMAX; f++) if (visible(st, m, st.str, f)) b.push([st.str, f]);
   } else if (st.view === 'map' && st.mbox) {
-    const seen = new Set();
-    b = boxSel(st, m).notes;
-    b.sort((x, y) => OPEN[x[0]] + x[1] - (OPEN[y[0]] + y[1]));
-    b = b.filter(n => {
-      const k = OPEN[n[0]] + n[1];
-      if (seen.has(k)) return false;
-      seen.add(k);
-      return true;
-    });
+    const seen = new Set(),
+      bx = boxShown(st, m);
+    // two boxes: every position once, string by string from the low E, low to high fret on each (shared positions
+    // once, some pitches twice). One box: low to high, one note per pitch.
+    if (bx.dual) b = bx.notes.slice();
+    else {
+      b = bx.notes;
+      b.sort((x, y) => OPEN[x[0]] + x[1] - (OPEN[y[0]] + y[1]));
+      b = b.filter(n => {
+        const k = OPEN[n[0]] + n[1];
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+    }
   }
   if (st.dir === 'down') return b.slice().reverse();
   if (st.dir === 'both') return b.concat(b.slice().reverse().slice(1));

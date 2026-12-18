@@ -992,3 +992,119 @@ test('box extensions: a chord tone inside the box (C♯ of A7 on string 3 fret 6
   assert.deepEqual(F.bxOf({ ...all, view: 'prog' }), { l: 0, r: 4 });
   assert.deepEqual(F.bxOf({ ...all, view: 'one' }), { l: 0, r: 0 });
 });
+
+// ---------- Two boxes (Add box, 18 Dec 2026) ----------
+const keyOf = n => SN[n[0]] + n[1];
+const keys = N => N.map(keyOf).sort();
+const ampS = o => Object.assign({ t: 9, sc: 'mpent', view: 'map', mbox: true, dir: 'up', cg: 2, cgd: 0 }, o);
+
+test('two boxes: the reference pair E (5-8) + D (7-10) in A minor pentatonic, either way round', () => {
+  const s = ampS(),
+    m = F.model(s),
+    W = F.cagedWindows(9, 'mpent');
+  assert.equal(W[2].shape + W[2].lo + '-' + W[2].hi, 'E5-8');
+  assert.equal(W[3].shape + W[3].lo + '-' + W[3].hi, 'D7-10');
+  const d = F.dualSel(s, m, W[2], W[3]),
+    r = F.dualSel(s, m, W[3], W[2]);
+  assert.equal(d.a.notes.length, 12);
+  assert.equal(d.b.notes.length, 12);
+  assert.equal(d.notes.length, 18);
+  assert.deepEqual(keys(d.shared), ['A7', 'B8', 'D7', 'E8', 'G7', 'e8'].sort());
+  assert.deepEqual(keys(d.only[0]), ['A5', 'B5', 'D5', 'E5', 'G5', 'e5'].sort());
+  assert.deepEqual(keys(d.only[1]), ['A10', 'B10', 'D10', 'E10', 'G9', 'e10'].sort());
+  // D-string fret 7 is a root and a shared position; G9 and B5 sound the same E and both stay
+  assert.equal(m.deg[(OPEN[3] + 7) % 12].role, 'root');
+  assert.ok(keys(d.notes).includes('G9') && keys(d.notes).includes('B5'));
+  // reversed: the roles swap, the union and the shared positions are the same
+  assert.deepEqual(keys(r.notes), keys(d.notes));
+  assert.deepEqual(keys(r.shared), keys(d.shared));
+  assert.deepEqual(keys(r.a.notes), keys(d.b.notes));
+  // each half is exactly the single box
+  assert.deepEqual(plain(d.a.notes), plain(F.boxSel(s, m, W[2], 0, 0).notes));
+  assert.deepEqual(plain(d.b.notes), plain(F.boxSel(s, m, W[3], 0, 0).notes));
+  // the pair is read from the state: cg is the first box, cgd the distance to the second
+  const p = F.boxPair(ampS({ cgd: 1 }), m);
+  assert.deepEqual([p.i, p.j], [2, 3]);
+  assert.deepEqual(plain(F.boxShown(ampS({ cgd: 1 }), m).shared), plain(d.shared));
+  assert.deepEqual([F.boxPair(ampS({ cg: 3, cgd: -1 }), m).i, F.boxPair(ampS({ cg: 3, cgd: -1 }), m).j], [3, 2]);
+});
+
+test('two boxes: inside either box, never the gap; extensions are set aside', () => {
+  const s = ampS({ cgd: 3, mbxr: 2 }),
+    m = F.model(s),
+    W = F.cagedWindows(9, 'mpent');
+  // 1 + 4: E 5-8 and A 12-15, 24 positions, none shared, nothing between them
+  assert.equal(W[5].shape + W[5].lo + '-' + W[5].hi, 'A12-15');
+  const d = F.boxShown(s, m);
+  assert.equal(d.notes.length, 24);
+  assert.equal(d.shared.length, 0);
+  assert.ok(d.notes.every(([, f]) => f <= 8 || f >= 12));
+  assert.equal(F.inBoxAt(d, 2, 10), false);
+  assert.equal(F.inBoxAt(d, 2, 7) && F.inBoxAt(d, 2, 14), true);
+  // A7 over A minor pentatonic: C# on the G string, fret 6, is a chord tone inside the box, not a shared position
+  const a7 = F.parseChord('A7');
+  const pair = F.boxShown(ampS({ cgd: 1 }), m);
+  assert.ok(F.tonesInBox(a7, pair).some(([s2, f]) => s2 === 2 && f === 6));
+  assert.equal(pair.shared.length, 6);
+  // one box again: the extensions come back
+  assert.equal(F.boxShown(ampS({ mbxr: 1 }), m).R, 1);
+});
+
+test('two boxes: the distance is kept, else the nearest neighbour on that side, then the other side, else one box', () => {
+  assert.equal(F.pairFix(9, 3, 2), 2);
+  assert.equal(F.pairFix(9, 7, 2), 1);
+  assert.equal(F.pairFix(9, 8, 2), -1);
+  assert.equal(F.pairFix(9, 0, -3), 1);
+  assert.equal(F.pairFix(1, 0, 1), 0);
+  assert.equal(F.pairFix(9, 4, 'x'), 0);
+  assert.equal(F.pairJ(9, 8, 1), null);
+  assert.equal(F.pairJ(9, 0, -1), null);
+});
+
+test('two boxes: Neck map plays every position of both boxes once, string by string', () => {
+  const s = ampS({ cgd: 1 }),
+    m = F.model(s),
+    d = F.boxShown(s, m),
+    up = F.seqFor(s, m),
+    pitch = n => OPEN[n[0]] + n[1];
+  // every position once, string by string from the low E, low to high fret on each
+  assert.equal(up.length, 18);
+  assert.equal(new Set(up.map(keyOf)).size, 18);
+  assert.deepEqual(plain(up), plain(d.notes));
+  assert.equal(fmt(up.slice(0, 6)), 'E5 E8 E10 A5 A7 A10');
+  assert.equal(up.filter(n => d.shared.some(x => keyOf(x) === keyOf(n))).length, 6);
+  assert.deepEqual(plain(F.seqFor({ ...s, dir: 'down' }, m)), plain(up.slice().reverse()));
+  const both = F.seqFor({ ...s, dir: 'both' }, m);
+  assert.equal(both.length, 2 * up.length - 1);
+  // every scale and tonic: each half of every pair is its single box
+  for (const sc of Object.keys(F.SC))
+    for (let t = 0; t < 12; t++) {
+      const W = F.cagedWindows(t, sc),
+        S = { t, sc, view: 'map', mbox: true },
+        M = F.model(S);
+      for (let i = 0; i + 1 < W.length; i++) {
+        const p = F.dualSel(S, M, W[i], W[i + 1]);
+        assert.deepEqual(plain(p.a.notes), plain(F.boxSel(S, M, W[i], 0, 0).notes));
+        assert.deepEqual(plain(p.b.notes), plain(F.boxSel(S, M, W[i + 1], 0, 0).notes));
+        assert.equal(p.notes.length, p.a.notes.length + p.b.notes.length - p.shared.length);
+      }
+    }
+});
+
+test('two boxes: Diagonal run keeps its run, and shows one box when the pair is not along the run', () => {
+  const s = { t: 9, sc: 'mpent', view: 'run', rbox: true, rstyle: 'oct', rdir: 'up', b3: 'root', start: 0, cg: 2 },
+    m = F.model(s),
+    ok = F.boxAllowed(s, m),
+    path = plain(F.runPath(s, m));
+  const fit = F.boxPair({ ...s, cgd: 1 }, m);
+  if (ok.includes(2) && ok.includes(3)) assert.deepEqual([fit.i, fit.j, fit.fell], [2, 3, false]);
+  assert.deepEqual(plain(F.runPath({ ...s, cgd: 1 }, m)), path);
+  // a pair far from the run: one box (the usual fit), and the saved pair is left as it is
+  const far = { ...s, cg: F.cagedWindows(9, 'mpent').length - 2, cgd: 1 };
+  if (!ok.includes(far.cg)) {
+    const p = F.boxPair(far, m);
+    assert.equal(p.j, null);
+    assert.equal(p.fell, true);
+    assert.ok(ok.includes(p.i));
+  }
+});

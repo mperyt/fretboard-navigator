@@ -23,6 +23,10 @@ import {
   boxSel,
   boxAllowed,
   boxFit,
+  boxPair,
+  boxShown,
+  dualSel,
+  pairFix,
   guideTones,
   guideMoves,
   progVoicings,
@@ -49,6 +53,9 @@ globalThis.__fn = {
   boxSel,
   boxAllowed,
   boxFit,
+  boxPair,
+  boxShown,
+  dualSel,
   guideTones,
   guideMoves,
   progVoicings,
@@ -78,6 +85,12 @@ export function set(p) {
     });
     p = Object.assign({}, p, { cg: best });
   }
+  // Two boxes: the second keeps its distance from the first where it can, else the nearest neighbour on that side,
+  // then on the other side, else one box (pairFix).
+  if ('cg' in p && !('cgd' in p) && st.cgd)
+    p = Object.assign({}, p, {
+      cgd: pairFix(cagedWindows(p.t ?? st.t, p.sc ?? st.sc).length, p.cg, st.cgd),
+    });
   Object.assign(st, p);
   save();
   rt.picking = false;

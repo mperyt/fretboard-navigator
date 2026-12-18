@@ -10,10 +10,11 @@ import {
   runPath,
   dualRun,
   cagedWindows,
-  boxWin,
   boxNotes,
   boxSel,
   bxOf,
+  boxPair,
+  dualSel,
   tonesInBox,
   guideTones,
   guideMoves,
@@ -54,9 +55,15 @@ export function drawNeck(st) {
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
   // With its extensions (this view's, bxOf, or the counts being dragged): BX, from boxSel. BW is the shape's window.
-  const BW = boxOn(st) ? boxWin(st) : null,
-    BX = BW ? boxSel(st, m, BW, (rt.bxp || bxOf(st)).l, (rt.bxp || bxOf(st)).r) : null,
-    inBox = new Set(BX ? BX.notes.map(([s, f]) => s + '-' + f) : []);
+  // Two boxes (Add box): BW2 is the second shape's window, BX from dualSel (each shape alone, no extensions); SH: the
+  // positions in both (same string and fret).
+  const BP = boxOn(st) ? boxPair(st, m) : null,
+    WINS = cagedWindows(st.t, st.sc),
+    BW = BP ? WINS[BP.i] : null,
+    BW2 = BP && BP.j != null ? WINS[BP.j] : null,
+    BX = BW2 ? dualSel(st, m, BW, BW2) : BW ? boxSel(st, m, BW, (rt.bxp || bxOf(st)).l, (rt.bxp || bxOf(st)).r) : null,
+    inBox = new Set(BX ? BX.notes.map(([s, f]) => s + '-' + f) : []),
+    SH = BW2 ? new Set(BX.shared.map(([s, f]) => s + '-' + f)) : null;
   // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
   // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
   const boxPts = w => notePts(boxNotes(st, m, w));
@@ -89,7 +96,27 @@ export function drawNeck(st) {
   };
   const ptsStr = pts => pts.map(p => p.join(',')).join(' ');
   let baseEdge = '';
-  if (BW) {
+  if (BW2) {
+    // Two boxes: each shape's own outline in its colour (solid; dashes are for an extended box's edge), lightly filled,
+    // so the positions they share show both fills. A small numbered tab on each outline's upper edge tells them apart
+    // without colour: the first at its left end, the second at its right end.
+    const op = st.view === 'run' && st.rdir === 'both' ? 0.05 : 0.13;
+    [
+      [BX.a, BW, 1],
+      [BX.b, BW2, 2],
+    ].forEach(([b, w, n]) => {
+      const pts = ptsStr(bandPts(b.bands)),
+        col = SHAPECOL[w.shape];
+      if (!pts) return;
+      h += `<polygon id="${n === 1 ? 'boxshape' : 'boxshape2'}" class="boxpair" data-role="${n}" data-shape="${w.shape}" points="${pts}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
+      const s0 = b.bands.findIndex(Boolean),
+        x =
+          n === 1
+            ? (b.bands[s0][0] === 0 ? NUT - 46 : NUT + (b.bands[s0][0] - 1) * FW) + 2
+            : NUT + b.bands[s0][1] * FW - 18;
+      baseEdge += `<g class="boxtab" data-role="${n}" style="pointer-events:none"><rect x="${x}" y="${sy(s0) - SP / 2 - 14}" width="16" height="14" rx="3" fill="${col}"/><text x="${x + 8}" y="${sy(s0) - SP / 2 - 3}" font-size="11" font-weight="700" text-anchor="middle" fill="#1b1b1b">${n}</text></g>`;
+    });
+  } else if (BW) {
     // The box: one solid outline around the shape and its extensions. When it is extended, the extensions are
     // filled more lightly than the shape itself (#boxbase), whose edge shows as a quiet dashed line (not in Diagonal
     // run, where dashes mean slides: there only the fill tells them apart).
@@ -238,6 +265,12 @@ export function drawNeck(st) {
       const c = d ? COL[d.role] : ['#8f8880', '#ffffff'];
       const lab = d ? (st.lab === 'n' ? pretty(d.name) : prettyD(d.dn)) : ch.nm[pc] || '';
       h += `<g data-s="${s}" data-f="${f}"${pk != null ? ` data-pick="${pk}"` : ''} style="cursor:${PK && pk == null ? 'default' : 'pointer'}" opacity="${op}">`;
+      // a position both boxes share: a small bar on each side of the note, in each shape's colour (the lower box on
+      // the left), edged in white, so the pair reads even without colour
+      if (SH && SH.has(k)) {
+        const [cl, cr] = (BW2.lo < BW.lo ? [BW2, BW] : [BW, BW2]).map(w => SHAPECOL[w.shape]);
+        h += `<g class="shmark" style="pointer-events:none"><rect x="${fx(f) - 23.5}" y="${sy(s) - 7}" width="3" height="14" rx="1" fill="${cl}" stroke="#ffffff" stroke-width=".8"/><rect x="${fx(f) + 20.5}" y="${sy(s) - 7}" width="3" height="14" rx="1" fill="${cr}" stroke="#ffffff" stroke-width=".8"/></g>`;
+      }
       if (pk != null)
         h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5"/>`;
       if (inC) {
@@ -404,8 +437,25 @@ export function legend(m, seven) {
   }
   // with the box on: the key's box shown, in its colour, so it is told apart from a chord's form
   if (boxOn(st) && !(st.view === 'run' && rt.picking)) {
-    const k = boxWin(st).shape;
-    lh += `<span class="legbox"><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>${st.bxhint ? '' : `<span class="bxhint">${esc(L('bx_hint'))}</span>`}`;
+    const P = boxPair(st, m),
+      W = cagedWindows(st.t, st.sc),
+      sw = (k, n) =>
+        `<span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24">${n ? `<b class="ltab" style="background:${SHAPECOL[k]}">${n}</b>` : ''}</span>`;
+    if (P.j != null) {
+      // two boxes: each with its colour and number, then the positions they share (counted before any display filter)
+      const n = dualSel(st, m, W[P.i], W[P.j]).shared.length,
+        cl = SHAPECOL[(W[P.j].lo < W[P.i].lo ? W[P.j] : W[P.i]).shape],
+        cr = SHAPECOL[(W[P.j].lo < W[P.i].lo ? W[P.i] : W[P.j]).shape];
+      [P.i, P.j].forEach(
+        (i, r) =>
+          (lh += `<span class="legbox" data-role="${r + 1}">${sw(W[i].shape, r + 1)}${esc(L('bx_one', { s: L('cg_' + W[i].shape), a: W[i].lo, b: W[i].hi }))}</span>`),
+      );
+      lh += `<span class="legshared" data-tip="${esc(L('t_bx_shared'))}"><svg class="larr" width="34" height="16" viewBox="0 0 34 16" aria-hidden="true">${n ? `<rect x="5" y="1" width="3" height="14" rx="1" fill="${cl}" stroke="#ffffff" stroke-width=".8"/><circle cx="17" cy="8" r="6" fill="var(--mute)"/><rect x="26" y="1" width="3" height="14" rx="1" fill="${cr}" stroke="#ffffff" stroke-width=".8"/>` : `<circle cx="17" cy="8" r="6" fill="none" stroke="var(--mute)" stroke-width="1.5"/>`}</svg>${esc(n ? L('bx_shared', { n }) : L('bx_noshared'))}</span>`;
+    } else {
+      const k = W[P.i].shape;
+      lh += `<span class="legbox">${sw(k)}${esc(L('cgshape', { s: L('cg_' + k) }))}</span>${st.bxhint ? '' : `<span class="bxhint">${esc(L('bx_hint'))}</span>`}`;
+      if (P.fell) lh += `<span class="dualmsg" role="status">${esc(L('bx_fell'))}</span>`;
+    }
   }
   $('legend').innerHTML = lh;
 }
