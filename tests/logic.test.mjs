@@ -992,3 +992,86 @@ test('box extensions: a chord tone inside the box (C♯ of A7 on string 3 fret 6
   assert.deepEqual(F.bxOf({ ...all, view: 'prog' }), { l: 0, r: 4 });
   assert.deepEqual(F.bxOf({ ...all, view: 'one' }), { l: 0, r: 0 });
 });
+
+test('a click on a chord chip strums one grip: the voicing shown, inside the box, else the lowest CAGED form', () => {
+  const ch = (d, q, t = 9, sc = 'maj') => F.chipChord({ d, a: 0, q, b: 4 }, t, sc);
+  // A major, All chord tones, box off: the lowest CAGED form, the open A chord, low string first
+  assert.equal(fmt(F.chipGrip(ch(0, 'tri'), { pvoice: 'all', pset: 0 }, null)), 'A0 D2 G2 B2 e0');
+  // Triads on strings 1-3: the lowest one, three notes; G7 in C keeps its triad G B D
+  assert.equal(fmt(F.chipGrip(ch(4, '7th', 0), { pvoice: 'triad', pset: 0 }, null)), 'G4 B3 e3');
+  // with the box on, the grip lies inside the box: A major in the E box (frets 7 to 10 in C... here A: frets 4-7)
+  const s = { t: 9, sc: 'maj', pvoice: 'caged', pset: 0, cg: 2, view: 'prog' },
+    w = F.cagedWindows(9, 'maj')[2],
+    g = F.chipGrip(ch(0, 'tri'), s, w);
+  assert.ok(g.every(([, f]) => f >= w.lo - 1 && f <= w.hi + 1), `inside ${w.lo}-${w.hi}: ${fmt(g)}`);
+  // one note per string, low to high
+  assert.deepEqual(
+    g.map(x => x[0]),
+    [...new Set(g.map(x => x[0]))].sort((a, b) => b - a),
+  );
+  // a chord with no CAGED form (sus4) gets no grip: the page plays the backing sound
+  assert.equal(F.chipGrip(F.chipChord({ d: 0, a: 0, q: 'sus4', b: 4 }, 9, 'maj'), { pvoice: 'all' }, null), null);
+});
+
+test('Play starts on the selected chip and the loop wraps to the first chord', () => {
+  const p = F.chipEvents(F.chartChips('A | E | F#m D', 4, 9, 'maj'), 9, 'maj', 4);
+  assert.equal(F.progFrom(p.events, 0), 0);
+  assert.equal(F.progFrom(p.events, 1), 4);
+  assert.equal(F.progFrom(p.events, 3), 10, 'D starts on beat 3 of bar 3');
+  assert.equal(F.progFrom(p.events, 9), 0, 'no such chip: from the start');
+  // from E (beat 4) in a 12-beat chart: beats 4..11, then 0.. with the loop, the end without it
+  const seq = loop => Array.from({ length: 10 }, (_, b) => F.progBeat(b, 4, p.total, loop));
+  assert.deepEqual(seq(true), [4, 5, 6, 7, 8, 9, 10, 11, 0, 1]);
+  assert.deepEqual(seq(false), [4, 5, 6, 7, 8, 9, 10, 11, -1, -1]);
+  assert.deepEqual(
+    Array.from({ length: 13 }, (_, b) => F.progBeat(b, 0, 12, false)).slice(-2),
+    [11, -1],
+    'from the first chip, as before',
+  );
+});
+
+test('share links: a progression survives the round trip; bad or newer links are refused', () => {
+  const p = {
+    name: 'Mój blues « été » ♯',
+    chips: [
+      { d: 0, a: 0, q: '7th', b: 4 },
+      { d: 3, a: 0, q: 'tri', b: 2 },
+      { d: 6, a: -1, q: 'm7b5', b: 4 / 3 },
+      { d: 4, a: 1, q: '', b: 0.5 },
+    ],
+    bpb: 3,
+    bpm: 132,
+    t: 4,
+    sc: 'min',
+  };
+  const code = F.shareCode(p);
+  assert.match(code, /^[A-Za-z0-9_-]+$/, 'URL-safe, no padding');
+  assert.deepEqual(plain(F.shareRead(code)), { p: plain(p) });
+  // every built-in preset in every scale family, and a long chart, stay short enough for a chat message
+  for (const b of F.BUILTIN) {
+    const q = { name: b.id, chips: F.presetChips(b, F.presetScale(b, 'maj')), bpb: 4, bpm: 90, t: 0, sc: 'maj' };
+    assert.deepEqual(plain(F.shareRead(F.shareCode(q)).p), plain(q));
+    assert.ok(F.shareCode(q).length < 600, `${b.id}: ${F.shareCode(q).length} characters`);
+  }
+  const enc = a => Buffer.from(JSON.stringify(a)).toString('base64url');
+  const good = [1, 9, 'maj', 4, 90, [[0, 0, 'tri', 4]], ''];
+  assert.equal(F.shareRead(enc(good)).p.chips.length, 1);
+  assert.equal(F.shareRead(enc([1, 9, 'maj', 4, 90, [[0, 0, 'tri', 4]]])).p.name, '', 'no name');
+  for (const [why, a] of [
+    ['tonic out of range', [1, 12, 'maj', 4, 90, [[0, 0, 'tri', 4]], '']],
+    ['unknown scale', [1, 9, 'lydian', 4, 90, [[0, 0, 'tri', 4]], '']],
+    ['scale from the prototype', [1, 9, 'toString', 4, 90, [[0, 0, 'tri', 4]], '']],
+    ['beats per bar', [1, 9, 'maj', 5, 90, [[0, 0, 'tri', 4]], '']],
+    ['tempo', [1, 9, 'maj', 4, 900, [[0, 0, 'tri', 4]], '']],
+    ['no chips', [1, 9, 'maj', 4, 90, [], '']],
+    ['degree', [1, 9, 'maj', 4, 90, [[7, 0, 'tri', 4]], '']],
+    ['quality', [1, 9, 'maj', 4, 90, [[0, 0, '<b>', 4]], '']],
+    ['beats', [1, 9, 'maj', 4, 90, [[0, 0, 'tri', 0]], '']],
+    ['name', [1, 9, 'maj', 4, 90, [[0, 0, 'tri', 4]], { x: 1 }]],
+    ['not an array', { v: 1 }],
+    ['version 0', [0, 9, 'maj', 4, 90, [[0, 0, 'tri', 4]], '']],
+  ])
+    assert.deepEqual(F.shareRead(enc(a)), { err: 'e_share' }, why);
+  assert.deepEqual(F.shareRead(enc([2, 9, 'maj', 4, 90, [], ''])), { err: 'e_share_new' });
+  for (const junk of ['', 'zz', '%%%', '!!!!', enc('hello')]) assert.deepEqual(F.shareRead(junk), { err: 'e_share' });
+});

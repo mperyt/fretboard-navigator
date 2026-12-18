@@ -1023,3 +1023,88 @@ export function voicingBoxes(c, st, wins) {
   const cand = st.pvoice === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
   return wins.map((w, i) => i).filter(i => cand.some(x => x.n.every(([, f]) => f >= wins[i].lo && f <= wins[i].hi)));
 }
+// A click on a chord chip strums one grip of chord c: [string, fret], low string first. The voicing the neck shows
+// (st.pvoice caged or triad, inside box when it is given), else a CAGED form (All chord tones, or no voicing of that
+// kind); the lowest on the neck when several. null: the chord has no CAGED form either (the page plays the backing
+// sound instead).
+export function chipGrip(c, st, box) {
+  let g = chordVoicings(c, st, box);
+  if (!g) g = chordVoicings(c, Object.assign({}, st, { pvoice: 'caged' }), box);
+  if (!g || !g.length) return null;
+  const n = g.reduce((b, x) => (meanFret(x.n) < meanFret(b.n) ? x : b)).n;
+  return n.slice().sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+}
+// Progression playback starts on chip i (the selected one): the beat where it starts, 0 when there is no such chip.
+export const progFrom = (events, i) => (events && events[i] ? events[i].start : 0);
+// Beat b of a playback that started on beat `from` (b counts from Play, 0 after the count-in): its beat in the
+// chart, wrapping to the first chord, or -1 when it has ended (no loop, past the last chord).
+export function progBeat(b, from, total, loop) {
+  const x = from + b;
+  if (!loop && x >= total) return -1;
+  return x % total;
+}
+// Sharing a progression by link: the link's hash is `#p=` and a code, a versioned JSON array in base64url:
+// [version, tonic, scale, beats per bar, tempo, [[degree, shift, quality, beats], ...], name].
+export const SHARE_V = 1;
+const b64 = s => {
+  let bin = '';
+  for (const x of new TextEncoder().encode(s)) bin += String.fromCharCode(x);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+const unb64 = s => {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, ch => ch.charCodeAt(0)));
+};
+// p: {name, chips, bpb, bpm, t, sc} (what a saved preset holds).
+export function shareCode(p) {
+  return b64(JSON.stringify([SHARE_V, p.t, p.sc, p.bpb, p.bpm, p.chips.map(c => [c.d, c.a, c.q, c.b]), p.name || '']));
+}
+// The progression in a share code: {p: {name, chips, bpb, bpm, t, sc}}, or {err}: 'e_share' (not a progression
+// this version can read), 'e_share_new' (made by a newer version). Every value is checked.
+export function shareRead(code) {
+  let a;
+  try {
+    a = JSON.parse(unb64(String(code)));
+  } catch (e) {
+    return { err: 'e_share' };
+  }
+  if (!Array.isArray(a) || !Number.isInteger(a[0]) || a[0] < 1) return { err: 'e_share' };
+  if (a[0] > SHARE_V) return { err: 'e_share_new' };
+  const [, t, sc, bpb, bpm, ch, name] = a,
+    int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
+  const ok =
+    int(t, 0, 11) &&
+    typeof sc === 'string' &&
+    Object.hasOwn(SC, sc) &&
+    [2, 3, 4, 6].includes(bpb) &&
+    int(bpm, 40, 220) &&
+    Array.isArray(ch) &&
+    ch.length >= 1 &&
+    ch.length <= 256 &&
+    ch.every(
+      c =>
+        Array.isArray(c) &&
+        int(c[0], 0, 6) &&
+        int(c[1], -1, 1) &&
+        typeof c[2] === 'string' &&
+        (c[2] === 'tri' || c[2] === '7th' || Object.hasOwn(QM, c[2])) &&
+        typeof c[3] === 'number' &&
+        c[3] > 0 &&
+        c[3] <= 64,
+    ) &&
+    (name == null || typeof name === 'string');
+  if (!ok) return { err: 'e_share' };
+  return {
+    p: {
+      name: String(name || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 80),
+      chips: ch.map(([d, a, q, b]) => ({ d, a, q, b })),
+      bpb,
+      bpm,
+      t,
+      sc,
+    },
+  };
+}

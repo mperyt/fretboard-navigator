@@ -1,5 +1,5 @@
 // Neckster: Progression playback: one scheduler event per beat, count-in, click and backing.
-import { arpNotes } from './music.js';
+import { arpNotes, progFrom, progBeat } from './music.js';
 import { pluck, clickAt, backAt, startScheduler } from './audio.js';
 import { $ } from './ui-kit.js';
 import { st, save, rt } from './state.js';
@@ -10,7 +10,7 @@ import { stop } from './view-scale.js';
 import { progEv, chipEditor, markStrip } from './view-prog.js';
 import { draw } from './app.js';
 // Progression: one scheduler event per beat; one bar of count-in (always clicked) if st.pcount, then the chart,
-// looped if st.ploop. Backing: a strum (bass and soft chord) or, with st.pmode 'arp', the chord tones as an arpeggio
+// looped if st.ploop. It starts on the selected chip (rt.progSel); the loop goes back to the first chord. Backing: a strum (bass and soft chord) or, with st.pmode 'arp', the chord tones as an arpeggio
 // in eighth notes (arpNotes).
 export function progPlay() {
   if (rt.P) {
@@ -25,7 +25,13 @@ export function progPlay() {
   stop();
   rt.PROG = p;
   chipEditor();
-  rt.P = { b: st.pcount ? -st.bpb : 0, idx: -1, last: false };
+  rt.P = {
+    b: st.pcount ? -st.bpb : 0,
+    from: progFrom(p.events, rt.progSel),
+    first: p.events[rt.progSel] ? rt.progSel : 0,
+    idx: -1,
+    last: false,
+  };
   rt.P.sched = startScheduler({ lead: 0.12, step: progStep, show: progShow, done: progStop });
   if (!rt.P.sched) {
     rt.P = null;
@@ -38,8 +44,8 @@ function progStep(time) {
   const spb = 60 / st.pbpm,
     tot = rt.PROG.total,
     b = rt.P.b,
-    pos = b < 0 ? -1 : b % tot;
-  if (b >= tot && !st.ploop) return null;
+    pos = b < 0 ? -1 : progBeat(b, rt.P.from, tot, st.ploop);
+  if (b >= 0 && pos < 0) return null;
   if (b < 0) clickAt(time, b === -st.bpb);
   else if (st.pclick) clickAt(time, pos % st.bpb === 0);
   if (st.pback && b >= 0)
@@ -51,14 +57,14 @@ function progStep(time) {
       else backAt(t0, e.c, e.beats * spb);
     });
   rt.P.b++;
-  return { dur: spb, mark: { b, spb } };
+  return { dur: spb, mark: { b, pos, spb } };
 }
 function progShow(mk, now, t) {
   if (mk.b < 0) {
     $('pstat').textContent = L('countin', { a: mk.b + st.bpb + 1, b: st.bpb });
     return;
   }
-  const pos = (mk.b % rt.PROG.total) + Math.min(0.999, (now - t) / mk.spb);
+  const pos = mk.pos + Math.min(0.999, (now - t) / mk.spb);
   const i = rt.PROG.events.findIndex(e => pos >= e.start && pos < e.start + e.beats);
   if (i < 0) return;
   const e = rt.PROG.events[i],
@@ -90,7 +96,10 @@ export function progStop() {
   draw();
 }
 // The status line before Play: what will happen (count-in or not, loop or once).
-export const idleText = () => L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once'));
+// From the second chip on, it says where Play starts.
+export const idleText = () =>
+  L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once')) +
+  (rt.progSel > 0 && rt.PROG && rt.PROG.events[rt.progSel] ? ' ' + L('pfrom', { n: rt.progSel + 1 }) : '');
 $('pclick').onclick = () => {
   st.pclick = !st.pclick;
   save();

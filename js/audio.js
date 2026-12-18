@@ -144,6 +144,18 @@ export function pluck(m, t) {
   keep(t, g);
 }
 
+// A chord strummed now: MIDI notes ms, low to high, gap seconds apart (a click on a chord chip).
+export function strum(ms, gap = 0.03) {
+  if (!ensureAC()) return;
+  const t = ac.currentTime + 0.01;
+  ms.forEach((m, i) => pluck(m, t + i * gap));
+}
+// Chord c (from parseChord) now, with the backing sound: for a chord that has no grip to strum.
+export function chordNow(c) {
+  if (!ensureAC()) return;
+  backAt(ac.currentTime + 0.01, c, 1.5);
+}
+
 // Starts a scheduler. Returns { stop() }, or null when sound cannot start.
 //   lead:  seconds before the first event
 //   step(time): schedule the sounds of the next event at audio time `time` and return

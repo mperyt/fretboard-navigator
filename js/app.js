@@ -39,7 +39,7 @@ import { toolbar, syncPlay } from './toolbar.js';
 import { initKeys } from './keys.js';
 import { stop, scaleUi } from './view-scale.js';
 import { runUi } from './view-run.js';
-import { progUi } from './view-prog.js';
+import { progUi, openShared } from './view-prog.js';
 import { progStop, idleText } from './prog-play.js';
 globalThis.__fn = {
   SC,
@@ -119,3 +119,4 @@ tooltips();
 initKeys();
 document.querySelectorAll('[data-ic]').forEach(el => (el.outerHTML = icon(el.dataset.ic)));
 ui();
+openShared(); // a shared progression in the link (#p=…)
