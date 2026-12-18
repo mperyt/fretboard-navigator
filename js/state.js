@@ -1,6 +1,6 @@
 // Neckster: the app state. Defaults, loading and mending the saved settings, saving them, and the flags of
 // what is playing or being picked, which several parts of the page share.
-import { chartChips } from './music.js';
+import { chartChips, bxCount, BXK } from './music.js';
 const CANON = chartChips('A | E | F#m | C#m | D | A | D | E', 4, 9, 'maj');
 export const DEF = {
   lang: 'en',
@@ -15,6 +15,15 @@ export const DEF = {
   cg: 0,
   mbox: false,
   rbox: false,
+  // the box's extensions: scale notes added on each string left of the shape (…l) and right of it (…r), each view
+  // its own, like its Box switch: Neck map (mbx), Diagonal run (rbx), Progression (pbx)
+  mbxl: 0,
+  mbxr: 0,
+  rbxl: 0,
+  rbxr: 0,
+  pbxl: 0,
+  pbxr: 0,
+  bxhint: false, // the box's handles were used once (the legend stops telling how)
   dir: 'up',
   bpm: 72,
   chord: -1,
@@ -70,6 +79,14 @@ if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed 
 if (!['up', 'down', 'both'].includes(st.rdir)) st.rdir = 'up';
 if (st.b3 !== 'next') st.b3 = 'root';
 if (st.b3dn !== null && st.b3dn !== 'root' && st.b3dn !== 'next') st.b3dn = null;
+// the box's extensions: whole numbers from 0, at most one per fret of a string (missing or malformed: 0)
+// (a preview of 17 Dec 2026 shared one pair, bxl and bxr, between the views: each view starts from it)
+for (const [l, r] of Object.values(BXK)) {
+  st[l] = bxCount(st[l] || st.bxl);
+  st[r] = bxCount(st[r] || st.bxr);
+}
+delete st.bxl;
+delete st.bxr;
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
 export function save() {
@@ -91,4 +108,5 @@ export const rt = {
   picking: false,
   leg: null, // Both directions, while playing: the way being played ('up' or 'down'), the other is dimmed
   runnote: '', // Diagonal run: why the last choice was refused (until the next change)
+  bxp: null, // a box handle being dragged: the counts shown {l, r}, not saved yet
 };

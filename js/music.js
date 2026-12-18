@@ -741,6 +741,69 @@ export function boxNotes(st, m, w) {
   for (let s = 5; s >= 0; s--) for (let f = w.lo; f <= w.hi; f++) if (visible(st, m, s, f)) b.push([s, f]);
   return b;
 }
+// The settings that hold the box's extensions in each view (left, right): each view keeps its own, like its Box
+// switch (the shape st.cg is shared).
+export const bxCount = v => (Number.isInteger(v) && v > 0 ? Math.min(v, FMAX + 1) : 0);
+export const BXK = { map: ['mbxl', 'mbxr'], run: ['rbxl', 'rbxr'], prog: ['pbxl', 'pbxr'] };
+// The extensions of the view of state S: {l, r}.
+export const bxOf = S => {
+  const k = BXK[S.view];
+  return k ? { l: bxCount(S[k[0]]), r: bxCount(S[k[1]]) } : { l: 0, r: 0 };
+};
+// The box with its extensions (bxOf): the shape's window w, plus on each string the L nearest scale notes
+// below the window and the R nearest above it (fewer where the string runs out). Always computed from the shape
+// itself, never from an extended box. A count above what the anchor allows is clipped (it comes back on a shape with
+// more room). Returns {notes: [string, fret] each string from low to high fret (as boxNotes), base: the shape's own
+// notes, bands: per string [lo, hi] of the outline (its lowest and highest note; the neck's end on a side extended to
+// the full), phys: per string [lo, hi] that counts as inside the box (the window, widened to the outline), L, R: the
+// counts used, maxL, maxR: the most each side can take here, lo, hi: the fret range}.
+export function boxSel(st, m, w = boxWin(st), L = bxOf(st).l, R = bxOf(st).r) {
+  L = bxCount(L);
+  R = bxCount(R);
+  const per = [];
+  for (let s = 0; s < 6; s++) {
+    const F = [];
+    for (let f = 0; f <= FMAX; f++) if (visible(st, m, s, f)) F.push(f);
+    per.push({
+      base: F.filter(f => f >= w.lo && f <= w.hi),
+      left: F.filter(f => f < w.lo).reverse(),
+      right: F.filter(f => f > w.hi),
+    });
+  }
+  const maxL = Math.max(...per.map(p => p.left.length)),
+    maxR = Math.max(...per.map(p => p.right.length)),
+    eL = Math.min(L, maxL),
+    eR = Math.min(R, maxR),
+    notes = [],
+    base = [],
+    bands = [],
+    phys = [];
+  for (let s = 5; s >= 0; s--) {
+    const p = per[s],
+      F = p.left.slice(0, eL).reverse().concat(p.base, p.right.slice(0, eR));
+    F.forEach(f => notes.push([s, f]));
+    p.base.forEach(f => base.push([s, f]));
+    if (F.length) {
+      bands[s] = [eL && eL === maxL ? 0 : F[0], eR && eR === maxR ? FMAX : F[F.length - 1]];
+      phys[s] = [Math.min(w.lo, bands[s][0]), Math.max(w.hi, bands[s][1])];
+    } else phys[s] = [w.lo, w.hi];
+  }
+  return {
+    notes,
+    base,
+    bands,
+    phys,
+    L: eL,
+    R: eR,
+    maxL,
+    maxR,
+    lo: Math.min(...phys.map(b => b[0])),
+    hi: Math.max(...phys.map(b => b[1])),
+  };
+}
+// Whether string s, fret f is inside box b: a window {lo, hi}, or a box from boxSel (its phys bands); pad widens it.
+export const inBoxAt = (b, s, f, pad = 0) =>
+  b.phys ? f >= b.phys[s][0] - pad && f <= b.phys[s][1] + pad : f >= b.lo - pad && f <= b.hi + pad;
 // The shapes the box overlay may show: all of them, except in Diagonal run, where only the shapes whose fret window
 // overlaps the run's fret range (lowest to highest fret of the run), even partly. Indexes in cagedWindows().
 export function boxAllowed(st, m) {
@@ -775,7 +838,7 @@ export function seqFor(st, m) {
     for (let f = 0; f <= FMAX; f++) if (visible(st, m, st.str, f)) b.push([st.str, f]);
   } else if (st.view === 'map' && st.mbox) {
     const seen = new Set();
-    b = boxNotes(st, m, boxWin(st));
+    b = boxSel(st, m).notes;
     b.sort((x, y) => OPEN[x[0]] + x[1] - (OPEN[y[0]] + y[1]));
     b = b.filter(n => {
       const k = OPEN[n[0]] + n[1];
@@ -879,9 +942,12 @@ export function tonesIn(c, lo, hi) {
     for (let f = Math.max(0, lo); f <= Math.min(FMAX, hi); f++) if (c.pcs.includes((OPEN[s] + f) % 12)) n.push([s, f]);
   return n;
 }
+// Every tone of chord c inside box b (a window or a box from boxSel), pad frets wider on each side.
+export const tonesInBox = (c, b, pad = 0) =>
+  tonesIn(c, b.lo - pad, b.hi + pad).filter(([s, f]) => inBoxAt(b, s, f, pad));
 const meanFret = n => n.reduce((a, x) => a + x[1], 0) / n.length;
 // The voicing of every chord of a progression, in order: [[string, fret], ...] each, or null for "all chord tones".
-// st.pvoice: all, caged, triad; st.pset: triad string set; box: the box window {lo, hi} or null.
+// st.pvoice: all, caged, triad; st.pset: triad string set; box: the box window {lo, hi}, a box from boxSel, or null.
 // CAGED shapes and triads: every one, all along the neck; with the box on, every one inside the box, or if none
 // fits, the one with the fewest notes outside it (then the one nearest its middle). A chord with no voicing of that
 // kind (CAGED: sus, aug, 6th, 9th chords...; triad: power chords) shows all its tones (inside the box when it is on).
@@ -889,7 +955,7 @@ export function progVoicings(events, st, box) {
   return events.map(({ c }) => {
     if ((st.pvoice || 'all') === 'all') return null;
     const g = chordVoicings(c, st, box);
-    return g ? g.flatMap(x => x.n) : tonesIn(c, box ? box.lo : 0, box ? box.hi : FMAX);
+    return g ? g.flatMap(x => x.n) : box ? tonesInBox(c, box) : tonesIn(c, 0, FMAX);
   });
 }
 // The voicings of chord c that progVoicings shows, each whole ({shape, n} for CAGED forms, {n} for triads), or null
@@ -899,7 +965,7 @@ export function chordVoicings(c, st, box) {
   if (v === 'all') return null;
   const cand = v === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
   if (!cand.length) return null;
-  const out = n => (box ? n.filter(([, f]) => f < box.lo || f > box.hi).length : 0),
+  const out = n => (box ? n.filter(([s, f]) => !inBoxAt(box, s, f)).length : 0),
     mid = box && (box.lo + box.hi) / 2;
   if (!box || cand.some(x => !out(x.n))) return cand.filter(x => !out(x.n));
   return [

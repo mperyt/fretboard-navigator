@@ -20,6 +20,7 @@ import {
   cagedWindows,
   boxWin,
   boxNotes,
+  boxSel,
   boxAllowed,
   boxFit,
   guideTones,
@@ -33,7 +34,7 @@ import { st, save, rt } from './state.js';
 import { applyStatic, langUi } from './i18n.js';
 import { headerUi, headerTips, scaleInfo } from './header.js';
 import { drawNeck, legend } from './neck.js';
-import { boxUi } from './box.js';
+import { boxUi, railUi, cancelDrag } from './box.js';
 import { toolbar, syncPlay } from './toolbar.js';
 import { initKeys } from './keys.js';
 import { stop, scaleUi } from './view-scale.js';
@@ -45,6 +46,7 @@ globalThis.__fn = {
   cagedWindows,
   boxWin,
   boxNotes,
+  boxSel,
   boxAllowed,
   boxFit,
   guideTones,
@@ -65,6 +67,7 @@ globalThis.__fn = {
 // Change settings: saves them, stops playback, ends pick mode and draws the page again.
 export function set(p) {
   $('pnote').textContent = ''; // the preset notice lasts until the next change
+  cancelDrag(); // a box handle still being dragged goes back (a new view, scale or setting)
   // A new tonic or scale keeps the box near the same frets: the shape whose window starts closest.
   if (('t' in p || 'sc' in p) && !('cg' in p)) {
     const lo = boxWin(st).lo,
@@ -90,6 +93,7 @@ function sndMsg(on) {
 setOnBlocked(sndMsg);
 export function draw() {
   drawNeck(st);
+  railUi();
 }
 // Builds the controls for the current state, then draws the neck.
 export function ui() {

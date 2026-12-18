@@ -369,6 +369,20 @@ input[type='range'] {
 #cgshort {
   display: none;
 }
+/* the box's extensions: counters (Left +1 · Right +2), shown whenever the box is on */
+.cgext {
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--mute);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.cgext.lim {
+  color: var(--ink);
+}
+#cgexts {
+  display: none;
+}
 .tb-tempo {
   display: flex;
   align-items: center;
@@ -426,6 +440,12 @@ input[type='range'] {
   #cgshort {
     display: block;
   }
+  #cgextw {
+    display: none;
+  }
+  #cgexts {
+    display: inline;
+  }
   .cgname {
     min-width: 64px;
   }
@@ -451,6 +471,10 @@ input[type='range'] {
 }
 /* phone width: the groups dissolve and the controls flow over two or three lines, without dividers */
 @media (max-width: 500px) {
+  /* no room for the box's counters until the box is extended */
+  .cgext.zero {
+    display: none;
+  }
   .tb {
     gap: 4px 2px;
   }
@@ -662,6 +686,92 @@ kbd {
 }
 .neck text {
   font-family: Barlow, system-ui, sans-serif;
+}
+/* the box's handles: a thin line under the fret numbers, from edge to edge of the box, with a handle at each end
+   (44 px to grab, a small pill to see), in the box's colour; − and + open beside a handle */
+.neckbox {
+  position: relative;
+  min-width: 900px;
+}
+.bxrail {
+  position: relative;
+  height: 44px;
+  margin-top: -10px;
+  --bx: #ff7a45;
+}
+.bxrail[data-shape='C'] {
+  --bx: #4fb3ff;
+}
+.bxrail[data-shape='A'] {
+  --bx: #4cc38a;
+}
+.bxrail[data-shape='G'] {
+  --bx: #f5b83d;
+}
+.bxrail[data-shape='D'] {
+  --bx: #b48cff;
+}
+.bxline {
+  position: absolute;
+  top: 21px;
+  height: 2px;
+  background: var(--bx);
+  opacity: 0.7;
+}
+.bxgrip {
+  position: absolute;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  touch-action: none;
+  border-radius: 22px;
+  outline: none;
+}
+.bxgrip span {
+  width: 26px;
+  height: 16px;
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, #3a2217 0 1.5px, transparent 1.5px 3.5px) 50% / 8.5px 8px no-repeat,
+    var(--bx);
+  box-shadow: 0 1px 2px #0006;
+}
+.bxgrip:hover span {
+  transform: scale(1.12);
+}
+/* focus: the pill itself grows and gets a thin ring, inside the handle's area (the neck's scroll box clips
+   anything drawn outside it) */
+.bxgrip:focus-visible span {
+  transform: scale(1.15);
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px var(--ink);
+}
+.bxpop {
+  position: absolute;
+  top: 0;
+  display: flex;
+  gap: 2px;
+  margin-left: 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  z-index: 3;
+}
+.bxrail[hidden],
+.bxpop[hidden] {
+  display: none;
+}
+.bxpop.left {
+  transform: translateX(calc(-100% - 48px));
+}
+.bxpop button {
+  font-size: 20px;
 }
 .legend {
   display: flex;
