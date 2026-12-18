@@ -4,7 +4,8 @@ import {
   FMAX,
   SNAME,
   pretty,
-  prettyD,
+  prettyIv,
+  ivLabel,
   model,
   startOpts,
   runPath,
@@ -42,6 +43,29 @@ export function shownBoxes(st) {
     ci = rt.P ? rt.P.idx : Math.min(rt.progSel, E.length - 1),
     wins = cagedWindows(st.t, st.sc);
   return ci >= 0 && E[ci] ? voicingBoxes(E[ci].c, st, wins).map(k => wins[k]) : [];
+}
+// The chord whose tones are ringed as the current chord, in the state passed in: in Progression the chord playing
+// (or, stopped, the selected chip; none during the count-in), elsewhere the chord chosen under the neck, or null.
+export function curChord(st, m) {
+  if (st.view !== 'prog') return st.chord >= 0 ? m.chords[st.chord] || null : null;
+  const E = rt.PROG && rt.PROG.events.length ? rt.PROG.events : null,
+    i = E ? (rt.P ? rt.P.idx : Math.min(rt.progSel, E.length - 1)) : -1;
+  return i >= 0 ? E[i].c : null;
+}
+// What the neck's labels are measured from: {ch: the current chord, num: intervals shown (Intervals or Both),
+// ref: the chord whose root is 1 (Chord root preferred and a current chord), or null for the scale tonic,
+// fb: Chord root preferred but no current chord (the tonic stands in, until a chord is chosen or plays)}.
+export function labRef(st, m) {
+  const ch = curChord(st, m),
+    num = st.lab === 'd' || st.lab === 'b',
+    want = st.ref === 'chord';
+  return { ch, num, ref: num && want && ch ? ch : null, fb: num && want && !ch };
+}
+// The reference as a short text: "Scale · A", "Chord · F♯m", "Scale · A (no chord)".
+export function refText(st, m, R = labRef(st, m)) {
+  return R.ref
+    ? L('ref_chord_s', { c: R.ref.sym || R.ref.name })
+    : L('ref_scale_s', { n: pretty(m.names[0]) }) + (R.fb ? ' ' + L('ref_nochord') : '');
 }
 export function drawNeck(st) {
   const m = model(st),
@@ -212,6 +236,10 @@ export function drawNeck(st) {
       }
     }
   }
+  // the labels: note names, intervals or both; intervals from the scale tonic or the current chord's root (R.ref)
+  const R = labRef(st, m),
+    LB = st.lab === 'd' || st.lab === 'b' ? st.lab : 'n',
+    keyName = pretty(m.names[0]) + ' ' + L('scl_' + st.sc);
   const ring = (s, f, w, dash, col = '#ffffff') =>
     `<circle cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
   for (let s = 0; s < 6; s++)
@@ -235,9 +263,19 @@ export function drawNeck(st) {
       if (BW && pv && !inC && !inBox.has(k)) op = 0.22;
       const pk = PK ? PK.get(k) : undefined;
       if (PK) op = pk != null ? 1 : 0.22;
-      const c = d ? COL[d.role] : ['#8f8880', '#ffffff'];
-      const lab = d ? (st.lab === 'n' ? pretty(d.name) : prettyD(d.dn)) : ch.nm[pc] || '';
+      // measured from a chord's root, the scale tonic is an ordinary scale note (the chord's root has the thick ring)
+      const c = d ? COL[R.ref && d.role === 'root' ? 'core' : d.role] : ['#8f8880', '#ffffff'];
+      const name = d ? pretty(d.name) : ch.nm[pc] || '',
+        iv = LB === 'n' ? '' : prettyIv(ivLabel(pc, m, R.ref, ch));
       h += `<g data-s="${s}" data-f="${f}"${pk != null ? ` data-pick="${pk}"` : ''} style="cursor:${PK && pk == null ? 'default' : 'pointer'}" opacity="${op}">`;
+      // with intervals shown: the detail on hover ("G♯ · 7 in A major · 3 of E")
+      if (LB !== 'n')
+        h += `<title>${esc(
+          name +
+            ' · ' +
+            L('iv_in', { i: prettyIv(ivLabel(pc, m, null, ch)), k: keyName }) +
+            (ch ? ' · ' + L('iv_of', { i: prettyIv(ivLabel(pc, m, ch, ch)), c: ch.sym || ch.name }) : ''),
+        )}</title>`;
       if (pk != null)
         h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5"/>`;
       if (inC) {
@@ -247,12 +285,23 @@ export function drawNeck(st) {
         h += ring(
           s,
           f,
-          g ? 4 : pv && pc === ch.root ? 4.5 : 2.5,
+          g ? 4 : (pv || R.ref) && pc === ch.root ? 4.5 : 2.5,
           !pv && !d,
           g ? GUIDE : f === 0 ? 'var(--ink)' : '#ffffff',
         );
       }
-      h += `<circle cx="${fx(f)}" cy="${sy(s)}" r="13" fill="${c[0]}"/><text x="${fx(f)}" y="${sy(s) + 4.5}" font-size="${lab.length >= 4 ? 10 : lab.length === 3 ? 11.5 : 13}" font-weight="600" text-anchor="middle" fill="${c[1]}" style="pointer-events:none">${lab}</text></g>`;
+      const lab = LB === 'd' ? iv : name,
+        fs = t => (t.length >= 4 ? 10 : t.length === 3 ? 11.5 : 13),
+        txt = (y, size, t, cls) =>
+          `<text${cls ? ` class="${cls}"` : ''} x="${fx(f)}" y="${y}" font-size="${size}" font-weight="600" text-anchor="middle" fill="${c[1]}" style="pointer-events:none">${t}</text>`;
+      h += `<circle cx="${fx(f)}" cy="${sy(s)}" r="${LB === 'b' ? 14.5 : 13}" fill="${c[0]}"/>`;
+      // Both: the name above the interval, inside the same dot
+      if (LB === 'b')
+        h +=
+          txt(sy(s) - 1.5, name.length >= 4 ? 9.5 : 11, name, 'nm') +
+          txt(sy(s) + 10, iv.length >= 3 ? 10 : 11, iv, 'iv');
+      else h += txt(sy(s) + 4.5, fs(lab), lab);
+      h += '</g>';
     }
   if (rt.cur)
     h += `<circle cx="${fx(rt.cur[1])}" cy="${sy(rt.cur[0])}" r="18" fill="none" stroke="#ffffff" stroke-width="3"/>`;
@@ -363,15 +412,18 @@ export function dualLines(D, fx, sy) {
 }
 // The legend under the neck.
 export function legend(m, seven) {
-  const st = app;
-  const leg = [
-    ['root', L('root')],
-    ['core', seven ? L('core') : L('scalenotes')],
-  ];
+  const st = app,
+    R = labRef(st, m);
+  // measured from a chord's root, the scale tonic has no colour of its own (it is a scale note like the others)
+  const leg = R.ref ? [] : [['root', L('root')]];
+  leg.push(['core', seven ? L('core') : L('scalenotes')]);
   if (seven) leg.push(['add', L('added_leg')]);
   let lh = leg
     .map(([r, l]) => `<span><span class="dot" style="background:${COL[r][0]}"></span>${esc(l)}</span>`)
     .join('');
+  // intervals shown: what they are measured from (kept up to date while a progression plays, see refLive)
+  if (R.num)
+    lh += `<span class="legref" id="legref">${esc(L('ref_leg', { r: refText(st, m, R) }))}</span>${R.ref ? `<span><span class="dot ring root"></span>${esc(L('rootring'))}</span>` : ''}`;
   // an arrow sample: a short line with its arrowhead, pointing right (up) or left (down)
   const arrow = (c, left) =>
     `<svg class="larr" width="34" height="10" viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round"/><path d="${left ? 'M10 5 L18 1.4 L18 8.6 Z' : 'M24 5 L16 1.4 L16 8.6 Z'}" fill="${c}"/></svg>`;

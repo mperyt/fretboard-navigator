@@ -3,6 +3,7 @@ import { $, esc } from './ui-kit.js';
 import { rt } from './state.js';
 import { L } from './i18n.js';
 import { setPick } from './view-run.js';
+import { toggleLab } from './header.js';
 // The list of shortcuts in the ? dialog.
 export function keyList() {
   const kbd = k => `<kbd>${esc(k)}</kbd>`;
@@ -78,8 +79,13 @@ export function initKeys() {
       }
     } else if (k === 'b' || k === 'B') el = $('boxsw');
     else if (k === 'l' || k === 'L') el = $('loop');
-    else if (k === 'd' || k === 'D') el = $('degsw');
-    else if (k === 's' || k === 'S') el = $('pick');
+    else if (k === 'd' || k === 'D') {
+      // D: Notes and the last numeric labels; no control to click (Labels is a menu)
+      if (!shown($('labsel'))) return;
+      e.preventDefault();
+      toggleLab();
+      return;
+    } else if (k === 's' || k === 'S') el = $('pick');
     else if (k === 't' || k === 'T') el = $('ptones');
     else if (k === 'g' || k === 'G') el = $('pguide');
     else if (k === 'n' || k === 'N') el = $('pnext');

@@ -32,7 +32,7 @@ import { icon } from './icons.js';
 import { $, tooltips } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { applyStatic, langUi } from './i18n.js';
-import { headerUi, headerTips, scaleInfo } from './header.js';
+import { headerUi, headerTips, scaleInfo, refUi } from './header.js';
 import { drawNeck, legend } from './neck.js';
 import { boxUi, railUi, cancelDrag } from './box.js';
 import { toolbar, syncPlay } from './toolbar.js';
@@ -94,6 +94,7 @@ setOnBlocked(sndMsg);
 export function draw() {
   drawNeck(st);
   railUi();
+  refUi(); // the reference of the intervals follows the current chord
 }
 // Builds the controls for the current state, then draws the neck.
 export function ui() {

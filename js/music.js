@@ -87,6 +87,38 @@ export function spell(t, sc) {
 }
 // The name of the tonic button for pitch class t in scale sc.
 export const tonicName = (t, sc) => spell(t, sc)[0];
+// ---- Intervals (the neck's labels: Intervals or Both) ----
+// Simple intervals within one octave, written like the scale degrees: 1 2 ♭3 3 4 ♯4 ♭5 5 ♭6 6 ♭7 7 (raw: b and #,
+// shown with prettyIv). Octaves and compound intervals reduce to 1 to 7 (a 9th is a 2); the major or perfect
+// interval of each number is the benchmark, in minor keys too.
+// Fallback when only pitch classes are known, by semitones above the reference: 0..11.
+export const IVFB = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
+// The interval from the note named r up to the note named n (letters, # and b): the number counts letters from r
+// (r is 1), the accidental compares the semitones with the major or perfect interval of that number. F♯ from C is
+// ♯4, G♭ from C is ♭5. More than two semitones off (a spelling no musician would use): the fallback.
+export function ivName(r, n) {
+  const k = (LET.indexOf(n[0]) - LET.indexOf(r[0]) + 7) % 7,
+    semi = (pcOf(n) - pcOf(r) + 12) % 12,
+    d = ((semi - LPC[k] + 18) % 12) - 6;
+  if (Math.abs(d) > 2) return IVFB[semi];
+  return (d > 0 ? '#'.repeat(d) : 'b'.repeat(-d)) + (k + 1);
+}
+export const prettyIv = x => x.replace(/bb/g, '𝄫').replace(/b/g, '♭').replace(/#/g, '♯');
+// The label of pitch class pc on the neck, as an interval (raw), in model m.
+//   ref: the chord whose root is 1 (Chord root and a current chord), or null (the scale tonic is 1);
+//   shown: the chord whose tones are ringed (it spells chord tones outside the scale), or null.
+// Scale tonic: a scale note keeps its degree (m.deg, as the Scale degrees table); another pitch is measured from
+// the tonic by its spelling. Chord root: a tone of that chord keeps its place in the chord's formula (E7: G♯ is 3,
+// D is ♭7); another pitch is measured from the chord's root by its spelling. A pitch with no known spelling uses
+// IVFB. Membership and visibility are decided elsewhere: this only names what is drawn.
+export function ivLabel(pc, m, ref, shown) {
+  const d = m.deg[pc];
+  if (!ref && d) return d.dn;
+  if (ref && ref.iv && ref.iv[pc]) return ref.iv[pc];
+  const root = ref ? ref.rname : m.names[0],
+    name = d ? d.name : (ref && ref.raw && ref.raw[pc]) || (shown && shown.raw && shown.raw[pc]) || null;
+  return name ? ivName(root, name) : IVFB[(pc - pcOf(root) + 12) % 12];
+}
 export function model(st) {
   const s = SC[st.sc],
     par = PAR[s.par],
@@ -111,9 +143,26 @@ export function model(st) {
     if (q === '°' || q === '+') rn += q;
     const ks = [i, (i + 2) % 7, (i + 4) % 7],
       pcs = ks.map(k => (st.t + par[k]) % 12),
-      nm = {};
-    ks.forEach((k, j) => (nm[pcs[j]] = pretty(names[k])));
-    chords.push({ rn, name: pretty(names[i]) + q, pcs, nm, notes: ks.map(k => pretty(names[k])) });
+      nm = {},
+      raw = {},
+      iv = {};
+    ks.forEach((k, j) => {
+      nm[pcs[j]] = pretty(names[k]);
+      raw[pcs[j]] = names[k];
+      iv[pcs[j]] = ivName(names[i], names[k]);
+    });
+    chords.push({
+      rn,
+      name: pretty(names[i]) + q,
+      sym: pretty(names[i]) + q,
+      root: pcs[0],
+      rname: names[i],
+      pcs,
+      nm,
+      raw,
+      iv,
+      notes: ks.map(k => pretty(names[k])),
+    });
   }
   return { s, par, names, dn, deg, chords };
 }
@@ -161,15 +210,21 @@ export function buildChord(rn, q, bassName) {
     root = pcOf(rn),
     pcs = [],
     nm = {},
+    raw = {},
+    ivm = {},
     notes = [];
   ivs.forEach(iv => {
     const pc = (root + iv) % 12,
       L = (li + OFF[iv % 12]) % 7,
       a = ((pc - LPC[L] + 18) % 12) - 6,
-      n = pretty(LET[L] + (a > 0 ? '#'.repeat(a) : 'b'.repeat(-a)));
+      r = LET[L] + (a > 0 ? '#'.repeat(a) : 'b'.repeat(-a)),
+      n = pretty(r);
     if (!pcs.includes(pc)) {
       pcs.push(pc);
       nm[pc] = n;
+      raw[pc] = r;
+      // the chord's own formula: a diminished seventh chord's 9 semitones are its 𝄫7 (spelled as a 6th here)
+      ivm[pc] = q === 'dim7' && iv === 9 ? 'bb7' : ivName(rn, r);
       notes.push(n);
     }
   });
@@ -180,14 +235,18 @@ export function buildChord(rn, q, bassName) {
     if (!pcs.includes(bass)) {
       pcs.push(bass);
       nm[bass] = pretty(bassName);
+      raw[bass] = bassName;
       notes.push(nm[bass]);
     }
   }
   return {
     sym: pretty(rn) + (QS[q] ?? q) + (bassName ? '/' + pretty(bassName) : ''),
     root,
+    rname: rn,
     pcs,
     nm,
+    raw,
+    iv: ivm,
     notes,
     bass,
     q,
