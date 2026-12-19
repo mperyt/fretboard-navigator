@@ -30,6 +30,7 @@ import {
   guideTones,
   guideMoves,
   progVoicings,
+  arpNotes,
 } from './music.js';
 import { setOnBlocked } from './audio.js';
 import { icon } from './icons.js';
@@ -43,7 +44,7 @@ import { toolbar, syncPlay } from './toolbar.js';
 import { initKeys } from './keys.js';
 import { stop, scaleUi } from './view-scale.js';
 import { runUi } from './view-run.js';
-import { progUi } from './view-prog.js';
+import { progUi, openShared } from './view-prog.js';
 import { progStop, idleText } from './prog-play.js';
 globalThis.__fn = {
   SC,
@@ -70,6 +71,7 @@ globalThis.__fn = {
   parseChart,
   chipEvents,
   chartChips,
+  arpNotes,
 }; // for the browser tests
 // Change settings: saves them, stops playback, ends pick mode and draws the page again.
 export function set(p) {
@@ -132,3 +134,4 @@ tooltips();
 initKeys();
 document.querySelectorAll('[data-ic]').forEach(el => (el.outerHTML = icon(el.dataset.ic)));
 ui();
+openShared(); // a shared progression in the link (#p=…)
