@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { buildSingle, localRefs, SINGLE, stampVersion, versionLabel } from '../scripts/build.mjs';
-import { AUDIO_SPY, DEFAULT_RUN, pickLang } from './support.mjs';
+import { AUDIO_SPY, DEFAULT_RUN, pickLang, pickScale, goView } from './support.mjs';
 
 let dir, url, browser, html;
 before(async () => {
@@ -57,12 +57,13 @@ test('opened from disk with no network, every view works in both languages', asy
   for (const lang of ['en', 'fr']) {
     await pickLang(page, lang);
     for (const v of ['map', 'run', 'one', 'prog']) {
-      await page.click(`#view button[data-v=${v}]`);
+      await goView(page, v);
       assert.ok((await page.locator('#neck g[data-s]').count()) > 20, `${lang}/${v}: neck has notes`);
     }
   }
+  await page.click('#scale .pk-btn');
   assert.equal(
-    await page.locator('#scale button').count(),
+    await page.locator('#scale [role=option]').count(),
     await page.evaluate(() => Object.keys(window.__fn.SC).length),
   );
   assert.deepEqual(errors, []);
@@ -73,7 +74,7 @@ test('opened from disk with no network, every view works in both languages', asy
 test('opened from disk, the toolbar icons render', async () => {
   const { ctx, page, errors } = await openFile();
   for (const v of ['map', 'one', 'run', 'prog']) {
-    await page.click(`#view button[data-v=${v}]`);
+    await goView(page, v);
     // the menu chips' drop-down arrow is a small triangle by design: left out
     const icons = await page.$$eval('#tbar button:not([hidden]):not(.mk-mbtn) svg.ic path', ps =>
       ps
@@ -92,7 +93,7 @@ test('opened from disk, the toolbar icons render', async () => {
 
 test('opened from disk, a run plays in time and the progression counts in', async () => {
   const { ctx, page, errors } = await openFile();
-  await page.click('#view button[data-v=run]');
+  await goView(page, 'run');
   await page.fill('#bpm', '200');
   await page.dispatchEvent('#bpm', 'input');
   const expected = await page.evaluate(DEFAULT_RUN);
@@ -104,7 +105,7 @@ test('opened from disk, a run plays in time and the progression counts in', asyn
   assert.deepEqual(notes, expected);
   for (let i = 1; i < times.length; i++)
     assert.ok(Math.abs(times[i] - times[i - 1] - 0.15) < 0.001, 'eighth notes 150 ms apart');
-  await page.click('#view button[data-v=prog]');
+  await goView(page, 'prog');
   await page.click('#play');
   await page.waitForFunction(() => /Bar|Mesure/.test(document.getElementById('pstat').textContent), null, {
     timeout: 8000,
@@ -116,9 +117,9 @@ test('opened from disk, a run plays in time and the progression counts in', asyn
 
 test('opened from disk, settings are remembered after reloading', async () => {
   const { ctx, page, errors } = await openFile();
-  await page.click('#scale button[data-v=mpent]');
+  await pickScale(page, 'mpent');
   await page.reload();
-  assert.equal(await page.getAttribute('#scale button[data-v=mpent]', 'aria-pressed'), 'true');
+  assert.equal(await page.getAttribute('#scale', 'data-v'), 'mpent');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

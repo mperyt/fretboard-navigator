@@ -53,17 +53,26 @@
 </head>
 <body>
 
-<header class="band hd">
-  <div class="appbar">
+<header class="band hd" id="hd">
+  <div class="nav" id="nav">
     <h1 data-i="title">Neckster</h1>
-    <p class="nowline"><span class="now" id="now">A major</span><span class="noteline"><span class="sep" aria-hidden="true">·</span><span id="noteline">A B C♯ D E F♯ G♯</span></span></p>
-    <div class="langwrap" id="langwrap"><button type="button" class="langbtn" id="langbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="langmenu"></button><div class="langmenu" id="langmenu" role="menu" data-i-aria="lang" hidden></div></div>
-  </div>
-  <div class="ctl">
-    <div class="grp"><span><span data-i="view">View</span><button type="button" class="tip" id="tip-view">i</button></span><div class="seg" id="view"></div></div>
-    <div class="grp"><span><span data-i="scale">Scale</span><button type="button" class="tip" id="tip-scale">i</button></span><div class="seg" id="scale"></div></div>
-    <div class="grp"><span><span data-i="tonic">Tonic</span></span><div class="seg" id="tonic"></div></div>
-    <div class="grp"><span><span data-i="names">Note names</span><button type="button" class="tip" id="tip-nn">i</button></span><div class="row nnrow"><div class="seg" id="nn"></div><div id="labsel"></div><div id="refsel" hidden></div></div></div>
+    <div class="tabs" id="view" role="tablist"></div>
+    <div id="viewpick"></div>
+    <div class="fields" id="fields">
+      <div id="tonic"></div>
+      <div id="scale"></div>
+      <span class="brk" aria-hidden="true"></span>
+      <div id="labsel"></div>
+      <div id="refsel" hidden></div>
+    </div>
+    <div class="prefwrap" id="prefwrap">
+      <button type="button" class="gear" id="prefsbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="prefs" data-i-aria="prefs"><span data-ic="settings"></span></button>
+      <div class="pk-pop prefs" id="prefs" role="dialog" aria-labelledby="prefsh" hidden>
+        <div class="pk-head"><b id="prefsh" data-i="prefs">Preferences</b><button type="button" class="pk-x" id="prefsx" data-i-aria="close"><span data-ic="close"></span></button></div>
+        <div class="prefrow"><span class="prefcap" id="langcap" data-i="lang">Language</span><div class="seg" id="lang" role="group" aria-labelledby="langcap"></div></div>
+        <div class="prefrow"><span class="prefcap"><span id="nncap" data-i="names">Note names</span><button type="button" class="tip" id="tip-nn">i</button></span><div class="seg" id="nn" role="group" aria-labelledby="nncap"></div></div>
+      </div>
+    </div>
   </div>
 </header>
 

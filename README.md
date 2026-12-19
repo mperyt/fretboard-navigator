@@ -8,7 +8,7 @@ Scales, diagonal runs and chord progressions on the guitar neck. English and Fre
 |---|---|
 | `index.html` | The page |
 | `style.css` | Styles |
-| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), toolbar icons (`icons.js`), menu control (`ui-kit.js`), MusicXML export (`musicxml.js`), page (`app.js`) |
+| `js/` | The app: music model (`music.js`), texts in English and French (`strings.js`), sound (`audio.js`), toolbar icons (`icons.js`), menus, header fields and popovers (`ui-kit.js`), MusicXML export (`musicxml.js`), page (`app.js`) |
 | `manifest.webmanifest` | Name, colours and icons used when the app is installed |
 | `sw.js` | Service worker: offline use and updates |
 | `icons/` | App icons (192 and 512 px, maskable version, Apple touch icon) |
@@ -33,7 +33,7 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | ↑ ↓ | Tempo faster or slower |
 | B | Box on or off (Neck map, Diagonal run) |
 | L | Loop on or off (also in Progression) |
-| D | Labels: notes, or back to intervals (or both) |
+| D | Show on fretboard: note names, or back to intervals (or notes + intervals) |
 | 1 … 6 | Choose the string (One string) |
 | S | Pick the run start on the neck (Diagonal run); Esc cancels |
 | T | Chord tones only (Progression) |

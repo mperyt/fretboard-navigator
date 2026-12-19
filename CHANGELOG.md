@@ -5,6 +5,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 ## 19 December 2026
 
 - #33 Chords in the key: picking a chord under the neck now plays it once, as a click on a chord chip does, and the hint says so (in Progression it only promises the sound).
+- #31 Header: the four views are tabs beside the name, then four labelled fields (Tonic, Scale or mode, Show on fretboard, Measure intervals from) whose menus explain each choice with a sample note; language and note names moved to Preferences (the gear); the header takes one row on a wide screen and fits a phone in three.
 
 ## 18 December 2026
 
