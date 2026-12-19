@@ -2183,7 +2183,7 @@ test('Both: one neck shows the way up and the way back down, each in its own fin
   assert.match(await page.innerText('#legend'), /Going up[\s\S]*Going down[\s\S]*Follow orange up and blue down/);
   // Box on: the outline stays, lighter, and every note of both runs still shows
   await page.click('#boxsw');
-  assert.equal(await page.getAttribute('#boxshape', 'fill-opacity'), '.06');
+  assert.equal(await page.getAttribute('#boxshape', 'fill-opacity'), '.22');
   assert.equal(await page.locator('#neck g[data-s]').count(), 27);
   await page.click('#boxsw');
   // changing the way down keeps the way up and both ends

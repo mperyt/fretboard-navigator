@@ -97,7 +97,7 @@ export function drawNeck(st) {
   if (BW2) {
     // Two boxes: each shape's own outline in its colour, lightly filled, so the positions they share show both fills.
     // Their numbered ears (above the neck, js/box.js) tell them apart without colour.
-    const op = st.view === 'run' && st.rdir === 'both' ? 0.1 : 0.4;
+    const op = st.view === 'run' && st.rdir === 'both' ? 0.22 : 0.28;
     [
       [BX.a, BW, 1],
       [BX.b, BW2, 2],
@@ -113,7 +113,7 @@ export function drawNeck(st) {
     // The box: one solid outline around the shape.
     const pts = ptsStr(bandPts(BX.bands)),
       col = SHAPECOL[BW.shape],
-      op = st.view === 'run' && st.rdir === 'both' ? '.06' : '.4';
+      op = st.view === 'run' && st.rdir === 'both' ? '.22' : '.28';
     if (pts) {
       h += `<polygon id="boxshape" points="${pts}" fill="${col}" fill-opacity="${op}" stroke="${col}" stroke-width="2" stroke-linejoin="miter"/>`;
       // the outline again over the fret wires, as its sides lie on them (else only the top and bottom show)
