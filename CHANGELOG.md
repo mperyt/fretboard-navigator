@@ -4,7 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 19 December 2026
 
-- #PR Chords in the key: picking a chord under the neck now plays it once, as a click on a chord chip does, and the hint says so (in Progression it only promises the sound).
+- #33 Chords in the key: picking a chord under the neck now plays it once, as a click on a chord chip does, and the hint says so (in Progression it only promises the sound).
 
 ## 18 December 2026
 
