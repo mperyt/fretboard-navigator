@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 19 December 2026
+
+- #31 Header: the four views are tabs beside the name, then four labelled fields (Tonic, Scale or mode, Show on fretboard, Measure intervals from) whose menus explain each choice with a sample note; language and note names moved to Preferences (the gear); the header takes one row on a wide screen and fits a phone in three.
+
 ## 18 December 2026
 
 - #30 Labels: the dots on the neck show notes, intervals or both, and the intervals can be measured from the scale tonic or from the root of the current chord (the chord chosen under the neck, or the chord selected or playing in Progression); D switches between notes and intervals.
