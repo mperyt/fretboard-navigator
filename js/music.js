@@ -24,15 +24,18 @@ export const DEGN = {
   min: ['1', '2', 'b3', '4', '5', 'b6', 'b7'],
   hmin: ['1', '2', 'b3', '4', '5', 'b6', '7'],
 };
-// Every scale the app offers, in the order of the Scale buttons. A new scale also needs
+// Every scale the app offers, in the order of the Scale or mode picker. A new scale also needs
 // sc_, scl_ and scs_ names in both text tables (js/strings.js); the tests check this.
+// fam: the group the scale is listed under in the Scale or mode picker (FAM gives the groups' order; a group's
+// name is fam_<fam> in the text tables; an empty group is not shown).
 export const SC = {
-  maj: { name: 'major', par: 'maj', idx: [0, 1, 2, 3, 4, 5, 6], core: [0, 1, 2, 4, 5] },
-  min: { name: 'natural minor', par: 'min', idx: [0, 1, 2, 3, 4, 5, 6], core: [0, 2, 3, 4, 6] },
-  hmin: { name: 'harmonic minor', par: 'hmin', idx: [0, 1, 2, 3, 4, 5, 6], core: [0, 2, 3, 4] },
-  Mpent: { name: 'major pentatonic', par: 'maj', idx: [0, 1, 2, 4, 5], core: [0, 1, 2, 4, 5] },
-  mpent: { name: 'minor pentatonic', par: 'min', idx: [0, 2, 3, 4, 6], core: [0, 2, 3, 4, 6] },
+  maj: { name: 'major', par: 'maj', idx: [0, 1, 2, 3, 4, 5, 6], core: [0, 1, 2, 4, 5], fam: 'dia' },
+  min: { name: 'natural minor', par: 'min', idx: [0, 1, 2, 3, 4, 5, 6], core: [0, 2, 3, 4, 6], fam: 'dia' },
+  hmin: { name: 'harmonic minor', par: 'hmin', idx: [0, 1, 2, 3, 4, 5, 6], core: [0, 2, 3, 4], fam: 'dia' },
+  Mpent: { name: 'major pentatonic', par: 'maj', idx: [0, 1, 2, 4, 5], core: [0, 1, 2, 4, 5], fam: 'pent' },
+  mpent: { name: 'minor pentatonic', par: 'min', idx: [0, 2, 3, 4, 6], core: [0, 2, 3, 4, 6], fam: 'pent' },
 };
+export const FAM = ['dia', 'mode', 'pent'];
 export const FMAX = 22;
 // Note names: 'abc' (letters) or 'solf' (solfège). Set with setNoteNames().
 export let NN = 'abc';

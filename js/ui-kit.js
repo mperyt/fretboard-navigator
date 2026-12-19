@@ -1,6 +1,9 @@
 // Neckster: small reusable controls in Material style, drawn with the app's colour tokens (styles in style.css,
 // section "Building blocks"). No DOM outside the element passed in; no state of the app.
 // - menu(host, opts): a button that opens a list of choices (role="listbox"); it replaces a native <select>.
+// - picker(host, opts): a captioned field (caption above the value, one button) that opens a popover of choices
+//   (role="listbox"), in groups, as a list or a grid; a sheet at the bottom of the window on a phone.
+// - popover(btn, panel, opts): the open/close behaviour of any panel opened by a button (Preferences).
 // - seg(id, items, value, on): a row of toggle buttons (segmented buttons).
 // - tooltips(): the one tooltip box (#tipbox) for every element with data-tip.
 // - $(id) and esc(text): getElementById, and text made safe for HTML.
@@ -140,6 +143,196 @@ function makeMenu(host) {
         render();
         const it = opts();
         if (it.length) it[Math.max(0, Math.min(it.length - 1, f))].focus();
+      }
+    },
+  };
+}
+
+// Popovers (picker() and Preferences). Wide windows: the panel opens under its button (moved left when it would leave
+// the window). 600 px wide and below: a sheet at the bottom of the window (style.css). One is open at a time.
+const SHEET = '(max-width: 600px)';
+let openPop = null;
+function place(panel) {
+  panel.style.left = '';
+  if (matchMedia(SHEET).matches) return;
+  const r = panel.getBoundingClientRect();
+  if (r.right > innerWidth - 8) panel.style.left = `${Math.max(8 - r.left, innerWidth - 8 - r.right)}px`;
+}
+// btn opens panel; wrap holds both (a click outside it closes the panel). opts.onOpen() before showing,
+// opts.focus() gives the element to focus once shown. Esc closes and puts the focus back on the button; Tab out of
+// the panel closes it. The panel keeps every key it gets: the page's shortcuts never see them.
+export function popover(btn, panel, wrap, opts = {}) {
+  const isOpen = () => !panel.hidden;
+  const close = (focus = true) => {
+    if (!isOpen()) return;
+    panel.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (openPop && openPop.panel === panel) openPop = null;
+    if (focus) btn.focus();
+  };
+  const open = () => {
+    if (openPop && openPop.panel !== panel) openPop.close(false);
+    if (opts.onOpen) opts.onOpen();
+    panel.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    openPop = { panel, close };
+    place(panel);
+    const f = opts.focus ? opts.focus() : panel.querySelector('button');
+    if (f) {
+      f.focus({ preventScroll: true });
+      if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
+    }
+  };
+  btn.addEventListener('click', () => (isOpen() ? close() : open()));
+  btn.addEventListener('keydown', e => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !isOpen()) {
+      e.preventDefault();
+      e.stopPropagation();
+      open();
+    }
+  });
+  panel.addEventListener('keydown', e => {
+    if (e.key === 'Tab') return;
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
+  });
+  panel.addEventListener('focusout', e => {
+    if (isOpen() && e.relatedTarget && !wrap.contains(e.relatedTarget)) close(false);
+  });
+  document.addEventListener('click', e => {
+    // a choice that redraws the panel removes the clicked element: that click was inside
+    if (isOpen() && e.target.isConnected && !wrap.contains(e.target)) close(false);
+  });
+  const x = panel.querySelector('.pk-x');
+  if (x) x.addEventListener('click', () => close());
+  return { open, close, isOpen };
+}
+
+// Picker: a field with a visible caption above its value, in one button, that opens a popover of choices.
+// Call it again on every render. opts:
+//   caption: the caption (also the list's name); value: the text shown under it; ghosts: other texts the value can
+//   take (the field keeps room for the longest, so its width does not change); sel: the selected value;
+//   groups: [{title, items: [{v, html, text, dis}]}] (html: the option's content, text: its plain text for
+//   type-ahead; dis: shown but not chosen); cols: lay the options out in a grid of that many columns;
+//   foot: html under the list; tip: tooltip of the button; label: aria-label of the button (default caption: value);
+//   onSelect(v): called when an option is chosen (always: also the selected one).
+// Keys: ↓ ↑ open it on the selected option; in the list ↓ ↑ (and ← → in a grid) move, Home End, Enter or Space
+// pick, Esc closes, a letter jumps to the next option starting with it, Tab closes. One click or tap picks and closes.
+export function picker(host, opts) {
+  const p = host._pick || (host._pick = makePicker(host));
+  p.update(opts);
+  return p;
+}
+function makePicker(host) {
+  const id = 'pk' + ++uid;
+  host.classList.add('pk');
+  host.innerHTML = `<button type="button" class="pk-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-pop"><span class="pk-txt"><span class="pk-cap"></span><span class="pk-val"></span></span>${icon('expand_more')}</button><div class="pk-pop" id="${id}-pop" hidden><div class="pk-head"><b class="pk-title" id="${id}-t"></b><button type="button" class="pk-x">${icon('close')}</button></div><div class="pk-body" role="listbox" tabindex="-1" aria-labelledby="${id}-t"></div><div class="pk-foot"></div></div>`;
+  const btn = host.querySelector('.pk-btn'),
+    pop = host.querySelector('.pk-pop'),
+    body = host.querySelector('.pk-body'),
+    foot = host.querySelector('.pk-foot');
+  let o = { groups: [] };
+  const opts = () => [...body.querySelectorAll('[role=option]')];
+  const items = () => o.groups.flatMap(g => g.items);
+  const render = () => {
+    host.querySelector('.pk-title').textContent = o.caption || '';
+    host.querySelector('.pk-x').setAttribute('aria-label', o.closeLabel || 'Close');
+    body.classList.toggle('pk-grid', !!o.cols);
+    body.style.setProperty('--cols', o.cols || 1);
+    const one = (it, i) =>
+      `<div role="option" id="${id}-${i}" tabindex="-1" class="pk-opt" data-v="${esc(it.v)}" aria-selected="${String(it.v) === String(o.sel)}"${it.dis ? ' aria-disabled="true"' : ''}>${it.html != null ? it.html : `<span class="pk-l">${esc(it.text)}</span>`}${icon('check')}</div>`;
+    let i = 0;
+    body.innerHTML = o.groups
+      .filter(g => g.items.length)
+      .map((g, k) =>
+        g.title
+          ? `<div role="group" class="pk-grp" aria-labelledby="${id}-g${k}"><div class="pk-gh" id="${id}-g${k}">${esc(g.title)}</div><div class="pk-items">${g.items.map(it => one(it, i++)).join('')}</div></div>`
+          : `<div class="pk-items">${g.items.map(it => one(it, i++)).join('')}</div>`,
+      )
+      .join('');
+    foot.innerHTML = o.foot || '';
+    foot.hidden = !o.foot;
+  };
+  const P = popover(btn, pop, host, {
+    onOpen: () => {
+      typed = '';
+      render();
+    },
+    focus: () => {
+      const it = opts();
+      return it.find(x => x.getAttribute('aria-selected') === 'true') || it[0];
+    },
+  });
+  btn.setAttribute('aria-haspopup', 'listbox');
+  let typed = '',
+    typedAt = 0;
+  const pick = li => {
+    if (!li || li.getAttribute('aria-disabled') === 'true') return;
+    const v = items()[opts().indexOf(li)];
+    P.close();
+    if (v && (o.always || String(v.v) !== String(o.sel)) && o.onSelect) o.onSelect(v.v);
+  };
+  body.addEventListener('click', e => pick(e.target.closest('[role=option]')));
+  body.addEventListener('keydown', e => {
+    const it = opts(),
+      i = it.indexOf(document.activeElement),
+      c = o.cols || 1,
+      k = e.key,
+      go = j => {
+        e.preventDefault();
+        const el = it[Math.max(0, Math.min(it.length - 1, j))];
+        el.focus();
+        el.scrollIntoView({ block: 'nearest' });
+      };
+    if (k === 'ArrowDown') go(i + c);
+    else if (k === 'ArrowUp') go(i - c);
+    else if (k === 'ArrowRight') go(o.cols ? i + 1 : i);
+    else if (k === 'ArrowLeft') go(o.cols ? i - 1 : i);
+    else if (k === 'Home' || k === 'PageUp') go(0);
+    else if (k === 'End' || k === 'PageDown') go(it.length - 1);
+    else if (k === 'Enter' || k === ' ') {
+      e.preventDefault();
+      if (i >= 0) pick(it[i]);
+    } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const now = Date.now();
+      typed = now - typedAt < 700 ? typed + k.toLowerCase() : k.toLowerCase();
+      typedAt = now;
+      const one = [...typed].every(ch => ch === typed[0]),
+        q = one ? typed[0] : typed,
+        txt = li => (items()[it.indexOf(li)].text || li.textContent).trim().toLowerCase(),
+        from = one ? i + 1 : Math.max(0, i);
+      const hit = it
+        .slice(from)
+        .concat(it.slice(0, from))
+        .find(li => txt(li).startsWith(q));
+      if (hit) go(it.indexOf(hit));
+    }
+  });
+  return {
+    btn,
+    pop,
+    open: P.open,
+    close: P.close,
+    isOpen: P.isOpen,
+    update(n) {
+      o = n;
+      host.querySelector('.pk-cap').textContent = o.caption || '';
+      const v = host.querySelector('.pk-val'),
+        all = [o.value].concat(o.ghosts || []);
+      v.innerHTML = all
+        .map((t, i) => `<span${i ? ' class="pk-ghost" aria-hidden="true"' : ''}>${esc(t)}</span>`)
+        .join('');
+      btn.setAttribute('aria-label', o.label || `${o.caption}: ${o.value}`);
+      if (o.tip) btn.dataset.tip = o.tip;
+      else delete btn.dataset.tip;
+      if (P.isOpen()) {
+        const f = opts().indexOf(document.activeElement);
+        render();
+        const it = opts();
+        if (it.length && f >= 0) it[Math.min(it.length - 1, f)].focus({ preventScroll: true });
       }
     },
   };
