@@ -782,215 +782,135 @@ test('Both: a run that is the same notes both ways says so', () => {
   assert.deepEqual(plain(D.down.map(n => n.slice(0, 2))), plain(D.up.map(n => n.slice(0, 2)).reverse()));
 });
 
-// ---------- Box extensions (each view's own: BXK, bxOf) ----------
-// The box's notes per string, string 1 (high e) first: frets, each string low to high.
-const perStr = b => [0, 1, 2, 3, 4, 5].map(s => b.notes.filter(n => n[0] === s).map(n => n[1]));
-const amp = st({ t: 9, sc: 'mpent', view: 'map', mbox: true }),
-  ampM = F.model(amp),
-  ampW = F.cagedWindows(9, 'mpent'),
-  winOf = (shape, lo) => ampW.find(w => w.shape === shape && w.lo === lo);
-
-test('box extensions: the reference table (A minor pentatonic, E shape and D shape)', () => {
-  const E = winOf('E', 5),
-    D = winOf('D', 7),
-    sel = (w, l, r) => F.boxSel(amp, ampM, w, l, r);
-  const cases = [
-    [
-      E,
-      0,
-      0,
-      [
-        [5, 8],
-        [5, 8],
-        [5, 7],
-        [5, 7],
-        [5, 7],
-        [5, 8],
-      ],
-      12,
-      5,
-      8,
-    ],
-    [
-      E,
-      0,
-      1,
-      [
-        [5, 8, 10],
-        [5, 8, 10],
-        [5, 7, 9],
-        [5, 7, 10],
-        [5, 7, 10],
-        [5, 8, 10],
-      ],
-      18,
-      5,
-      10,
-    ],
-    [
-      D,
-      0,
-      1,
-      [
-        [8, 10, 12],
-        [8, 10, 13],
-        [7, 9, 12],
-        [7, 10, 12],
-        [7, 10, 12],
-        [8, 10, 12],
-      ],
-      18,
-      7,
-      13,
-    ],
-    [
-      E,
-      1,
-      1,
-      [
-        [3, 5, 8, 10],
-        [3, 5, 8, 10],
-        [2, 5, 7, 9],
-        [2, 5, 7, 10],
-        [3, 5, 7, 10],
-        [3, 5, 8, 10],
-      ],
-      24,
-      2,
-      10,
-    ],
-  ];
-  for (const [w, l, r, want, n, lo, hi] of cases) {
-    const b = sel(w, l, r);
-    assert.deepEqual(perStr(b), want, `${w.shape} left ${l} right ${r}`);
-    assert.equal(b.notes.length, n);
-    assert.deepEqual([b.lo, b.hi], [lo, hi]);
-    assert.deepEqual([b.L, b.R], [l, r]);
-  }
-  // zero extensions: exactly the shape's own notes, in the same order
-  for (const w of ampW) assert.deepEqual(plain(sel(w, 0, 0).notes), plain(F.boxNotes(amp, ampM, w)));
+// ---------- One box (boxSel) ----------
+test('box: the notes of the shape, and what counts as inside it (C♯ of A7 on string 3 fret 6 is inside, not a scale note)', () => {
+  const amp = st({ t: 9, sc: 'mpent', view: 'map', mbox: true }),
+    m = F.model(amp),
+    E = F.cagedWindows(9, 'mpent').find(w => w.shape === 'E' && w.lo === 5),
+    b = F.boxSel(amp, m, E);
+  assert.equal(b.notes.length, 12);
+  assert.deepEqual(plain(b.notes), plain(F.boxNotes(amp, m, E)));
+  assert.deepEqual([b.lo, b.hi], [5, 8]);
+  for (let s = 0; s < 6; s++) for (let f = 0; f <= F.FMAX; f++) assert.equal(F.inBoxAt(b, s, f), F.inBoxAt(E, s, f));
+  const a7 = F.parseChord('A7');
+  assert.ok(F.tonesInBox(a7, b).some(([s, f]) => s === 2 && f === 6));
+  assert.ok(!b.notes.some(([s, f]) => s === 2 && f === 6));
 });
 
-test('box extensions: each side grows and shrinks on its own, one scale note per string per step', () => {
-  for (const sc of ['mpent', 'maj', 'hmin'])
-    for (const t of [0, 4, 9]) {
-      const s = st({ t, sc, view: 'map', mbox: true }),
-        m = F.model(s);
-      for (const w of F.cagedWindows(t, sc)) {
-        const z = F.boxSel(s, m, w, 0, 0);
-        for (let k = 0; k <= z.maxR; k++) {
-          const a = F.boxSel(s, m, w, 0, k),
-            b = F.boxSel(s, m, w, 0, k + 1),
-            A = perStr(a),
-            B = perStr(b);
-          // the left side never changes when the right one moves
-          A.forEach((fr, str) =>
-            assert.deepEqual(
-              fr.filter(f => f <= w.hi),
-              B[str].filter(f => f <= w.hi),
-            ),
-          );
-          // one more step: at most one more note on each string, the next scale note above, never a skipped one
-          A.forEach((fr, str) => {
-            const more = B[str].filter(f => !fr.includes(f));
-            assert.ok(more.length <= 1);
-            if (more.length) {
-              const top = Math.max(...fr);
-              for (let f = top + 1; f < more[0]; f++) assert.ok(!F.visible(s, m, str, f), 'no scale note skipped');
-            }
-          });
-        }
-        for (let k = 0; k <= z.maxL; k++) {
-          const A = perStr(F.boxSel(s, m, w, k, 0)),
-            B = perStr(F.boxSel(s, m, w, k + 1, 0));
-          A.forEach((fr, str) =>
-            assert.deepEqual(
-              fr.filter(f => f >= w.lo),
-              B[str].filter(f => f >= w.lo),
-            ),
-          );
-          A.forEach((fr, str) => assert.ok(B[str].length - fr.length <= 1));
-        }
-      }
-    }
+// ---------- Two boxes (Add box, 18 Dec 2026) ----------
+const keyOf = n => SN[n[0]] + n[1];
+const keys = N => N.map(keyOf).sort();
+const ampS = o => Object.assign({ t: 9, sc: 'mpent', view: 'map', mbox: true, dir: 'up', cg: 2, cgd: 0 }, o);
+
+test('two boxes: the reference pair E (5-8) + D (7-10) in A minor pentatonic, either way round', () => {
+  const s = ampS(),
+    m = F.model(s),
+    W = F.cagedWindows(9, 'mpent');
+  assert.equal(W[2].shape + W[2].lo + '-' + W[2].hi, 'E5-8');
+  assert.equal(W[3].shape + W[3].lo + '-' + W[3].hi, 'D7-10');
+  const d = F.dualSel(s, m, W[2], W[3]),
+    r = F.dualSel(s, m, W[3], W[2]);
+  assert.equal(d.a.notes.length, 12);
+  assert.equal(d.b.notes.length, 12);
+  assert.equal(d.notes.length, 18);
+  assert.deepEqual(keys(d.shared), ['A7', 'B8', 'D7', 'E8', 'G7', 'e8'].sort());
+  assert.deepEqual(keys(d.only[0]), ['A5', 'B5', 'D5', 'E5', 'G5', 'e5'].sort());
+  assert.deepEqual(keys(d.only[1]), ['A10', 'B10', 'D10', 'E10', 'G9', 'e10'].sort());
+  // D-string fret 7 is a root and a shared position; G9 and B5 sound the same E and both stay
+  assert.equal(m.deg[(OPEN[3] + 7) % 12].role, 'root');
+  assert.ok(keys(d.notes).includes('G9') && keys(d.notes).includes('B5'));
+  // reversed: the roles swap, the union and the shared positions are the same
+  assert.deepEqual(keys(r.notes), keys(d.notes));
+  assert.deepEqual(keys(r.shared), keys(d.shared));
+  assert.deepEqual(keys(r.a.notes), keys(d.b.notes));
+  // each half is exactly the single box
+  assert.deepEqual(plain(d.a.notes), plain(F.boxSel(s, m, W[2], 0, 0).notes));
+  assert.deepEqual(plain(d.b.notes), plain(F.boxSel(s, m, W[3], 0, 0).notes));
+  // the pair is read from the state: cg is the first box, cgd the distance to the second
+  const p = F.boxPair(ampS({ cgd: 1 }), m);
+  assert.deepEqual([p.i, p.j], [2, 3]);
+  assert.deepEqual(plain(F.boxShown(ampS({ cgd: 1 }), m).shared), plain(d.shared));
+  assert.deepEqual([F.boxPair(ampS({ cg: 3, cgd: -1 }), m).i, F.boxPair(ampS({ cg: 3, cgd: -1 }), m).j], [3, 2]);
 });
 
-test('box extensions: at full extent the box holds every scale note of the neck once, and reaches both ends', () => {
+test('two boxes: inside either box, never the gap', () => {
+  const s = ampS({ cgd: 3 }),
+    m = F.model(s),
+    W = F.cagedWindows(9, 'mpent');
+  // 1 + 4: E 5-8 and A 12-15, 24 positions, none shared, nothing between them
+  assert.equal(W[5].shape + W[5].lo + '-' + W[5].hi, 'A12-15');
+  const d = F.boxShown(s, m);
+  assert.equal(d.notes.length, 24);
+  assert.equal(d.shared.length, 0);
+  assert.ok(d.notes.every(([, f]) => f <= 8 || f >= 12));
+  assert.equal(F.inBoxAt(d, 2, 10), false);
+  assert.equal(F.inBoxAt(d, 2, 7) && F.inBoxAt(d, 2, 14), true);
+  // A7 over A minor pentatonic: C# on the G string, fret 6, is a chord tone inside the box, not a shared position
+  const a7 = F.parseChord('A7');
+  const pair = F.boxShown(ampS({ cgd: 1 }), m);
+  assert.ok(F.tonesInBox(a7, pair).some(([s2, f]) => s2 === 2 && f === 6));
+  assert.equal(pair.shared.length, 6);
+  // one box again: the shape alone
+  assert.equal(F.boxShown(ampS(), m).notes.length, 12);
+});
+
+test('two boxes: the distance is kept, else the nearest neighbour on that side, then the other side, else one box', () => {
+  assert.equal(F.pairFix(9, 3, 2), 2);
+  assert.equal(F.pairFix(9, 7, 2), 1);
+  assert.equal(F.pairFix(9, 8, 2), -1);
+  assert.equal(F.pairFix(9, 0, -3), 1);
+  assert.equal(F.pairFix(1, 0, 1), 0);
+  assert.equal(F.pairFix(9, 4, 'x'), 0);
+  assert.equal(F.pairJ(9, 8, 1), null);
+  assert.equal(F.pairJ(9, 0, -1), null);
+});
+
+test('two boxes: Neck map plays every position of both boxes once, string by string', () => {
+  const s = ampS({ cgd: 1 }),
+    m = F.model(s),
+    d = F.boxShown(s, m),
+    up = F.seqFor(s, m),
+    pitch = n => OPEN[n[0]] + n[1];
+  // every position once, string by string from the low E, low to high fret on each
+  assert.equal(up.length, 18);
+  assert.equal(new Set(up.map(keyOf)).size, 18);
+  assert.deepEqual(plain(up), plain(d.notes));
+  assert.equal(fmt(up.slice(0, 6)), 'E5 E8 E10 A5 A7 A10');
+  assert.equal(up.filter(n => d.shared.some(x => keyOf(x) === keyOf(n))).length, 6);
+  assert.deepEqual(plain(F.seqFor({ ...s, dir: 'down' }, m)), plain(up.slice().reverse()));
+  const both = F.seqFor({ ...s, dir: 'both' }, m);
+  assert.equal(both.length, 2 * up.length - 1);
+  // every scale and tonic: each half of every pair is its single box
   for (const sc of Object.keys(F.SC))
     for (let t = 0; t < 12; t++) {
-      const s = st({ t, sc, view: 'map', mbox: true }),
-        m = F.model(s),
-        all = [];
-      for (let str = 5; str >= 0; str--)
-        for (let f = 0; f <= F.FMAX; f++) if (F.visible(s, m, str, f)) all.push([str, f]);
-      for (const w of F.cagedWindows(t, sc)) {
-        const b = F.boxSel(s, m, w, 99, 99);
-        assert.deepEqual(plain(b.notes), all, `${t} ${sc} ${w.shape} ${w.lo}`);
-        // to the nut and to fret 22, unless the shape already touches that end (nothing to add there)
-        const lo = b.maxL ? 0 : w.lo,
-          hi = b.maxR ? F.FMAX : w.hi;
-        assert.deepEqual([b.lo, b.hi], [lo, hi]);
-        if (b.maxL) b.bands.forEach(x => assert.equal(x[0], 0));
-        if (b.maxR) b.bands.forEach(x => assert.equal(x[1], F.FMAX));
-        // a count past what this shape can take is clipped to it
-        assert.deepEqual([b.L, b.R], [b.maxL, b.maxR]);
+      const W = F.cagedWindows(t, sc),
+        S = { t, sc, view: 'map', mbox: true },
+        M = F.model(S);
+      for (let i = 0; i + 1 < W.length; i++) {
+        const p = F.dualSel(S, M, W[i], W[i + 1]);
+        assert.deepEqual(plain(p.a.notes), plain(F.boxSel(S, M, W[i], 0, 0).notes));
+        assert.deepEqual(plain(p.b.notes), plain(F.boxSel(S, M, W[i + 1], 0, 0).notes));
+        assert.equal(p.notes.length, p.a.notes.length + p.b.notes.length - p.shared.length);
       }
     }
 });
 
-test('box extensions: moving the anchor keeps the counts, clips them near an end and restores them on the way back', () => {
-  // walking the shapes up and back down with Right +1: every shape gives the same box both ways
-  const idx = ampW.map((_, i) => i),
-    there = idx.map(i => plain(F.boxSel(amp, ampM, ampW[i], 0, 1).notes)),
-    back = idx
-      .slice()
-      .reverse()
-      .map(i => plain(F.boxSel(amp, ampM, ampW[i], 0, 1).notes))
-      .reverse();
-  assert.deepEqual(there, back);
-  // the last shape (frets 19 to 22) has at most one note to its right on any string: Right +3 shows as +1
-  const last = ampW[ampW.length - 1],
-    b = F.boxSel(amp, ampM, last, 0, 3);
-  assert.equal(b.R, b.maxR);
-  assert.ok(b.maxR < 3);
-  assert.equal(b.hi, F.FMAX);
-  // the first shape starts at the nut: nothing to its left
-  assert.equal(F.boxSel(amp, ampM, ampW[0], 2, 0).L, 0);
-  // E major, E shape at the nut (frets 0 to 2), open strings included
-  const em = st({ t: 4, sc: 'maj', view: 'map', mbox: true }),
-    e0 = F.boxSel(em, F.model(em), F.cagedWindows(4, 'maj')[0], 0, 1);
-  assert.ok(e0.notes.some(n => n[1] === 0));
-  assert.equal(e0.maxL, 0);
-});
-
-test('box extensions: a 7-note scale with unequal counts per string adds one note per string per step', () => {
-  const s = st({ t: 9, sc: 'maj', view: 'map', mbox: true }),
+test('two boxes: Diagonal run keeps its run, and shows one box when the pair is not along the run', () => {
+  const s = { t: 9, sc: 'mpent', view: 'run', rbox: true, rstyle: 'oct', rdir: 'up', b3: 'root', start: 0, cg: 2 },
     m = F.model(s),
-    w = F.cagedWindows(9, 'maj').find(x => x.shape === 'E' && x.lo === 4),
-    z = perStr(F.boxSel(s, m, w, 0, 0)),
-    one = perStr(F.boxSel(s, m, w, 1, 1));
-  assert.ok(new Set(z.map(x => x.length)).size > 1, 'the shape has different counts on different strings');
-  one.forEach((fr, str) => assert.equal(fr.length, z[str].length + 2, `string ${str + 1}`));
-});
-
-test('box extensions: a chord tone inside the box (C♯ of A7 on string 3 fret 6) does not change the box', () => {
-  const E = winOf('E', 5),
-    b = F.boxSel(amp, ampM, E, 1, 1),
-    a7 = F.parseChord('A7');
-  assert.ok(F.inBoxAt(b, 2, 6));
-  assert.ok(F.tonesInBox(a7, b).some(([s, f]) => s === 2 && f === 6));
-  assert.ok(!b.notes.some(([s, f]) => s === 2 && f === 6), 'C♯ is not a scale note of the box');
-  // the window alone and a box with no extension count the same frets as inside
-  const z = F.boxSel(amp, ampM, E, 0, 0);
-  for (let s = 0; s < 6; s++) for (let f = 0; f <= F.FMAX; f++) assert.equal(F.inBoxAt(z, s, f), F.inBoxAt(E, s, f));
-  // stored counts: missing, negative or malformed become 0; at most one per fret
-  assert.deepEqual([undefined, -2, 'x', 1.5, 3, 99].map(F.bxCount), [0, 0, 0, 0, 3, F.FMAX + 1]);
-  // each view reads its own pair; a view with no box has none
-  const all = { mbxl: 1, mbxr: 2, rbxl: 3, rbxr: 0, pbxl: 0, pbxr: 4 };
-  assert.deepEqual(F.bxOf({ ...all, view: 'map' }), { l: 1, r: 2 });
-  assert.deepEqual(F.bxOf({ ...all, view: 'run' }), { l: 3, r: 0 });
-  assert.deepEqual(F.bxOf({ ...all, view: 'prog' }), { l: 0, r: 4 });
-  assert.deepEqual(F.bxOf({ ...all, view: 'one' }), { l: 0, r: 0 });
+    ok = F.boxAllowed(s, m),
+    path = plain(F.runPath(s, m));
+  const fit = F.boxPair({ ...s, cgd: 1 }, m);
+  if (ok.includes(2) && ok.includes(3)) assert.deepEqual([fit.i, fit.j, fit.fell], [2, 3, false]);
+  assert.deepEqual(plain(F.runPath({ ...s, cgd: 1 }, m)), path);
+  // a pair far from the run: one box (the usual fit), and the saved pair is left as it is
+  const far = { ...s, cg: F.cagedWindows(9, 'mpent').length - 2, cgd: 1 };
+  if (!ok.includes(far.cg)) {
+    const p = F.boxPair(far, m);
+    assert.equal(p.j, null);
+    assert.equal(p.fell, true);
+    assert.ok(ok.includes(p.i));
+  }
 });
 
 // ---------- Intervals: the neck's labels (Intervals, Both) ----------
