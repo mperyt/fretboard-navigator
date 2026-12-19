@@ -1067,3 +1067,26 @@ test('share links: a progression survives the round trip; bad or newer links are
   assert.deepEqual(F.shareRead(enc([2, 9, 'maj', 4, 90, [], ''])), { err: 'e_share_new' });
   for (const junk of ['', 'zz', '%%%', '!!!!', enc('hello')]) assert.deepEqual(F.shareRead(junk), { err: 'e_share' });
 });
+
+test('presetModified: chips, scale, beats per bar and tempo count; the tonic does not', () => {
+  const b = F.BUILTIN.find(x => x.id === 'iiVI');
+  const base = { psel: 'b:iiVI', pbase: { id: 'b:iiVI', sc: 'maj', bpb: 4, bpm: 90 }, presets: [] };
+  const s = Object.assign({}, base, { t: 9, sc: 'maj', bpb: 4, pbpm: 90, chips: F.presetChips(b, 'maj') });
+  assert.equal(F.presetModified(s), false);
+  assert.equal(F.presetModified(Object.assign({}, s, { t: 2 })), false, 'transposed');
+  assert.equal(F.presetModified(Object.assign({}, s, { sc: 'mpent' })), true, 'scale');
+  assert.equal(F.presetModified(Object.assign({}, s, { bpb: 3 })), true, 'beats per bar');
+  assert.equal(F.presetModified(Object.assign({}, s, { pbpm: 100 })), true, 'tempo');
+  const moved = s.chips.slice().reverse();
+  assert.equal(F.presetModified(Object.assign({}, s, { chips: moved })), true, 'moved');
+  const timed = s.chips.map((c, i) => (i ? c : Object.assign({}, c, { b: 2 })));
+  assert.equal(F.presetModified(Object.assign({}, s, { chips: timed })), true, 're-timed');
+  assert.equal(F.presetModified(Object.assign({}, s, { chips: s.chips.slice(1) })), true, 'removed');
+  assert.equal(F.presetModified(Object.assign({}, s, { chips: s.chips.map(c => Object.assign({}, c)) })), false);
+  // a saved preset is compared with itself
+  const p = { name: 'X', chips: s.chips, bpb: 4, bpm: 90, t: 7, sc: 'maj' };
+  const m = { psel: 0, presets: [p], t: 0, sc: 'maj', bpb: 4, pbpm: 90, chips: p.chips.slice() };
+  assert.equal(F.presetModified(m), false);
+  assert.equal(F.presetModified(Object.assign({}, m, { pbpm: 91 })), true);
+  assert.equal(F.presetModified(Object.assign({}, m, { psel: null })), false, 'no preset');
+});

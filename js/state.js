@@ -42,6 +42,7 @@ export const DEF = {
   pcount: true,
   pmode: 'chord',
   psel: 0,
+  pbase: null, // a built-in preset: {id, sc, bpb, bpm} when it was picked (presetModified)
   presets: [{ name: 'Christmas Canon (A major)', chips: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
 };
 export const st = Object.assign({}, DEF);
