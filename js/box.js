@@ -1,5 +1,6 @@
 // Neckster: the Box toggle (the key's CAGED shape over the neck) and the ◀ shape ▶ navigation in the toolbar.
-// With two boxes (Add box), the numbered ears above the neck: drag one (or focus it and use ← →) to move that box.
+// The ears above the neck: one box has an ear at its left end; two boxes (Add box) a numbered ear each. Drag one (or
+// focus it and use ← →) to move that box.
 import { model, boxIdx, boxAllowed, boxFit, cagedWindows, boxPair, boxShown, pairJ, pairFix } from './music.js';
 import { $, esc, menu, tipOff } from './ui-kit.js';
 import { st, rt, save } from './state.js';
@@ -167,8 +168,9 @@ function navBox(d) {
 $('cgprev').onclick = () => navBox(-1);
 $('cgnext').onclick = () => navBox(1);
 
-// ---------- The ears: moving one of two boxes ----------
-// Each box has a numbered ear on its upper edge: the lower box's at its left end, the higher box's at its right end.
+// ---------- The ears: moving a box ----------
+// One box has an ear on its upper edge at its left end: dragging it moves the box to any shape (in Diagonal run,
+// along the run), as ◀ ▶ would. With two boxes each box has a numbered ear on its upper edge: the lower box's at its left end, the higher box's at its right end.
 // Dragging an ear moves that box to another shape, as picking it in the menu would; the boxes never cross (the lower
 // one goes from the lowest shape up to just below the other, the higher one from just above the other to the
 // highest; in Diagonal run, only shapes along the run). ← → step one shape, Home End go to the ends, Esc leaves.
@@ -182,26 +184,33 @@ const xLeft = f => (f === 0 ? NUT - 46 : NUT + (f - 1) * FW),
 // The pair shown: the one being dragged (rt.pairp, not saved yet), else the saved one.
 const pairNow = m => boxPair(rt.pairp ? { ...st, ...rt.pairp } : st, m);
 // The shapes ear n (1: the first box, 2: the second) can take, lowest first, and where its ear would sit for each.
+// One box: every allowed shape, the ear at its left end.
 function earStops(P, ok, W, n) {
+  if (P.j == null) return { low: true, ks: ok, xs: ok.map(k => xLeft(W[k].lo)) };
   const me = n === 1 ? P.i : P.j,
     other = n === 1 ? P.j : P.i,
     low = me < other,
     ks = ok.filter(k => (low ? k < other : k > other));
   return { low, ks, xs: ks.map(k => (low ? xLeft(W[k].lo) : xRight(W[k].hi))) };
 }
-// The pair with box n on shape k (the other box stays where it is).
-const pairAt = (P, n, k) => (n === 1 ? { cg: k, cgd: P.j - k } : { cg: P.i, cgd: k - P.i });
+// The pair with box n on shape k (the other box stays where it is). One box: the box on shape k (a pair kept but not
+// shown, in Diagonal run, is kept, as ◀ ▶ keep it).
+const pairAt = (P, n, k) =>
+  P.j == null ? { cg: k, cgd: st.cgd } : n === 1 ? { cg: k, cgd: P.j - k } : { cg: P.i, cgd: k - P.i };
 // The ears, called after every drawing.
 export function earsUi() {
   const box = $('bxears'),
     m = model(st),
     P = pairNow(m),
-    on = boxOn(st) && !rt.picking && P.j != null;
+    on = boxOn(st) && !rt.picking,
+    two = P.j != null;
   box.hidden = !on;
   if (!on) return;
   const W = cagedWindows(st.t, st.sc),
     ok = boxAllowed(st, m);
-  for (const n of [1, 2]) {
+  $('bxe2').hidden = !two;
+  $('bxe1').classList.toggle('one', !two);
+  for (const n of two ? [1, 2] : [1]) {
     const e = $('bxe' + n),
       i = n === 1 ? P.i : P.j,
       w = W[i],
@@ -209,13 +218,13 @@ export function earsUi() {
     e.style.left = pc(S.low ? xLeft(w.lo) : xRight(w.hi));
     e.classList.toggle('low', S.low);
     e.dataset.shape = w.shape;
-    e.querySelector('b').textContent = n;
-    e.setAttribute('aria-label', L('bx_ear', { n }));
+    e.querySelector('b').textContent = two ? n : '';
+    e.setAttribute('aria-label', two ? L('bx_ear', { n }) : L('bx_ear1'));
     e.setAttribute('aria-valuemin', '1');
     e.setAttribute('aria-valuemax', String(S.ks.length));
     e.setAttribute('aria-valuenow', String(S.ks.indexOf(i) + 1));
     e.setAttribute('aria-valuetext', L('bx_one', { s: L('cg_' + w.shape), a: w.lo, b: w.hi }));
-    e.dataset.tip = L('t_bx_ear');
+    e.dataset.tip = L(two ? 't_bx_ear' : 't_bx_ear1');
   }
 }
 // Redraws what a new pair changes, without stopping what plays: the toolbar, the legend, the neck.
@@ -241,7 +250,7 @@ function earTo(n, k) {
   const m = model(st),
     P = boxPair(st, m),
     cur = n === 1 ? P.i : P.j;
-  if (P.j == null || k == null || k === cur) return;
+  if ((n === 2 && P.j == null) || k == null || k === cur) return;
   pairSet(pairAt(P, n, k));
 }
 const svgX = cx => {
@@ -255,7 +264,7 @@ for (const n of [1, 2]) {
     ev.preventDefault();
     const m = model(st),
       P = boxPair(st, m);
-    if (P.j == null) return;
+    if (n === 2 && P.j == null) return;
     tipOff(true);
     drag = {
       id: ev.pointerId,
@@ -311,7 +320,7 @@ for (const n of [1, 2]) {
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
     const m = model(st),
       P = boxPair(st, m);
-    if (P.j == null) return;
+    if (n === 2 && P.j == null) return;
     const S = earStops(P, boxAllowed(st, m), cagedWindows(st.t, st.sc), n),
       at = S.ks.indexOf(n === 1 ? P.i : P.j),
       k = ev.key;

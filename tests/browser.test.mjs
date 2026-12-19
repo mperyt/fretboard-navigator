@@ -2696,7 +2696,8 @@ test('two boxes: Add box shows E and D with their six shared positions; the old 
   const ctx = await browser.newContext();
   const { page, errors } = await boxPage(ctx, { mbxr: 1, rbxl: 2, bxhint: true });
   assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
-  assert.equal(await page.isVisible('#bxears'), false, 'no ears with one box');
+  assert.equal(await page.isVisible('#bxe1'), true, 'one box: one ear');
+  assert.equal(await page.isVisible('#bxe2'), false);
   await page.click('#cgadd');
   assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8');
   assert.match(await page.innerText('#cgp2 .mk-mbtn'), /D · 2 · 7–10/);
@@ -2729,11 +2730,11 @@ test('two boxes: Add box shows E and D with their six shared positions; the old 
   assert.match(await page.innerText('#cgp2 .mk-mbtn'), /C · 3 · 9–13/);
   await page.click('#cgprev');
   assert.equal(await page.innerText('#cgp1 .cgl'), 'E · 1 · 5–8');
-  // remove D: E alone, no ears
+  // remove D: E alone, its one ear
   await page.click('#cgx2');
   assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
   assert.equal(await page.locator('#boxshape2').count(), 0);
-  assert.equal(await page.isVisible('#bxears'), false);
+  assert.equal(await page.isVisible('#bxe2'), false);
   s = await saved(page);
   assert.deepEqual([s.cg, s.cgd], [2, 0]);
   assert.deepEqual(errors, []);
@@ -2754,6 +2755,47 @@ const dragEar = async (page, n, x, cancel, hold) => {
 };
 const xR = f => 70 + f * 52,
   xL = f => (f === 0 ? 24 : 70 + (f - 1) * 52);
+
+test('one box: its left ear drags it to another shape, the legend follows, Esc and keys work', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await boxPage(ctx, {});
+  assert.equal(await page.isVisible('#bxe1'), true);
+  assert.equal(await page.isVisible('#bxe2'), false);
+  assert.equal(await page.innerText('#bxe1'), '', 'no number on a single ear');
+  assert.equal(await page.getAttribute('#bxe1', 'aria-label'), 'Box: move it to another shape');
+  const e = await page.locator('#bxe1').boundingBox(),
+    s = await page.locator('#boxshape').boundingBox();
+  assert.ok(Math.abs(e.x + 4 - s.x) < 8, 'the ear sits at the left end of the box');
+  // a drag held over fret 12: the legend names the A box, nothing saved yet; Esc puts it back
+  await dragEar(page, 1, xL(12), false, true);
+  assert.match(await page.innerText('#legend'), /A box/);
+  assert.equal(await page.isVisible('#tipbox'), false, 'no tooltip during the drag');
+  assert.equal((await saved(page)).cg, 2, 'not saved before release');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  assert.match(await page.innerText('#legend'), /E box/);
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8');
+  // released: saved, one box still
+  await dragEar(page, 1, xL(12));
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 12 to 15');
+  assert.equal((await saved(page)).cgd, 0, 'still one box');
+  await dragEar(page, 1, xL(0));
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 0 to 3');
+  // keyboard on the focused ear
+  await page.focus('#bxe1');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 2 to 5');
+  await page.keyboard.press('End');
+  assert.equal(await page.getAttribute('#bxe1', 'aria-valuetext'), 'D box, frets 19 to 22');
+  await page.keyboard.press('Home');
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 0 to 3');
+  // French
+  await page.click('#prefsbtn');
+  await page.click('#lang button[data-v=fr]');
+  assert.equal(await page.getAttribute('#bxe1', 'aria-label'), 'Position : la déplacer vers une autre forme');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
 
 test('two boxes: while an ear is dragged the legend follows and the tooltip stays hidden', async () => {
   const ctx = await browser.newContext();
