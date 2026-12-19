@@ -16,18 +16,21 @@ import {
   BUILTIN,
   presetScale,
   presetChips,
+  shareCode,
+  shareRead,
 } from './music.js';
 import { icon } from './icons.js';
 import { $, esc, seg, menu } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { L, errText } from './i18n.js';
-import { progStop } from './prog-play.js';
+import { progStop, idleText, soundChip } from './prog-play.js';
 import { set, ui, draw } from './app.js';
 // "1 beat", "2 beats" (FR « 1 temps », « 2 temps »).
 const beatsText = b => L(b === 1 ? 'beats_1' : 'beats_n', { n: +b.toFixed(2) });
 // Progression strip: the chart as text and the Save as… form, shown under the strip's head (not saved)
 let chartOpen = false,
-  saveOpen = false;
+  saveOpen = false,
+  shareOpen = false;
 export const progEv = () => chipEvents(st.chips, st.t, st.sc, st.bpb);
 export // The chord chips above the neck, grouped in bars by where they start; + adds one at the end.
 function renderStrip() {
@@ -153,6 +156,12 @@ export function progUi() {
   cb.dataset.tip = L('t_chartbtn');
   $('chartbox').hidden = !chartOpen;
   $('psavebox').hidden = !saveOpen;
+  const sb = $('psharebtn');
+  sb.setAttribute('aria-expanded', String(shareOpen));
+  sb.setAttribute('aria-label', L('share_btn'));
+  sb.dataset.tip = L('t_share');
+  $('psharebox').hidden = !shareOpen;
+  if (shareOpen) $('plink').value = shareLink();
   if (document.activeElement !== $('chart')) chartRead = $('chart').value = chipsChart(st.chips, st.t, st.sc, st.bpb);
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
@@ -284,12 +293,15 @@ $('bars').addEventListener('click', e => {
   const c = e.target.closest('.card');
   if (!c || rt.P) return;
   const i = +c.dataset.ci;
+  // the chord sounds (once for a double click, which opens the editor)
+  if (e.detail < 2 && rt.PROG && rt.PROG.events[i]) soundChip(rt.PROG.events[i]);
   if (i === rt.progSel) return;
   // another chord: the editor, if open, closes (editing is a separate step)
   rt.edit = -1;
   rt.progSel = i;
   renderStrip();
   draw();
+  $('pstat').textContent = idleText(); // where Play starts
   focusChip(i, '.card');
 });
 $('bars').addEventListener('dblclick', e => {
@@ -379,7 +391,7 @@ $('ceclose').onclick = () => {
 // A built-in preset keeps the tonic (and the scale when it is of the preset's family); a saved one brings back
 // its key, beats per bar and tempo.
 function pickPreset(v) {
-  if (v === 'save') return openSave();
+  if (v === 'save') return openSave(null);
   if (v === 'del') return delPreset();
   rt.progSel = 0;
   rt.edit = -1;
@@ -397,10 +409,11 @@ function pickPreset(v) {
   const p = st.presets[+v];
   if (p) set({ psel: +v, chips: p.chips, bpb: p.bpb, pbpm: p.bpm, t: p.t, sc: p.sc, chord: -1 });
 }
-// Save as…: a small form under the strip's head; a name already saved is replaced.
-function openSave() {
+// Save as…: a small form under the strip's head; a name already saved is replaced. name: the name to suggest
+// (a shared progression's), else the chosen saved preset's.
+function openSave(name) {
   saveOpen = true;
-  $('pname').value = st.presets[st.psel] ? st.presets[st.psel].name : '';
+  $('pname').value = name ?? (st.presets[st.psel] ? st.presets[st.psel].name : '');
   $('pnerr').textContent = '';
   ui();
   $('pname').focus();
@@ -456,3 +469,75 @@ $('pchartbtn').onclick = () => {
   ui();
   if (chartOpen) $('chart').focus();
 };
+// Share: a link to the progression, its key, beats per bar and tempo, and its preset's name (#p= and a code,
+// shareCode). The link goes to this site; from the single file opened from disk, to the hosted one.
+function shareLink() {
+  const b = BUILTIN.find(x => 'b:' + x.id === st.psel),
+    name = st.presets[st.psel] ? st.presets[st.psel].name : b ? L('pr_' + b.id) : '';
+  const here = /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent|anthropic/.test(location.hostname);
+  const base = here ? location.origin + location.pathname : 'https://neckster.pages.dev/';
+  return base + '#p=' + shareCode({ name, chips: st.chips, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: st.sc });
+}
+function copyLink() {
+  const el = $('plink');
+  el.focus();
+  el.select();
+  const ok = () => ($('pnote').textContent = L('sh_copied')),
+    no = () => ($('pnote').textContent = L('sh_copyfail'));
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(ok, no);
+    else no();
+  } catch (e) {
+    no();
+  }
+}
+$('psharebtn').onclick = () => {
+  shareOpen = !shareOpen;
+  ui();
+  if (shareOpen) copyLink();
+  else $('pnote').textContent = '';
+};
+$('pcopy').onclick = copyLink;
+$('pshclose').onclick = () => {
+  shareOpen = false;
+  $('pnote').textContent = '';
+  ui();
+  $('psharebtn').focus();
+};
+$('plink').onkeydown = e => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  $('pshclose').click();
+};
+// Opening a shared link (#p=…): the progression, its key and tempo replace the chips (nothing else changes, no
+// preset is touched), Progression opens and the Save as… form offers its name (made unique: a saved preset of that
+// name is never replaced unasked). A link this version cannot read changes nothing and says so. The hash is then
+// removed, so a reload does not open it again.
+export function openShared() {
+  const m = /^#p=(.*)$/.exec(location.hash);
+  if (!m) return;
+  try {
+    history.replaceState(null, '', location.pathname + location.search);
+  } catch (e) {}
+  let code = m[1];
+  try {
+    code = decodeURIComponent(code);
+  } catch (e) {}
+  const r = shareRead(code);
+  if (r.err) {
+    set({ view: 'prog' });
+    $('pnote').textContent = L(r.err);
+    return;
+  }
+  const p = r.p,
+    base = p.name || L('sh_name');
+  let name = base;
+  for (let k = 2; st.presets.some(x => x.name === name); k++) name = base + ' (' + k + ')';
+  rt.progSel = 0;
+  rt.edit = -1;
+  shareOpen = chartOpen = false;
+  set({ view: 'prog', chips: p.chips, t: p.t, sc: p.sc, bpb: p.bpb, pbpm: p.bpm, psel: null, chord: -1 });
+  openSave(name);
+  $('pnote').textContent = L('sh_opened', { n: base });
+}
+window.addEventListener('hashchange', openShared);

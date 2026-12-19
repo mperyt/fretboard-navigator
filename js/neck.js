@@ -223,7 +223,7 @@ export function drawNeck(st) {
     if (rt.PROG && rt.PROG.events.length) {
       const E = rt.PROG.events,
         i = rt.P ? rt.P.idx : Math.min(rt.progSel, E.length - 1),
-        ni = (i + 1) % E.length;
+        ni = rt.P && i < 0 ? rt.P.first : (i + 1) % E.length; // during the count-in: the chord Play starts on
       if (i >= 0) ch = E[i].c;
       // the next chord: during the count-in, then during the whole chord (st.pnext) or on its last beat only
       if ((rt.P && rt.P.idx < 0) || (i >= 0 && E.length > 1 && (st.pnext || (rt.P && rt.P.last)))) nx = E[ni].c;

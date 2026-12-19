@@ -1,5 +1,5 @@
 // Neckster: Progression playback: one scheduler event per beat, count-in, click and backing.
-import { arpNotes } from './music.js';
+import { arpNotes, progFrom, progBeat } from './music.js';
 import { pluck, clickAt, backAt, startScheduler } from './audio.js';
 import { $ } from './ui-kit.js';
 import { st, save, rt } from './state.js';
@@ -7,10 +7,11 @@ import { L } from './i18n.js';
 import { syncPlay, toolbar } from './toolbar.js';
 import { boxSw } from './box.js';
 import { stop } from './view-scale.js';
-import { progEv, chipEditor, markStrip } from './view-prog.js';
+import { progEv, chipEditor, markStrip, renderStrip } from './view-prog.js';
 import { draw } from './app.js';
 // Progression: one scheduler event per beat; one bar of count-in (always clicked) if st.pcount, then the chart,
-// looped if st.ploop. Backing: a strum (bass and soft chord) or, with st.pmode 'arp', the chord tones as an arpeggio
+// looped if st.ploop. It starts on the selected chip (rt.progSel); the loop goes back to the first chord. Stop
+// selects the chord that was playing. Backing: a strum (bass and soft chord) or, with st.pmode 'arp', the chord tones as an arpeggio
 // in eighth notes (arpNotes).
 export function progPlay() {
   if (rt.P) {
@@ -23,10 +24,17 @@ export function progPlay() {
     return;
   }
   stop();
+  if (heard) heard.stop();
   rt.PROG = p;
   chipEditor();
-  rt.P = { b: st.pcount ? -st.bpb : 0, idx: -1, last: false };
-  rt.P.sched = startScheduler({ lead: 0.12, step: progStep, show: progShow, done: progStop });
+  rt.P = {
+    b: st.pcount ? -st.bpb : 0,
+    from: progFrom(p.events, rt.progSel),
+    first: p.events[rt.progSel] ? rt.progSel : 0,
+    idx: -1,
+    last: false,
+  };
+  rt.P.sched = startScheduler({ lead: 0.12, step: progStep, show: progShow, done: () => progStop(true) });
   if (!rt.P.sched) {
     rt.P = null;
     return;
@@ -34,31 +42,54 @@ export function progPlay() {
   syncPlay();
   markStrip();
 }
+// The backing of chord event e from audio time t0: a strum (bass and soft chord) or, with st.pmode 'arp', its
+// arpeggio in eighth notes, over its beats (spb: seconds per beat).
+function backing(e, t0, spb) {
+  if (st.pmode === 'arp')
+    arpNotes(e.c, Math.max(1, Math.round(e.beats * 2))).forEach((m, j) => pluck(m, t0 + (j * spb) / 2));
+  else backAt(t0, e.c, e.beats * spb);
+}
+// A click on a chip: its chord once, exactly as the playback's backing plays it (play mode, tempo, beats), whatever
+// the box or the neck shows. A new click, or Play, stops the one still sounding.
+let heard = null;
+export function soundChip(e) {
+  if (heard) heard.stop();
+  let once = true;
+  heard = startScheduler({
+    lead: 0.02,
+    step: t => {
+      if (!once) return null;
+      once = false;
+      const spb = 60 / st.pbpm;
+      backing(e, t, spb);
+      return { dur: e.beats * spb, mark: null };
+    },
+    show: () => {},
+    done: () => (heard = null),
+  });
+}
 function progStep(time) {
   const spb = 60 / st.pbpm,
     tot = rt.PROG.total,
     b = rt.P.b,
-    pos = b < 0 ? -1 : b % tot;
-  if (b >= tot && !st.ploop) return null;
+    pos = b < 0 ? -1 : progBeat(b, rt.P.from, tot, st.ploop);
+  if (b >= 0 && pos < 0) return null;
   if (b < 0) clickAt(time, b === -st.bpb);
   else if (st.pclick) clickAt(time, pos % st.bpb === 0);
   if (st.pback && b >= 0)
     rt.PROG.events.forEach(e => {
       if (e.start < pos || e.start >= pos + 1) return;
-      const t0 = time + (e.start - pos) * spb;
-      if (st.pmode === 'arp')
-        arpNotes(e.c, Math.max(1, Math.round(e.beats * 2))).forEach((m, j) => pluck(m, t0 + (j * spb) / 2));
-      else backAt(t0, e.c, e.beats * spb);
+      backing(e, time + (e.start - pos) * spb, spb);
     });
   rt.P.b++;
-  return { dur: spb, mark: { b, spb } };
+  return { dur: spb, mark: { b, pos, spb } };
 }
 function progShow(mk, now, t) {
   if (mk.b < 0) {
     $('pstat').textContent = L('countin', { a: mk.b + st.bpb + 1, b: st.bpb });
     return;
   }
-  const pos = (mk.b % rt.PROG.total) + Math.min(0.999, (now - t) / mk.spb);
+  const pos = mk.pos + Math.min(0.999, (now - t) / mk.spb);
   const i = rt.PROG.events.findIndex(e => pos >= e.start && pos < e.start + e.beats);
   if (i < 0) return;
   const e = rt.PROG.events[i],
@@ -77,20 +108,25 @@ function progShow(mk, now, t) {
   const card = document.querySelector('#bars .card[data-ci="' + i + '"] .pr');
   if (card) card.style.width = Math.round(((pos - e.start) / e.beats) * 100) + '%';
 }
-export function progStop() {
+// ended: the chart came to its end (no loop): the selection stays where Play started.
+export function progStop(ended) {
   if (rt.P) {
     const q = rt.P;
     rt.P = null;
+    // Stop: the chord that was playing becomes the selected one, so Play starts from it again
+    if (ended !== true && q.idx >= 0 && rt.PROG && rt.PROG.events[q.idx]) rt.progSel = q.idx;
     q.sched.stop();
   }
   syncPlay();
+  renderStrip();
   $('pstat').textContent = idleText();
-  markStrip();
-  chipEditor();
   draw();
 }
 // The status line before Play: what will happen (count-in or not, loop or once).
-export const idleText = () => L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once'));
+// From the second chip on, it says where Play starts.
+export const idleText = () =>
+  L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once')) +
+  (rt.progSel > 0 && rt.PROG && rt.PROG.events[rt.progSel] ? ' ' + L('pfrom', { n: rt.progSel + 1 }) : '');
 $('pclick').onclick = () => {
   st.pclick = !st.pclick;
   save();

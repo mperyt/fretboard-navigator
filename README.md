@@ -77,7 +77,7 @@ Firefox on desktop has no install option, but the page works normally in a tab.
 
 If you ever change the icons or `manifest.webmanifest`, also change `CACHE = 'neckster-v7'` in `sw.js` to `neckster-v8` (and so on), so the old cached files are cleared.
 
-Settings and presets are stored in each browser. They are not shared between devices or people.
+Settings and presets are stored in each browser. They are not shared between devices or people, but a progression can be: Share (in Progression) copies a link that holds its chords, key and tempo; whoever opens it can try it and save it as a preset of their own.
 
 ---
 
