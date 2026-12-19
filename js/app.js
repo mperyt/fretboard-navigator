@@ -23,6 +23,10 @@ import {
   boxSel,
   boxAllowed,
   boxFit,
+  boxPair,
+  boxShown,
+  dualSel,
+  pairFix,
   guideTones,
   guideMoves,
   progVoicings,
@@ -35,7 +39,7 @@ import { st, save, rt } from './state.js';
 import { applyStatic, langUi } from './i18n.js';
 import { headerUi, headerTips, scaleInfo } from './header.js';
 import { drawNeck, legend } from './neck.js';
-import { boxUi, railUi, cancelDrag } from './box.js';
+import { boxUi, earsUi, cancelDrag } from './box.js';
 import { toolbar, syncPlay } from './toolbar.js';
 import { initKeys } from './keys.js';
 import { stop, scaleUi } from './view-scale.js';
@@ -50,6 +54,9 @@ globalThis.__fn = {
   boxSel,
   boxAllowed,
   boxFit,
+  boxPair,
+  boxShown,
+  dualSel,
   guideTones,
   guideMoves,
   progVoicings,
@@ -69,7 +76,7 @@ globalThis.__fn = {
 // Change settings: saves them, stops playback, ends pick mode and draws the page again.
 export function set(p) {
   $('pnote').textContent = ''; // the preset notice lasts until the next change
-  cancelDrag(); // a box handle still being dragged goes back (a new view, scale or setting)
+  cancelDrag(); // a box's ear still being dragged goes back (a new view, scale or setting)
   // A new tonic or scale keeps the box near the same frets: the shape whose window starts closest.
   if (('t' in p || 'sc' in p) && !('cg' in p)) {
     const lo = boxWin(st).lo,
@@ -80,6 +87,12 @@ export function set(p) {
     });
     p = Object.assign({}, p, { cg: best });
   }
+  // Two boxes: the second keeps its distance from the first where it can, else the nearest neighbour on that side,
+  // then on the other side, else one box (pairFix).
+  if ('cg' in p && !('cgd' in p) && st.cgd)
+    p = Object.assign({}, p, {
+      cgd: pairFix(cagedWindows(p.t ?? st.t, p.sc ?? st.sc).length, p.cg, st.cgd),
+    });
   Object.assign(st, p);
   save();
   rt.picking = false;
@@ -94,8 +107,8 @@ function sndMsg(on) {
 }
 setOnBlocked(sndMsg);
 export function draw() {
-  drawNeck(st);
-  railUi();
+  drawNeck(rt.pairp ? { ...st, ...rt.pairp } : st); // while an ear is dragged: the boxes it would give
+  earsUi();
 }
 // Builds the controls for the current state, then draws the neck.
 export function ui() {

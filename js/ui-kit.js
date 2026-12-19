@@ -160,12 +160,22 @@ export function seg(id, items, curv, on) {
   };
 }
 // Tooltips: an element with data-tip shows it on hover; a .tip (i) button also on focus or tap. Call once.
+let hideTip = () => {},
+  tipMuted = false;
+// tipOff(true) hides the tooltip and shows none until tipOff(false) (a drag, from its start to its end).
+export function tipOff(on) {
+  tipMuted = on;
+  if (on) hideTip();
+}
+// An element with data-tip-wait shows its tooltip only after the pointer has rested on it that long (ms).
 export function tooltips() {
   const box = $('tipbox');
   let tipEl = null;
   const show = el => {
+    clearTimeout(wait);
+    wait = null;
     const t = el.dataset.tip;
-    if (!t) return;
+    if (!t || tipMuted) return;
     tipEl = el;
     box.textContent = t;
     box.style.display = 'block';
@@ -179,16 +189,25 @@ export function tooltips() {
     box.style.top = y + 'px';
     if (el.classList.contains('tip')) el.setAttribute('aria-expanded', 'true');
   };
+  let wait = null;
   const hide = () => {
+    clearTimeout(wait);
+    wait = null;
     box.style.display = 'none';
     if (tipEl && tipEl.classList.contains('tip')) tipEl.removeAttribute('aria-expanded');
     tipEl = null;
   };
+  hideTip = hide;
   document.addEventListener('mouseover', e => {
     const el = e.target.closest('[data-tip]');
     if (el) {
-      if (el !== tipEl) show(el);
-    } else if (tipEl && document.activeElement !== tipEl) hide();
+      if (el === tipEl) return;
+      if (el.dataset.tipWait) {
+        hide();
+        tipEl = el;
+        wait = setTimeout(() => tipEl === el && show(el), +el.dataset.tipWait);
+      } else show(el);
+    } else if (tipEl && !(tipEl.classList.contains('tip') && document.activeElement === tipEl)) hide();
   });
   document.addEventListener('focusin', e => {
     const el = e.target.closest('.tip');

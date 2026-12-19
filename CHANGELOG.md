@@ -5,6 +5,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 ## 18 December 2026
 
 - #29 Progression: a click on a chord chip plays it as the backing does, Play starts on the selected chip (Stop keeps the chord that was playing), and Share copies a link that opens the progression for someone else to try and save.
+- #28 Box: Add box shows a second CAGED shape beside the first, each in its colour with a numbered ear you can drag to another shape, and marks the positions both share (same string and fret); ◀ ▶ move both, Play in Neck map plays every position of both; box edges show over the fret wires and the neck is darker; the box extensions (handles under the neck) are gone.
 
 ## 17 December 2026
 

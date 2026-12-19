@@ -28,8 +28,8 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 | Key | Does |
 |---|---|
 | Space | Play or stop |
-| ← → | Previous or next shape, with Box on |
-| ← → Home End | On a box handle (under the neck): move that edge of the box by one scale note per string; Home and End push that edge as far as it goes toward the nut and toward the bridge (Mac laptop: fn ← / fn →, or ⌘ ← / ⌘ →); a double-click on a handle resets both sides; Esc leaves the handle, so ← → move the shape again |
+| ← → | Previous or next shape, with Box on (with two boxes, both move together) |
+| ← → Home End | On a box ear (two boxes, the numbered tabs above the neck): move that box to another shape; Home and End go as far as it can toward the nut or the bridge; Esc leaves the ear. You can also drag an ear |
 | ↑ ↓ | Tempo faster or slower |
 | B | Box on or off (Neck map, Diagonal run) |
 | L | Loop on or off (also in Progression) |
