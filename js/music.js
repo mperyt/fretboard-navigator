@@ -462,6 +462,27 @@ export const presetChips = (p, sc) =>
 // The scale to use for built-in preset p when the current scale is sc: sc itself when it belongs to p's family
 // (major and major pentatonic; natural minor, harmonic minor and minor pentatonic), else p's scale.
 export const presetScale = (p, sc) => ((SC[sc].par === 'maj') === (p.sc === 'maj') ? sc : p.sc);
+// Whether the progression in state s no longer matches its chosen preset (s.psel): a chip added, removed, edited,
+// moved or re-timed, or another scale, beats per bar or tempo. The tonic does not count (Maciej, 19 Dec 2026).
+// A saved preset is compared with itself; a built-in one with s.pbase, the scale, beats per bar and tempo it was
+// picked with ({id, sc, bpb, bpm}; without it, older states compare the chips in the current scale only).
+const sameChips = (x, y) =>
+  x.length === y.length && x.every((c, i) => c.d === y[i].d && c.a === y[i].a && c.q === y[i].q && c.b === y[i].b);
+export function presetModified(s) {
+  if (s.psel == null) return false;
+  if (String(s.psel).startsWith('b:')) {
+    const b = BUILTIN.find(x => 'b:' + x.id === s.psel);
+    if (!b) return false;
+    const base = s.pbase && s.pbase.id === s.psel ? s.pbase : null;
+    if (!base) return presetScale(b, s.sc) !== s.sc || !sameChips(s.chips, presetChips(b, s.sc));
+    return (
+      s.sc !== base.sc || s.bpb !== base.bpb || s.pbpm !== base.bpm || !sameChips(s.chips, presetChips(b, base.sc))
+    );
+  }
+  const p = s.presets[s.psel];
+  if (!p) return false;
+  return s.sc !== p.sc || s.bpb !== p.bpb || s.pbpm !== p.bpm || !sameChips(s.chips, p.chips);
+}
 // Turn a progression to plain letter chords for the chart text: bars of bpb beats, '.' holds a beat; a last bar of
 // chords only that is shorter than bpb is closed by |, so parseChart gives back the same beats.
 export function chipsChart(chips, t, sc, bpb) {
