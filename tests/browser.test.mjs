@@ -324,33 +324,294 @@ test('the language menu sits at the right end of the app bar and works with mous
   }
 });
 
-test('the Degrees switch shows degrees on the neck and keeps note names elsewhere', async () => {
+// ---------- The neck's labels: Notes, Intervals, Both; relative to the scale tonic or the chord root ----------
+const pickLab = async (page, v) => {
+  await page.click('#labsel .mk-mbtn');
+  await page.click(`#labsel [role=option][data-v=${v}]`);
+};
+const pickRef = async (page, v) => {
+  await page.click('#refsel .mk-mbtn');
+  await page.click(`#refsel [role=option][data-v=${v}]`);
+};
+// each drawn dot: "string-fret" -> its texts joined with " · " (Both: "G♯ · 3")
+const dotLabels = page =>
+  page.$$eval('#neck g[data-s]', gs =>
+    Object.fromEntries(
+      gs.map(g => [
+        g.dataset.s + '-' + g.dataset.f,
+        [...g.querySelectorAll('text')].map(t => t.textContent).join(' · '),
+      ]),
+    ),
+  );
+const uniq = o => [...new Set(Object.values(o))].sort();
+// the labels of the dots ringed in purple (guide tones)
+const guideLabels = page =>
+  page.$$eval('#neck g[data-s]', gs =>
+    [
+      ...new Set(
+        gs
+          .filter(g => g.querySelector('circle[stroke="#d58cff"]'))
+          .map(g => [...g.querySelectorAll('text')].map(t => t.textContent).join(' · ')),
+      ),
+    ].sort(),
+  );
+
+test('Labels: notes, intervals or both on the neck; note names elsewhere; saved and in both languages', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
-  const sw = page.locator('#degsw');
-  assert.equal(await sw.getAttribute('role'), 'switch');
-  assert.equal(await sw.getAttribute('aria-checked'), 'false');
-  assert.ok((await sw.boundingBox()).height >= 44, 'switch is at least 44 px tall');
-  assert.ok((await sw.getAttribute('data-tip')).length > 10, 'switch has a tooltip');
-  const dots = () => page.$$eval('#neck g[data-s] text', ts => [...new Set(ts.map(t => t.textContent))].sort());
+  const btn = page.locator('#labsel .mk-mbtn');
+  assert.equal(await btn.getAttribute('aria-haspopup'), 'listbox');
+  assert.ok((await btn.boundingBox()).height >= 44, 'at least 44 px tall');
+  assert.match(await btn.getAttribute('data-tip'), /\(D\)/);
+  assert.equal(await page.innerText('#labsel .mk-mbtn'), 'Labels: Notes');
+  assert.equal(await page.isVisible('#refsel'), false, 'no reference with note names only');
   const line = await page.innerText('#noteline');
-  assert.deepEqual(await dots(), ['A', 'B', 'C♯', 'D', 'E', 'F♯', 'G♯']);
-  await sw.click();
-  assert.equal(await sw.getAttribute('aria-checked'), 'true');
-  assert.deepEqual(await dots(), ['1', '2', '3', '4', '5', '6', '7']);
+  assert.deepEqual(uniq(await dotLabels(page)), ['A', 'B', 'C♯', 'D', 'E', 'F♯', 'G♯']);
+  await pickLab(page, 'd');
+  assert.deepEqual(uniq(await dotLabels(page)), ['1', '2', '3', '4', '5', '6', '7']);
   assert.equal(await page.innerText('#noteline'), line, 'note line keeps note names');
-  assert.match(await page.innerText('#now'), /^A /);
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).lab), 'd');
+  assert.equal(await page.innerText('#refsel .mk-mbtn'), 'Relative to: Scale · A');
+  assert.match(await page.innerText('#legend'), /Intervals from: Scale · A/);
+  assert.match(await page.innerText('#legend'), /Scale tonic/);
+  assert.equal(await page.innerText('#degh'), 'Scale degrees · A major');
+  let s = await saved(page);
+  assert.deepEqual([s.lab, s.labn, s.ref], ['d', 'd', 'scale']);
+  await pickLab(page, 'b');
+  assert.deepEqual(uniq(await dotLabels(page)), ['A · 1', 'B · 2', 'C♯ · 3', 'D · 4', 'E · 5', 'F♯ · 6', 'G♯ · 7']);
+  // hover detail
+  assert.equal(await page.locator('#neck g[data-s="1"][data-f="2"] title').textContent(), 'C♯ · 3 in A major');
   await page.click('#nn button[data-v=solf]');
-  assert.deepEqual(await dots(), ['1', '2', '3', '4', '5', '6', '7'], 'degrees stay on in solfège');
-  assert.match(await page.innerText('#noteline'), /Do♯/);
-  // keyboard: focus the switch and press Space to turn it off
-  await page.focus('#degsw');
-  await page.keyboard.press('Space');
-  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
-  assert.ok((await dots()).includes('Do♯'));
+  assert.ok(uniq(await dotLabels(page)).includes('Do♯ · 3'), 'solfège names with the interval');
+  // the reference choice is kept in Notes mode, hidden
+  await pickRef(page, 'chord');
+  await pickLab(page, 'n');
+  assert.equal(await page.isVisible('#refsel'), false);
+  s = await saved(page);
+  assert.deepEqual([s.lab, s.labn, s.ref], ['n', 'b', 'chord']);
+  // keyboard: the menu keeps focus on its button after a pick
+  await page.focus('#labsel .mk-mbtn');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.equal((await saved(page)).lab, 'd');
+  assert.equal(await page.evaluate(() => document.activeElement.closest('#labsel') !== null), true);
   await pickLang(page, 'fr');
-  assert.equal(await page.innerText('#degsw'), 'Degrés');
+  assert.equal(await page.innerText('#labsel .mk-mbtn'), 'Affichage : Intervalles');
+  assert.equal(await page.innerText('#refsel .mk-mbtn'), 'Par rapport à : Gamme · La (pas d’accord)');
+  assert.equal(await page.innerText('#degh'), 'Degrés de la gamme · La majeur');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Labels: an old saved Degrees switch loads as Intervals from the scale tonic; bad values are mended', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.evaluate(() => localStorage.setItem('fretnav.v1', JSON.stringify({ lab: 'd' })));
+  await page.reload();
+  assert.equal(await page.innerText('#labsel .mk-mbtn'), 'Labels: Intervals');
+  assert.equal(await page.innerText('#refsel .mk-mbtn'), 'Relative to: Scale · A');
+  await page.evaluate(() => localStorage.setItem('fretnav.v1', JSON.stringify({ lab: 'x', labn: 7, ref: 'bass' })));
+  await page.reload();
+  assert.equal(await page.innerText('#labsel .mk-mbtn'), 'Labels: Notes');
+  await page.keyboard.press('d');
+  const s = await saved(page);
+  assert.deepEqual([s.lab, s.labn, s.ref], ['d', 'd', 'scale']);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('D: from Notes to the last numeric labels and back', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const lab = () => page.getAttribute('#labsel', 'data-v');
+  await page.keyboard.press('d');
+  assert.equal(await lab(), 'd');
+  await page.keyboard.press('d');
+  assert.equal(await lab(), 'n');
+  await pickLab(page, 'b');
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('d');
+  assert.equal(await lab(), 'n');
+  await page.keyboard.press('D');
+  assert.equal(await lab(), 'b');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Christmas Canon: the same dot reads 3 of E, then 7 of A; F♯m has A as its ♭3', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  assert.match(await page.innerText('#preset .mk-mbtn'), /Christmas Canon \(A major\)/);
+  await page.click('#ptones');
+  await page.click('#pguide');
+  await pickLab(page, 'b');
+  const chip = i => page.click(`#bars .card[data-ci="${i}"]`);
+  const cases = [
+    [0, ['A · 1', 'C♯ · 3', 'E · 5'], ['A · 1', 'C♯ · 3', 'E · 5'], ['C♯ · 3'], 'A'],
+    [1, ['B · 2', 'E · 5', 'G♯ · 7'], ['B · 5', 'E · 1', 'G♯ · 3'], ['G♯ · 3'], 'E'],
+    [2, ['A · 1', 'C♯ · 3', 'F♯ · 6'], ['A · ♭3', 'C♯ · 5', 'F♯ · 1'], ['A · ♭3'], 'F♯m'],
+  ];
+  for (const [i, tonic, chord, guide, sym] of cases) {
+    await chip(i);
+    await pickRef(page, 'scale');
+    assert.deepEqual(uniq(await dotLabels(page)), tonic, `chord ${sym} from A`);
+    await pickRef(page, 'chord');
+    assert.deepEqual(uniq(await dotLabels(page)), chord, `chord ${sym} from its root`);
+    assert.deepEqual(await guideLabels(page), guide, `purple third of ${sym}`);
+    assert.equal(await page.innerText('#refsel .mk-mbtn'), `Relative to: Chord · ${sym}`);
+    assert.match(await page.innerText('#legend'), new RegExp(`Intervals from: Chord · ${sym}`));
+  }
+  assert.equal(
+    await page.getAttribute('#refsel .mk-mbtn', 'aria-label'),
+    'Relative to: chord F♯m, root F♯',
+    'the root is named for screen readers',
+  );
+  // measured from F♯m, the tonic A has no red fill of its own
+  assert.equal(await page.locator('#neck g[data-s] circle[fill="#e5484d"]').count(), 0);
+  assert.doesNotMatch(await page.innerText('#legend'), /Scale tonic/);
+  assert.match(await page.innerText('#legend'), /Thick ring: chord root \(1\)/);
+  await pickRef(page, 'scale');
+  assert.ok((await page.locator('#neck g[data-s] circle[fill="#e5484d"]').count()) > 0, 'back to the red tonic');
+  // the same E over A major pentatonic: G♯ is outside the scale (grey) but still 7 from A, 3 from E
+  await page.click('#scale button[data-v=Mpent]');
+  await chip(1);
+  await pickLab(page, 'd');
+  const gs = async () =>
+    page.$$eval('#neck g[data-s]', gs =>
+      [
+        ...new Set(
+          gs.filter(g => g.querySelector('circle[fill="#8f8880"]')).map(g => g.querySelector('text').textContent),
+        ),
+      ].sort(),
+    );
+  assert.deepEqual(await gs(), ['7']);
+  assert.deepEqual(uniq(await dotLabels(page)), ['2', '5', '7'], 'all numeric');
+  await pickRef(page, 'chord');
+  assert.deepEqual(await gs(), ['3']);
+  assert.deepEqual(await guideLabels(page), ['3']);
+  // every visible scale note uses the same reference
+  await page.click('#ptones');
+  assert.deepEqual(uniq(await dotLabels(page)), ['1', '2', '3', '4', '5', '6']);
+  // the scale degrees table and the chord cards are not renumbered
+  assert.equal(await page.innerText('#degh'), 'Scale degrees · A major pentatonic');
+  assert.match(await page.innerText('#bars .card[data-ci="1"]'), /V\s+E/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('one fixed C (B string, fret 1) through Am, F, C and G: ♭3 from A, then ♭3, 5, 1, 4', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#scale button[data-v=min]');
+  await page.click('#view button[data-v=prog]');
+  await fillChart(page, 'Am | F | C | G');
+  await pickLab(page, 'b');
+  const c = async () => (await dotLabels(page))['1-1'] ?? null;
+  const want = ['C · ♭3', 'C · 5', 'C · 1', 'C · 4'];
+  for (let i = 0; i < 4; i++) {
+    await page.click(`#bars .card[data-ci="${i}"]`);
+    await pickRef(page, 'scale');
+    assert.equal(await c(), 'C · ♭3');
+    await pickRef(page, 'chord');
+    assert.equal(await c(), want[i]);
+  }
+  // with Chord tones only, C is not drawn over G (the filter is unchanged)
+  await page.click('#ptones');
+  assert.equal(await c(), null);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Neck map: the chord chosen under the neck is the reference; None falls back to the tonic', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=map]');
+  await pickLab(page, 'd');
+  await pickRef(page, 'chord');
+  const ref = () => page.innerText('#refsel .mk-mbtn');
+  assert.equal(await ref(), 'Relative to: Scale · A (no chord)');
+  assert.match(await page.textContent('#refsel [data-v=chord]'), /Chord root \(no chord\)/);
+  assert.match(await page.getAttribute('#refsel .mk-mbtn', 'data-tip'), /choose one under Chords in the key/);
+  assert.equal(await page.textContent('#neck g[data-s="5"][data-f="4"] text'), '7', 'G♯ from A');
+  await page.click('#chords button[data-v="4"]'); // E
+  assert.equal(await ref(), 'Relative to: Chord · E');
+  assert.equal(await page.textContent('#neck g[data-s="5"][data-f="4"] text'), '3', 'G♯ from E');
+  assert.equal(await page.textContent('#neck g[data-s="5"][data-f="5"] text'), '4', 'A from E');
+  await page.click('#chords button[data-v="-1"]'); // None
+  assert.equal(await ref(), 'Relative to: Scale · A (no chord)');
+  assert.equal(await page.textContent('#neck g[data-s="5"][data-f="5"] text'), '1');
+  await page.click('#chords button[data-v="5"]'); // F♯m
+  assert.equal(await ref(), 'Relative to: Chord · F♯m');
+  assert.equal(await page.textContent('#neck g[data-s="5"][data-f="5"] text'), '♭3');
+  // a deliberate Scale tonic cancels the preference
+  await pickRef(page, 'scale');
+  assert.equal(await ref(), 'Relative to: Scale · A');
+  assert.equal((await saved(page)).ref, 'scale');
+  // One string with no chord chosen: the tonic, never an old chord
+  await pickRef(page, 'chord');
+  await page.click('#chords button[data-v="-1"]');
+  await page.click('#view button[data-v=one]');
+  assert.equal(await ref(), 'Relative to: Scale · A (no chord)');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Chord root while a progression plays: the reference and the solid rings change together, without a stop', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  await fillChart(page, 'A | E');
+  await page.fill('#pbpm', '220');
+  await page.dispatchEvent('#pbpm', 'input');
+  await pickLab(page, 'b');
+  await pickRef(page, 'chord');
+  await page.click('#play');
+  // during the count-in the neck keeps the chord it shows (the selected one, A), and so does the reference
+  assert.equal(await page.innerText('#refsel .mk-mbtn'), 'Relative to: Chord · A');
+  // on every frame for 3 s: the dots in the thick white ring are the root of the chord named as the reference
+  const r = await page.evaluate(
+    () =>
+      new Promise(res => {
+        const seen = new Set(),
+          bad = [],
+          t0 = performance.now();
+        const f = () => {
+          const ref = document.querySelector('#refsel .mk-long').textContent,
+            m = /Chord · (\S+)/.exec(ref);
+          const roots = [
+            ...new Set(
+              [...document.querySelectorAll('#neck g[data-s]')]
+                .filter(g => g.querySelector('circle[stroke-width="4.5"]'))
+                .map(g => g.querySelector('text').textContent),
+            ),
+          ];
+          if (m) {
+            seen.add(m[1]);
+            const iv = [...document.querySelectorAll('#neck g[data-s]')]
+              .filter(g => g.querySelector('text')?.textContent === m[1])
+              .map(g => g.querySelector('text.iv').textContent);
+            if (roots.join() !== m[1] || iv.some(x => x !== '1')) bad.push(ref + ' / ' + roots.join());
+          }
+          if (performance.now() - t0 < 3000) requestAnimationFrame(f);
+          else res({ seen: [...seen].sort(), bad });
+        };
+        f();
+      }),
+  );
+  assert.deepEqual(r.seen, ['A', 'E'], 'both chords were the reference in turn');
+  assert.deepEqual(r.bad, []);
+  // changing the labels while playing does not stop or restart it
+  const before = await page.evaluate(() => __osc.filter(x => x.type === 'square').length);
+  await pickLab(page, 'n');
+  await pickLab(page, 'd');
+  await pickRef(page, 'scale');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await page.waitForFunction(n => __osc.filter(x => x.type === 'square').length > n + 4, before, { timeout: 5000 });
+  const clicks = await page.evaluate(() => __osc.filter(x => x.type === 'square').map(x => x.t));
+  for (let i = 1; i < clicks.length; i++)
+    assert.ok(Math.abs(clicks[i] - clicks[i - 1] - 60 / 220) < 0.001, 'clicks stay one beat apart');
+  await page.click('#play');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1765,9 +2026,9 @@ test('keyboard shortcuts act in the views that show their control', async () => 
   assert.equal(await page.getAttribute('#loop', 'aria-pressed'), 'false');
   // D: degrees, in every view
   await key('d');
-  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'true');
+  assert.equal(await page.getAttribute('#labsel', 'data-v'), 'd');
   await key('d');
-  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  assert.equal(await page.getAttribute('#labsel', 'data-v'), 'n');
   // B: box in Diagonal run; then ← → walk the shapes
   await key('ArrowRight'); // box off: nothing
   assert.equal((await saved(page)).rbox, false);
@@ -1849,7 +2110,7 @@ test('shortcuts leave typing, focused controls and browser shortcuts alone', asy
   await page.click('#preset [role=option][data-v="save"]');
   await page.focus('#pname');
   await page.keyboard.type('d');
-  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  assert.equal(await page.getAttribute('#labsel', 'data-v'), 'n');
   // a focused button keeps Space: it presses that button, not Play
   await page.click('#view button[data-v=run]');
   await page.focus('#loop');
@@ -1865,7 +2126,7 @@ test('shortcuts leave typing, focused controls and browser shortcuts alone', asy
   // with Ctrl, Alt or Meta held, letters are left to the browser
   await unfocus(page);
   for (const m of ['Control', 'Alt', 'Meta']) await page.keyboard.press(`${m}+d`);
-  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  assert.equal(await page.getAttribute('#labsel', 'data-v'), 'n');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1880,7 +2141,7 @@ test('? opens the list of shortcuts in the current language, Esc closes it', asy
   assert.ok((await page.locator('#keystab tr').count()) >= 8);
   // while it is open, other shortcuts do nothing
   await page.keyboard.press('d');
-  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  assert.equal(await page.getAttribute('#labsel', 'data-v'), 'n');
   await page.keyboard.press('Escape');
   assert.equal(await open(), false);
   await pickLang(page, 'fr');
@@ -1946,7 +2207,7 @@ test('the root-string menu works with the keyboard only, and changes the run', a
   // Enter opens; a letter in the menu is not a shortcut (D = Degrees); End and Enter pick
   await page.keyboard.press('Enter');
   await page.keyboard.press('d');
-  assert.equal(await page.getAttribute('#degsw', 'aria-checked'), 'false');
+  assert.equal(await page.getAttribute('#labsel', 'data-v'), 'n');
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   assert.equal(await page.isVisible('#b3 [role=listbox]'), false);

@@ -37,7 +37,7 @@ import { icon } from './icons.js';
 import { $, tooltips } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { applyStatic, langUi } from './i18n.js';
-import { headerUi, headerTips, scaleInfo } from './header.js';
+import { headerUi, headerTips, scaleInfo, refUi } from './header.js';
 import { drawNeck, legend } from './neck.js';
 import { boxUi, earsUi, cancelDrag } from './box.js';
 import { toolbar, syncPlay } from './toolbar.js';
@@ -109,6 +109,7 @@ setOnBlocked(sndMsg);
 export function draw() {
   drawNeck(rt.pairp ? { ...st, ...rt.pairp } : st); // while an ear is dragged: the boxes it would give
   earsUi();
+  refUi(); // the reference of the intervals follows the current chord
 }
 // Builds the controls for the current state, then draws the neck.
 export function ui() {

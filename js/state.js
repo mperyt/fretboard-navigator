@@ -8,7 +8,9 @@ export const DEF = {
   t: 9,
   sc: 'maj',
   view: 'run',
-  lab: 'n',
+  lab: 'n', // the neck's labels: n note names, d intervals (the Degrees switch until December 2026), b both
+  labn: 'd', // the last numeric label mode (d or b): where D goes from Notes
+  ref: 'scale', // what the intervals are measured from: scale (the tonic) or chord (the current chord's root)
   start: 0,
   nps: 'auto',
   str: 4,
@@ -70,6 +72,10 @@ if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed 
 // a run direction or strategy this version does not know (a saved state edited by hand, or from a newer version)
 if (!['up', 'down', 'both'].includes(st.rdir)) st.rdir = 'up';
 if (st.b3 !== 'next') st.b3 = 'root';
+// the neck's labels (older states hold lab 'n' or 'd': Degrees off or on, measured from the tonic)
+if (!['n', 'd', 'b'].includes(st.lab)) st.lab = 'n';
+if (st.labn !== 'b') st.labn = 'd';
+if (st.ref !== 'chord') st.ref = 'scale';
 if (st.b3dn !== null && st.b3dn !== 'root' && st.b3dn !== 'next') st.b3dn = null;
 // the box's extensions (December 2026) were replaced by a second box (Add box) on 19 Dec 2026: their settings go
 for (const k of ['mbxl', 'mbxr', 'rbxl', 'rbxr', 'pbxl', 'pbxr', 'bxhint']) delete st[k];

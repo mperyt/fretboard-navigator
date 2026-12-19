@@ -176,57 +176,13 @@ select {
   opacity: 0.8;
   margin-left: 4px;
 }
-/* Degrees switch: a slide toggle beside the Note names buttons */
+/* Labels and Relative to: two menus beside the Note names buttons (Relative to is hidden with note names only) */
+#refsel[hidden] {
+  display: none;
+}
 .nnrow {
   align-items: center;
-  gap: 4px 14px;
-}
-.sw {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-  cursor: pointer;
-}
-.sw-track {
-  position: relative;
-  flex: none;
-  width: 36px;
-  height: 14px;
-  border-radius: 7px;
-  background: var(--line);
-  transition: background 0.15s;
-}
-.sw-knob {
-  position: absolute;
-  top: -3px;
-  left: -2px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: light-dark(#ffffff, #a99f97);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
-  transition:
-    transform 0.15s,
-    background 0.15s;
-}
-.sw[aria-checked='true'] .sw-track {
-  background: color-mix(in srgb, var(--sel) 45%, transparent);
-}
-.sw[aria-checked='true'] .sw-knob {
-  transform: translateX(20px);
-  background: var(--sel);
-}
-.sw:hover .sw-knob {
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 0.4),
-    0 0 0 6px color-mix(in srgb, var(--sel) 12%, transparent);
+  gap: 6px 14px;
 }
 button:focus-visible,
 select:focus-visible,
@@ -877,6 +833,13 @@ kbd {
 .ring.next {
   border-style: dashed;
   border-width: 2px;
+}
+.ring.root {
+  border-width: 4px;
+}
+.legref {
+  color: var(--ink);
+  font-weight: 600;
 }
 .grey {
   background: #8f8880;
