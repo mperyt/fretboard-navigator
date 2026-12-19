@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 19 December 2026
+
+- #32 Progression: the Preset menu shows an asterisk and the name in italics once the progression on screen no longer matches the preset (chords, scale, beats per bar or tempo changed; transposing does not count); picking the preset again restores it.
+
 ## 18 December 2026
 
 - #30 Labels: the dots on the neck show notes, intervals or both, and the intervals can be measured from the scale tonic or from the root of the current chord (the chord chosen under the neck, or the chord selected or playing in Progression); D switches between notes and intervals.
