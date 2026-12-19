@@ -201,7 +201,7 @@ The current chord is ringed in white (its root thicker), the next chord in dashe
 
 ### Colours and meaning
 
-Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds blue `#4f8ff7`. Run lines: up warm `#ff6b4a`, down cold `#5ec8ff`. Guide tones purple `#d58cff`. CAGED boxes: C `#4fb3ff`, A `#4cc38a`, G `#f5b83d`, E `#ff7a45`, D `#b48cff`. The neck is always dark rosewood `#3a2217`, in both themes.
+Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds blue `#4f8ff7`. Run lines: up warm `#ff6b4a`, down cold `#5ec8ff`. Guide tones purple `#d58cff`. CAGED boxes: C `#4fb3ff`, A `#4cc38a`, G `#f5b83d`, E `#ff7a45`, D `#b48cff`. The neck is always dark rosewood `#241510`, in both themes.
 
 ### i18n
 

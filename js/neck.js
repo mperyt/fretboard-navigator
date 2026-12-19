@@ -51,7 +51,7 @@ export function drawNeck(st) {
     SP = 30;
   const fx = f => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FW),
     sy = s => Y0 + s * SP;
-  let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#3a2217"/>`;
+  let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#241510"/>`;
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
   // BW is the shape's window, BX from boxSel. Two boxes (Add box): BW2 is the second shape's window, BX from dualSel;
   // SH: the positions in both (same string and fret).
@@ -355,7 +355,7 @@ export function dualLines(D, fx, sy) {
       w = lane ? 2.5 : 3,
       dash = p.sl ? ' stroke-dasharray="5 5"' : '';
     if (!lane && len > 2 * R)
-      cas += `<line x1="${X1 + ux * R}" y1="${Y1 + uy * R}" x2="${X2 - ux * R}" y2="${Y2 - uy * R}" stroke="#3a2217" stroke-width="8" opacity="${o}"/>`;
+      cas += `<line x1="${X1 + ux * R}" y1="${Y1 + uy * R}" x2="${X2 - ux * R}" y2="${Y2 - uy * R}" stroke="#241510" stroke-width="8" opacity="${o}"/>`;
     lin += `<line class="rl ${p.leg}${lane ? ' lane' : ''}${p.sl ? ' slide' : ''}" data-a="${k2(p.a)}" data-b="${k2(p.b)}" x1="${X1}" y1="${Y1}" x2="${X2}" y2="${Y2}" stroke="${col(p)}" stroke-width="${w}" stroke-linecap="round"${dash} opacity="${o}"/>`;
     // an arrow where there is room: past both discs, on a long piece, at a fork or after the turn
     if (len - 2 * R >= 18 && (len >= 90 || p.fork || (p.first && p.leg === 'down'))) {
