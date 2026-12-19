@@ -16,7 +16,8 @@ let uid = 0;
 //   button's name before the value); text: the button's text (default: the selected item's text); short: a
 //   shorter text shown instead at 700 px wide and below;
 //   tip: tooltip of the button; chip: draw the button as a chip; onSelect(value): called when a new value is picked
-//   (always: also when the selected one is picked again).
+//   (always: also when the selected one is picked again); mark: {icon, label}: an icon before the button's text,
+//   which turns italic (class mk-marked); label is added to the button's name in brackets (e.g. a modified preset).
 // Mouse: click the button, then an item; a click outside closes it. Keyboard: ↓ ↑ Enter or Space open the list on
 // the selected item; ↓ ↑ Home End move; Enter or Space pick; Esc closes; a letter jumps to the next item starting
 // with it (type several letters quickly to match more); Tab closes and moves on.
@@ -127,12 +128,15 @@ function makeMenu(host) {
       const cur = o.items.find(x => String(x[0]) === String(o.value)),
         text = o.text != null ? o.text : cur ? cur[1] : '';
       btn.classList.toggle('mk-chipbtn', !!o.chip);
+      btn.classList.toggle('mk-marked', !!o.mark);
       // a short text, if given, replaces the text on narrow screens (style.css)
       btn.querySelector('.mk-mval').innerHTML =
-        o.short != null
+        (o.mark ? `<span class="mk-mark">${icon(o.mark.icon)}</span>` : '') +
+        (o.short != null
           ? `<span class="mk-long">${esc(text)}</span><span class="mk-short">${esc(o.short)}</span>`
-          : esc(text);
-      btn.setAttribute('aria-label', o.label ? `${o.label}: ${text}` : text);
+          : esc(text));
+      const name = o.mark ? `${text} (${o.mark.label})` : text;
+      btn.setAttribute('aria-label', o.label ? `${o.label}: ${name}` : name);
       if (o.tip) btn.dataset.tip = o.tip;
       else delete btn.dataset.tip;
       if (isOpen()) {

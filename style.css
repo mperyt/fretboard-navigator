@@ -614,6 +614,17 @@ input[type='range'] {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--focus);
 }
+/* a marked menu button (a modified preset): an asterisk before the text, in italics */
+.mk-marked .mk-mval {
+  font-style: italic;
+}
+.mk-mark .ic {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  transform: none !important;
+}
 /* a menu button drawn as a chip (in the toolbar) */
 .mk-mbtn.mk-chipbtn {
   height: 44px;

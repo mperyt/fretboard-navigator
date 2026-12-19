@@ -18,6 +18,7 @@ import {
   presetChips,
   shareCode,
   shareRead,
+  presetModified,
 } from './music.js';
 import { icon } from './icons.js';
 import { $, esc, seg, menu } from './ui-kit.js';
@@ -112,7 +113,7 @@ function chipEditor() {
   $('celeft').disabled = rt.edit === 0;
   $('ceright').disabled = rt.edit === st.chips.length - 1;
 }
-// Change the open chip; the preset keeps its name in the menu until another is picked.
+// Change the open chip; the preset keeps its name in the menu, marked as modified (presetModified).
 function chipSet(patch) {
   const chips = st.chips.slice();
   chips[rt.edit] = Object.assign({}, chips[rt.edit], patch);
@@ -165,23 +166,7 @@ export function progUi() {
   if (document.activeElement !== $('chart')) chartRead = $('chart').value = chipsChart(st.chips, st.t, st.sc, st.bpb);
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
-  // Presets: the built-in progressions, then the saved ones, then the actions Save as… and Delete (a saved one).
-  // psel: 'b:<id>' or the index of a saved one.
-  const pitems = BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
-  const known = pitems.some(x => String(x[0]) === String(st.psel)),
-    mine = st.presets[st.psel];
-  pitems.push(['save', L('pr_save'), true]);
-  if (mine) pitems.push(['del', L('pr_del', { n: mine.name })]);
-  menu($('preset'), {
-    items: pitems,
-    value: known ? st.psel : null,
-    text: known ? undefined : L('preset'),
-    label: L('preset'),
-    chip: true,
-    tip: L('t_preset'),
-    always: true, // picking the same preset again brings it back as saved
-    onSelect: v => pickPreset(v),
-  });
+  presetMenu();
   // Transpose: move the tonic (the chips follow it) by -5 to +6 semitones.
   menu($('ptrans'), {
     items: [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(k => [
@@ -247,7 +232,31 @@ $('pbpm').oninput = e => {
   st.pbpm = +e.target.value;
   $('pbpmv').textContent = st.pbpm;
   save();
+  presetMenu();
 };
+// Presets: the built-in progressions, then the saved ones, then the actions Save as… and Delete (a saved one).
+// psel: 'b:<id>' or the index of a saved one. Also called when the tempo slider moves (the mark may change).
+function presetMenu() {
+  const pitems = BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
+  const known = pitems.some(x => String(x[0]) === String(st.psel)),
+    mine = st.presets[st.psel],
+    mod = known && presetModified(st);
+  pitems.push(['save', L('pr_save'), true]);
+  if (mine) pitems.push(['del', L('pr_del', { n: mine.name })]);
+  menu($('preset'), {
+    items: pitems,
+    value: known ? st.psel : null,
+    text: known ? undefined : L('preset'),
+    label: L('preset'),
+    chip: true,
+    tip: mod ? L('t_pmod') : L('t_preset'),
+    // changed since it was picked: an asterisk and italics (picking it again brings it back)
+    mark: mod ? { icon: 'asterisk', label: L('pr_mod') } : null,
+    always: true, // picking the same preset again brings it back as saved
+    onSelect: v => pickPreset(v),
+  });
+}
+
 // Settings of the Progression drawing: saved and drawn again without stopping what plays.
 function look(p) {
   Object.assign(st, p);
@@ -400,7 +409,7 @@ function pickPreset(v) {
     if (b) {
       const sc = presetScale(b, st.sc),
         was = st.sc;
-      set({ psel: v, chips: presetChips(b, sc), sc, chord: -1 });
+      set({ psel: v, pbase: { id: v, sc, bpb: st.bpb, bpm: st.pbpm }, chips: presetChips(b, sc), sc, chord: -1 });
       // say so when the preset changed the scale (a minor preset in a major scale, or the other way round)
       if (sc !== was) $('pnote').textContent = L('pr_scale', { s: $('now').textContent });
     }

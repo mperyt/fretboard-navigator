@@ -1431,6 +1431,60 @@ test('progression presets and transpose', async () => {
   await ctx.close();
 });
 
+test('a preset changed since it was picked shows an asterisk and italics; picking it again restores it', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.click('#view button[data-v=prog]');
+  const btn = '#preset .mk-mbtn';
+  const marked = async () => {
+    const b = page.locator(btn);
+    const on = (await b.getAttribute('class')).includes('mk-marked');
+    assert.equal(await b.locator('.mk-mark').count(), on ? 1 : 0);
+    return on;
+  };
+  const pick = async v => {
+    await page.click(btn);
+    await page.click(`#preset [role=option][data-v="${v}"]`);
+  };
+  assert.equal(await marked(), false, 'the saved Canon as it was saved');
+  await pick('b:blues');
+  assert.equal(await marked(), false);
+  // a tonic change does not count
+  await page.click('#tonic button[data-v="0"]');
+  assert.equal(await marked(), false, 'transposed');
+  // edit a chip: marked, in italics, with its name and tooltip
+  await page.click('#bars .ced[data-ci="0"]');
+  await page.click('#cebeats button[data-v="2"]');
+  assert.equal(await marked(), true, 'chip re-timed');
+  assert.equal(await page.$eval(`${btn} .mk-mval`, e => getComputedStyle(e).fontStyle), 'italic');
+  assert.equal(await page.getAttribute(btn, 'aria-label'), 'Preset: 12-bar blues (modified)');
+  assert.match(await page.getAttribute(btn, 'data-tip'), /Pick it again/);
+  // picking it again brings it back
+  await pick('b:blues');
+  assert.equal(await marked(), false);
+  // tempo and the scale count
+  await page.fill('#pbpm', '120');
+  await page.dispatchEvent('#pbpm', 'input');
+  assert.equal(await marked(), true, 'tempo');
+  await pick('b:blues');
+  assert.equal(await marked(), false);
+  await page.click('#scale button[data-v=mpent]');
+  assert.equal(await marked(), true, 'scale');
+  // removing a chip, then French
+  await pick('b:blues');
+  await page.click('#bars .cx[data-ci="0"]');
+  assert.equal(await marked(), true, 'chip removed');
+  await pickLang(page, 'fr');
+  assert.equal(await page.getAttribute(btn, 'aria-label'), 'Préréglage: Blues 12 mesures (modifié)');
+  // survives a reload; Save as… makes it a saved preset, no longer modified
+  await page.reload();
+  assert.equal(await marked(), true, 'after reload');
+  await savePreset(page, 'Mon blues');
+  assert.equal(await marked(), false, 'saved');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('the chord strip holds the meter, the chart as text and saving presets', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
