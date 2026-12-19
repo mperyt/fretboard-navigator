@@ -67,6 +67,27 @@ export function refText(st, m, R = labRef(st, m)) {
     ? L('ref_chord_s', { c: R.ref.sym || R.ref.name })
     : L('ref_scale_s', { n: pretty(m.names[0]) }) + (R.fb ? ' ' + L('ref_nochord') : '');
 }
+// One note's dot at x, y: its colour c ([fill, text]) and its label: LB 'n' the name, 'd' the interval, 'b' both
+// (the name above the interval, in a slightly larger dot). Also drawn in the header's Show on fretboard menu.
+export function dotMark(x, y, LB, name, iv, c) {
+  const fs = t => (t.length >= 4 ? 10 : t.length === 3 ? 11.5 : 13),
+    txt = (ty, size, t, cls) =>
+      `<text${cls ? ` class="${cls}"` : ''} x="${x}" y="${ty}" font-size="${size}" font-weight="600" text-anchor="middle" fill="${c[1]}" style="pointer-events:none">${t}</text>`;
+  let h = `<circle cx="${x}" cy="${y}" r="${LB === 'b' ? 14.5 : 13}" fill="${c[0]}"/>`;
+  if (LB === 'b')
+    h += txt(y - 1.5, name.length >= 4 ? 9.5 : 11, name, 'nm') + txt(y + 10, iv.length >= 3 ? 10 : 11, iv, 'iv');
+  else {
+    const lab = LB === 'd' ? iv : name;
+    h += txt(y + 4.5, fs(lab), lab);
+  }
+  return h;
+}
+// The colour of pitch class pc on the neck (scale role; a chord tone outside the scale is grey); measured from a
+// chord's root (ref), the tonic is an ordinary scale note.
+export function dotCol(m, pc, ref) {
+  const d = m.deg[pc];
+  return d ? COL[ref && d.role === 'root' ? 'core' : d.role] : ['#8f8880', '#ffffff'];
+}
 export function drawNeck(st) {
   const m = model(st),
     NUT = 70,
@@ -278,7 +299,7 @@ export function drawNeck(st) {
       const pk = PK ? PK.get(k) : undefined;
       if (PK) op = pk != null ? 1 : 0.22;
       // measured from a chord's root, the scale tonic is an ordinary scale note (the chord's root has the thick ring)
-      const c = d ? COL[R.ref && d.role === 'root' ? 'core' : d.role] : ['#8f8880', '#ffffff'];
+      const c = dotCol(m, pc, R.ref);
       const name = d ? pretty(d.name) : ch.nm[pc] || '',
         iv = LB === 'n' ? '' : prettyIv(ivLabel(pc, m, R.ref, ch));
       h += `<g data-s="${s}" data-f="${f}"${pk != null ? ` data-pick="${pk}"` : ''} style="cursor:${PK && pk == null ? 'default' : 'pointer'}" opacity="${op}">`;
@@ -310,18 +331,7 @@ export function drawNeck(st) {
           g ? GUIDE : f === 0 ? 'var(--ink)' : '#ffffff',
         );
       }
-      const lab = LB === 'd' ? iv : name,
-        fs = t => (t.length >= 4 ? 10 : t.length === 3 ? 11.5 : 13),
-        txt = (y, size, t, cls) =>
-          `<text${cls ? ` class="${cls}"` : ''} x="${fx(f)}" y="${y}" font-size="${size}" font-weight="600" text-anchor="middle" fill="${c[1]}" style="pointer-events:none">${t}</text>`;
-      h += `<circle cx="${fx(f)}" cy="${sy(s)}" r="${LB === 'b' ? 14.5 : 13}" fill="${c[0]}"/>`;
-      // Both: the name above the interval, inside the same dot
-      if (LB === 'b')
-        h +=
-          txt(sy(s) - 1.5, name.length >= 4 ? 9.5 : 11, name, 'nm') +
-          txt(sy(s) + 10, iv.length >= 3 ? 10 : 11, iv, 'iv');
-      else h += txt(sy(s) + 4.5, fs(lab), lab);
-      h += '</g>';
+      h += dotMark(fx(f), sy(s), LB, name, iv, c) + '</g>';
     }
   if (rt.cur)
     h += `<circle cx="${fx(rt.cur[1])}" cy="${sy(rt.cur[0])}" r="18" fill="none" stroke="#ffffff" stroke-width="3"/>`;

@@ -1,36 +1,129 @@
-// Neckster: the header (what I study): the app bar text, View, Scale, Tonic, Note names and the Degrees switch,
-// and under the neck the scale degrees and the chords in the key.
-import { TON, SC, NN, pretty, prettyD, tonicName, model } from './music.js';
-import { $, esc, seg, menu } from './ui-kit.js';
+// Neckster: the header (what I study): the name and the four views as tabs, then four captioned fields (Tonic,
+// Scale or mode, Show on fretboard, Measure intervals from) and the Preferences gear (language, note names); and
+// under the neck the scale degrees and the chords in the key. fitHeader() lays the header out on one, two or three
+// rows from what fits (content-driven, so long French texts get room).
+import { TON, SC, FAM, DEGN, NN, pretty, prettyD, prettyIv, tonicName, model, ivLabel } from './music.js';
+import { $, esc, seg, picker, popover } from './ui-kit.js';
 import { st, save } from './state.js';
-import { L, H } from './i18n.js';
-import { labRef, refText, legend } from './neck.js';
+import { L, H, LANGS } from './i18n.js';
+import { labRef, legend, dotMark, dotCol } from './neck.js';
 import { set, draw } from './app.js';
+
+const VIEWS = ['map', 'one', 'run', 'prog'],
+  vtip = v => H(v === 'run' ? 'runview' : v);
+// set() redraws the controls: put the focus back on the one that was used
+const refocus = (id, v) => {
+  const b = $(id).querySelector(`[data-v="${v}"]`);
+  if (b) b.focus();
+};
+// The views: tabs (role tab, the current one selected, arrow keys move between them, Enter or a click opens one).
+$('view').addEventListener('click', e => {
+  const b = e.target.closest('[role=tab]');
+  if (!b || b.dataset.v === st.view) return;
+  set({ view: b.dataset.v });
+  refocus('view', b.dataset.v);
+});
+$('view').addEventListener('keydown', e => {
+  const T = [...$('view').querySelectorAll('[role=tab]')],
+    i = T.indexOf(document.activeElement),
+    k = e.key;
+  if (i < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(k)) return;
+  e.preventDefault();
+  e.stopPropagation(); // never the shapes' ← →
+  const j = k === 'Home' ? 0 : k === 'End' ? T.length - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + T.length) % T.length;
+  T[j].focus();
+});
+// Preferences: the gear opens a small panel with the language and the note names.
+popover($('prefsbtn'), $('prefs'), $('prefwrap'), { focus: () => $('prefs').querySelector('[aria-pressed=true]') });
+
+// The note the two label menus show as an example: the current chord's third (else its second tone), with no chord
+// the scale's third. name: as drawn on the neck.
+function sample(m, ch) {
+  let pc = ch ? ch.pcs.find(p => /3$/.test((ch.iv && ch.iv[p]) || '')) : undefined;
+  if (pc == null && ch) pc = ch.pcs[1];
+  if (pc == null) {
+    const i = m.s.idx.find(k => /3$/.test(m.dn[k]));
+    pc = (st.t + m.par[i != null ? i : m.s.idx[1]]) % 12;
+  }
+  const d = m.deg[pc];
+  return { pc, name: d ? pretty(d.name) : (ch && ch.nm[pc]) || '' };
+}
+const dotSvg = (LB, name, iv, col) =>
+  `<svg class="pk-dot" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">${dotMark(18, 18, LB, name, iv, col)}</svg>`;
+const optHtml = (dot, t, d) =>
+  `${dot}<span class="pk-o"><span class="pk-l">${esc(t)}</span>${d ? `<span class="pk-d">${esc(d)}</span>` : ''}</span>`;
+const keyName = m => pretty(m.names[0]) + ' ' + L('scl_' + st.sc);
+
 export function headerUi(m) {
-  $('now').textContent = pretty(m.names[0]) + ' ' + L('scl_' + st.sc);
-  $('noteline').textContent = m.s.idx.map(i => pretty(m.names[i])).join('  ');
+  $('view').setAttribute('aria-label', L('view'));
+  $('view').innerHTML = VIEWS.map(
+    v =>
+      `<button type="button" role="tab" data-v="${v}" aria-selected="${v === st.view}" tabindex="${v === st.view ? 0 : -1}" data-tip="${esc(vtip(v))}">${esc(L('v_' + v))}</button>`,
+  ).join('');
+  // on a narrow window the tabs give way to a field with the current view
+  picker($('viewpick'), {
+    caption: L('view'),
+    value: L('v_' + st.view),
+    ghosts: VIEWS.map(v => L('v_' + v)),
+    sel: st.view,
+    groups: [{ items: VIEWS.map(v => ({ v, text: L('v_' + v) })) }],
+    closeLabel: L('close'),
+    onSelect: v => set({ view: v }),
+  });
+  // Tonic: a grid of the 12 tonics, spelled for the scale
+  const tn = i => pretty(tonicName(i, st.sc));
+  $('tonic').dataset.v = st.t;
+  picker($('tonic'), {
+    caption: L('tonic'),
+    value: tn(st.t),
+    ghosts: TON.map((x, i) => tn(i)),
+    sel: st.t,
+    cols: 4,
+    groups: [{ items: TON.map((x, i) => ({ v: i, text: tn(i) })) }],
+    tip: L('t_tonic'),
+    closeLabel: L('close'),
+    onSelect: v => set({ t: +v, start: 0, chord: -1 }),
+  });
+  // Scale or mode: grouped by family (SC's fam, in FAM's order), each with its formula and its notes from this tonic
+  const fams = FAM.concat([...new Set(Object.values(SC).map(s => s.fam))].filter(f => f && !FAM.includes(f)));
+  const scItem = k => {
+    const s = SC[k],
+      mm = model({ ...st, sc: k }),
+      al = L('alias_' + k),
+      alias = al !== 'alias_' + k ? al : '';
+    return {
+      v: k,
+      text: L('sc_' + k),
+      html: `<span class="pk-o"><span class="pk-l">${esc(L('sc_' + k))}${alias ? ` <span class="pk-al">(${esc(alias)})</span>` : ''}</span><span class="pk-d pk-f">${s.idx.map(i => prettyD(DEGN[s.par][i])).join(' ')}</span><span class="pk-d">${s.idx.map(i => pretty(mm.names[i])).join(' ')}</span></span>`,
+    };
+  };
+  $('scale').dataset.v = st.sc;
+  picker($('scale'), {
+    caption: L('scalemode'),
+    value: L('sc_' + st.sc),
+    ghosts: Object.keys(SC).map(k => L('sc_' + k)),
+    sel: st.sc,
+    groups: fams.map(f => ({
+      title: L('fam_' + f),
+      items: Object.keys(SC)
+        .filter(k => (SC[k].fam || 'dia') === f)
+        .map(scItem),
+    })),
+    tip: keyName(m) + ': ' + m.s.idx.map(i => pretty(m.names[i])).join(' '),
+    closeLabel: L('close'),
+    onSelect: v => set({ sc: v, chord: -1 }),
+  });
+  // Preferences
+  $('prefsbtn').dataset.tip = L('prefs');
   seg(
-    'tonic',
-    TON.map((n, i) => [i, pretty(tonicName(i, st.sc))]),
-    st.t,
-    v => set({ t: +v, start: 0, chord: -1 }),
-  );
-  seg(
-    'scale',
-    Object.keys(SC).map(k => [k, L('sc_' + k)]),
-    st.sc,
-    v => set({ sc: v, chord: -1 }),
-  );
-  seg(
-    'view',
-    [
-      ['map', L('v_map'), H('map')],
-      ['one', L('v_one'), H('one')],
-      ['run', L('v_run'), H('runview')],
-      ['prog', L('v_prog'), H('prog')],
-    ],
-    st.view,
-    v => set({ view: v }),
+    'lang',
+    LANGS.map(([v, , name, flag]) => [v, `${flag('p' + v)}<span lang="${v}">${name}</span>`]),
+    st.lang,
+    v => {
+      if (v === st.lang) return;
+      set({ lang: v });
+      refocus('lang', v);
+    },
   );
   seg(
     'nn',
@@ -39,12 +132,49 @@ export function headerUi(m) {
       ['solf', 'Do Ré Mi'],
     ],
     NN,
-    v => set({ nn: v }),
+    v => {
+      if (v === NN) return;
+      set({ nn: v });
+      refocus('nn', v);
+    },
   );
   labUi(m);
 }
-// The neck's labels: Labels (Notes, Intervals, Both) and Relative to (Scale tonic, Chord root). Changing them only
-// redraws the neck and its legend: playback goes on (no set()).
+// The header on one row (tabs, fields and gear), else the fields on a row of their own (.wrap), the tabs replaced
+// by the view field when they do not fit beside the name and the gear (.narrow), and the fields two by two when
+// they do not fit on one row (.fgrid). Measured, not set by window widths, so it follows the texts.
+// It measures only when the width or the header's texts changed (a needless relayout would move the page).
+let fitW = 0,
+  fitK = '';
+export function fitHeader(force) {
+  const hd = $('hd'),
+    nav = $('nav'),
+    R = el => el.getBoundingClientRect(),
+    // the captions, the tabs and every value a field keeps room for (not the reference that follows the chord)
+    key = [innerWidth, $('refsel').hidden]
+      .concat([...nav.querySelectorAll('h1, [role=tab], .pk-cap, .pk-ghost')].map(e => e.textContent))
+      .join('|');
+  if (key === fitK && force !== true) return;
+  fitK = key;
+  hd.classList.remove('wrap', 'narrow', 'fgrid');
+  const right = R(nav).right + 0.5;
+  fitW = innerWidth;
+  if (R($('prefwrap')).right <= right) return;
+  hd.classList.add('wrap');
+  const tabs = $('view');
+  if (tabs.scrollWidth > tabs.clientWidth + 1) hd.classList.add('narrow');
+  const last = [...$('fields').children].filter(e => !e.hidden && e.getClientRects().length && e.id).pop();
+  if (last && R(last).right > right) hd.classList.add('fgrid');
+}
+new ResizeObserver(() => {
+  if (innerWidth !== fitW) fitHeader();
+}).observe(document.documentElement);
+if (document.fonts) {
+  document.fonts.ready.then(() => fitHeader(true));
+  document.fonts.addEventListener('loadingdone', () => fitHeader(true));
+}
+// The neck's labels: Show on fretboard (Notes, Intervals, both) and Measure intervals from (Scale tonic, Chord
+// root). Changing them only redraws the neck and its legend: playback goes on (no set()).
 function relabel(p) {
   Object.assign(st, p);
   save();
@@ -57,56 +187,99 @@ function relabel(p) {
 export function toggleLab() {
   relabel({ lab: st.lab === 'n' ? st.labn : 'n' });
 }
+const LABK = { n: 'lab_n', d: 'lab_iv', b: 'lab_b' };
 export function labUi(m) {
-  const lab = $('labsel'),
-    lt = { n: L('lab_n'), d: L('lab_iv'), b: L('lab_b') }[st.lab];
-  lab.dataset.v = st.lab;
-  const lm = menu(lab, {
-    items: [
-      ['n', L('lab_n')],
-      ['d', L('lab_iv')],
-      ['b', L('lab_b')],
+  const R = labRef(st, m),
+    S = sample(m, R.ch),
+    iv = prettyIv(ivLabel(S.pc, m, R.ref, R.ch)),
+    col = dotCol(m, S.pc, R.ref),
+    host = $('labsel');
+  host.dataset.v = st.lab;
+  const lm = picker(host, {
+    caption: L('labels'),
+    value: L(LABK[st.lab]),
+    ghosts: Object.values(LABK).map(k => L(k)),
+    sel: st.lab,
+    groups: [
+      {
+        items: ['n', 'd', 'b'].map(v => ({
+          v,
+          text: L(LABK[v]),
+          html: optHtml(dotSvg(v, S.name, iv, col), L(LABK[v]), L(LABK[v] + '_d')),
+        })),
+      },
     ],
-    value: st.lab,
-    label: L('labels'),
-    text: L('labels') + L('colon') + lt,
-    short: lt,
     tip: L('kt', { t: L('t_labels'), k: 'D' }),
+    closeLabel: L('close'),
     onSelect: v => relabel(v === 'n' ? { lab: v } : { lab: v, labn: v }),
   });
-  lm.btn.setAttribute('aria-label', L('labels') + L('colon') + lt);
   lm.btn.setAttribute('aria-keyshortcuts', 'D');
   refUi(m);
+  fitHeader();
 }
 let shownRef = null;
-// Relative to: hidden with note names only (the choice is kept); its text is the live reference ("Chord · E").
-// Called on every draw, so it follows the chord while a progression plays; the legend is redrawn only when the
-// reference changes.
+// Measure intervals from: hidden with note names only (the choice is kept). Its value is the reference in use: the
+// scale tonic, or the root of the chord whose rings are drawn (never the dashed next chord); with no chord, Chord
+// root is shown but cannot be chosen, and a choice of it made before is kept until a chord comes back.
+// Called on every draw, so it follows the chord while a progression plays; the field keeps room for its longest
+// value, so its width does not change between beats; the legend is redrawn only when the reference changes.
 export function refUi(m = model(st)) {
   const host = $('refsel'),
     R = labRef(st, m),
-    now = refText(st, m, R);
+    ch = R.ch,
+    S = sample(m, ch),
+    ton = pretty(m.names[0]),
+    vs = L('ref_scale_v', { n: ton }),
+    vc = ch ? L('ref_chord_v', { n: pretty(ch.rname) }) : L('ref_chord'),
+    ivT = prettyIv(ivLabel(S.pc, m, null, ch)),
+    ivC = ch ? prettyIv(ivLabel(S.pc, m, ch, ch)) : '',
+    csym = ch ? ch.sym || ch.name : '';
   host.hidden = !R.num;
   host.dataset.v = st.ref;
-  const rm = menu(host, {
-    items: [
-      ['scale', L('ref_scale')],
-      ['chord', L('ref_chord') + (R.ch ? '' : ' ' + L('ref_nochord'))],
+  const value = R.ref ? vc : vs;
+  picker(host, {
+    caption: L('relto'),
+    value,
+    ghosts: [vs, L('ref_chord_v', { n: NN === 'solf' ? 'Sol♯' : 'G♯' })],
+    sel: R.ref ? 'chord' : 'scale',
+    always: true,
+    groups: [
+      {
+        items: [
+          {
+            v: 'scale',
+            text: vs,
+            html: optHtml(dotSvg('b', S.name, ivT, dotCol(m, S.pc, null)), vs, L('ref_scale_d', { n: ton })),
+          },
+          ch
+            ? {
+                v: 'chord',
+                text: vc,
+                html: optHtml(dotSvg('b', S.name, ivC, dotCol(m, S.pc, ch)), vc, L('ref_chord_d', { c: csym })),
+              }
+            : {
+                v: 'chord',
+                text: vc,
+                dis: true,
+                html: optHtml(
+                  '<svg class="pk-dot" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true"><circle cx="18" cy="18" r="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3" opacity=".6"/></svg>',
+                  vc,
+                  L(st.view === 'prog' ? 'ref_need_prog' : 'ref_need'),
+                ),
+              },
+        ],
+      },
     ],
-    value: st.ref,
-    label: L('relto'),
-    text: L('relto') + L('colon') + now,
-    short: now,
-    tip: L('t_ref') + (R.ch ? '' : ' ' + L(st.view === 'prog' ? 't_ref_none_prog' : 't_ref_none')),
-    onSelect: v => relabel({ ref: v }),
+    foot: ch ? `<p>${esc(L('ref_ex', { n: S.name, a: ivT, k: keyName(m), b: ivC, c: csym }))}</p>` : '',
+    label:
+      L('relto') + L('colon') + value + (R.ref ? ', ' + L('ref_chord_aria', { c: csym, r: pretty(R.ref.rname) }) : ''),
+    tip: L('t_ref') + (ch ? '' : ' ' + L(st.view === 'prog' ? 't_ref_none_prog' : 't_ref_none')),
+    closeLabel: L('close'),
+    onSelect: v => {
+      if (v !== st.ref) relabel({ ref: v });
+    },
   });
-  rm.btn.setAttribute(
-    'aria-label',
-    L('relto') +
-      L('colon') +
-      (R.ref ? L('ref_chord_aria', { c: R.ref.sym || R.ref.name, r: pretty(R.ref.rname) }) : now),
-  );
-  const k = R.num + '|' + now + '|' + !!R.ref;
+  const k = R.num + '|' + value + '|' + !!R.ref + '|' + R.fb;
   if (shownRef !== null && k !== shownRef && $('legref')) {
     shownRef = k;
     legend(m, m.s.idx.length === 7);
@@ -114,11 +287,9 @@ export function refUi(m = model(st)) {
   }
   shownRef = k;
 }
-// The (i) buttons of the header and the strip: their tooltips.
+// The (i) buttons of Preferences and the strip: their tooltips.
 export function headerTips(m) {
   const TT = {
-    view: st.view === 'run' ? H('runview') : H(st.view),
-    scale: pretty(m.names[0]) + ' ' + L('scl_' + st.sc) + ': ' + m.s.idx.map(i => prettyD(m.dn[i])).join(' ') + '.',
     nn: L('t_nn'),
     chart: L('t_chart'),
   };

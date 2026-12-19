@@ -1,5 +1,5 @@
 // Neckster: the page. The entry point: it loads every part of the page, and holds set(), ui() and draw().
-// The parts: state.js (settings), i18n.js (texts, language menu), header.js (what I study), toolbar.js and
+// The parts: state.js (settings), i18n.js (texts, languages), header.js (what I study), toolbar.js and
 // box.js (the toolbar above the neck), keys.js (keyboard shortcuts), neck.js (the neck and its legend),
 // view-scale.js (Neck map and One string), view-run.js (Diagonal run), view-prog.js and prog-play.js
 // (Progression). They use the music model (music.js), the texts (strings.js) and sound (audio.js).
@@ -36,7 +36,7 @@ import { setOnBlocked } from './audio.js';
 import { icon } from './icons.js';
 import { $, tooltips } from './ui-kit.js';
 import { st, save, rt } from './state.js';
-import { applyStatic, langUi } from './i18n.js';
+import { applyStatic } from './i18n.js';
 import { headerUi, headerTips, scaleInfo, refUi } from './header.js';
 import { drawNeck, legend } from './neck.js';
 import { boxUi, earsUi, cancelDrag } from './box.js';
@@ -117,7 +117,6 @@ export function ui() {
   const m = model(st),
     seven = m.s.idx.length === 7;
   headerUi(m);
-  langUi();
   progUi();
   runUi();
   scaleUi();
