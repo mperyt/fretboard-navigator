@@ -4,6 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 19 December 2026
 
+- #34 A single box now has an ear at its left end: drag it to move the box to another shape, as with two boxes.
 - #33 Chords in the key: picking a chord under the neck now plays it once, as a click on a chord chip does, and the hint says so (in Progression it only promises the sound).
 - #32 Progression: the Preset menu shows an asterisk and the name in italics once the progression on screen no longer matches the preset (chords, scale, beats per bar or tempo changed; transposing does not count); picking the preset again restores it.
 - #31 Header: the four views are tabs beside the name, then four labelled fields (Tonic, Scale or mode, Show on fretboard, Measure intervals from) whose menus explain each choice with a sample note; language and note names moved to Preferences (the gear); the header takes one row on a wide screen and fits a phone in three.

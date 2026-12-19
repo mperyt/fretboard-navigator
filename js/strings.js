@@ -324,10 +324,12 @@ export const STR = {
     cgshort: '{s} {a}–{b}',
     bx_add: 'Add box',
     bx_ear: 'Box {n}: move it to another shape',
+    bx_ear1: 'Box: move it to another shape',
+    t_bx_ear1: 'Drag this ear to move the box to another shape. Or focus it and use ← →; Home and End go to the ends.',
     t_bx_ear:
       'Drag this ear to move the box to another shape (the other box stays). Or focus it and use ← →; Home and End go to the ends.',
     ks_ear:
-      'On a box ear (two boxes): move that box to another shape; Home and End go as far as it can toward the nut or the bridge; Esc leaves the ear',
+      'On a box ear: move that box to another shape; Home and End go as far as it can toward the nut or the bridge; Esc leaves the ear',
     t_box_two: 'Add box shows a second shape beside it, with the positions they share marked.',
     t_bx_add:
       'Show a second box beside this one, to see where the two shapes meet. A shared position is the same string and the same fret in both boxes: play up to it in one shape and go on in the other. Example in A minor pentatonic, E shape (5–8) and D shape (7–10): on the G string play 5, 7, slide to 9, then 8 and 10 on the B string.',
@@ -699,10 +701,13 @@ export const STR = {
     cgshort: '{s} {a}–{b}',
     bx_add: 'Ajouter une position',
     bx_ear: 'Position {n} : la déplacer vers une autre forme',
+    bx_ear1: 'Position : la déplacer vers une autre forme',
+    t_bx_ear1:
+      'Faites glisser cette oreille pour déplacer la position vers une autre forme. Ou donnez-lui le focus et utilisez ← → ; Début et Fin vont aux extrémités.',
     t_bx_ear:
       'Faites glisser cette oreille pour déplacer la position vers une autre forme (l’autre reste). Ou donnez-lui le focus et utilisez ← → ; Début et Fin vont aux extrémités.',
     ks_ear:
-      'Sur une oreille de position (deux positions) : déplacer cette position vers une autre forme ; Début et Fin vont le plus loin possible vers le sillet ou le chevalet ; Échap quitte l’oreille',
+      'Sur une oreille de position : déplacer cette position vers une autre forme ; Début et Fin vont le plus loin possible vers le sillet ou le chevalet ; Échap quitte l’oreille',
     t_box_two: 'Ajouter une position montre une deuxième forme à côté, avec leurs cases communes marquées.',
     t_bx_add:
       'Afficher une deuxième position à côté de celle-ci, pour voir où les deux formes se rejoignent. Une case commune est la même corde et la même case dans les deux positions : jouez jusqu’à elle dans une forme et continuez dans l’autre. Exemple en la penta mineure, forme de mi (5–8) et forme de ré (7–10) : sur la corde de sol jouez 5, 7, glissez jusqu’à 9, puis 8 et 10 sur la corde de si.',

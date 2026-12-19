@@ -29,7 +29,7 @@ On a computer, the toolbar above the neck can be driven from the keyboard. Press
 |---|---|
 | Space | Play or stop |
 | ← → | Previous or next shape, with Box on (with two boxes, both move together) |
-| ← → Home End | On a box ear (two boxes, the numbered tabs above the neck): move that box to another shape; Home and End go as far as it can toward the nut or the bridge; Esc leaves the ear. You can also drag an ear |
+| ← → Home End | On a box ear (the tab above the neck at the box's left end; with two boxes, the numbered tabs): move that box to another shape; Home and End go as far as it can toward the nut or the bridge; Esc leaves the ear. You can also drag an ear |
 | ↑ ↓ | Tempo faster or slower |
 | B | Box on or off (Neck map, Diagonal run) |
 | L | Loop on or off (also in Progression) |
