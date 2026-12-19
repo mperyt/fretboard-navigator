@@ -96,8 +96,10 @@
     <div class="tb-cg" id="cgnav" data-for="map run prog" data-boxon>
       <button type="button" class="tb-btn" id="cgprev" aria-keyshortcuts="ArrowLeft"><span data-ic="chevron_left"></span></button>
       <span class="cgname" id="cglab"><b id="cgname">E shape (pattern 1)</b><span id="cgfrets">Frets 7 to 10</span><b id="cgshort">E 7–10</b></span>
+      <span class="cgpair" id="cgpair" hidden><span class="cgbox" id="cgb1"><span class="cgtab">1</span><b id="cgp1"></b><button type="button" class="tb-btn cgx" id="cgx1"><span data-ic="close"></span></button></span><span class="cgbox" id="cgb2"><span class="cgtab">2</span><span id="cgp2"></span><button type="button" class="tb-btn cgx" id="cgx2"><span data-ic="close"></span></button></span></span>
       <button type="button" class="tb-btn" id="cgnext" aria-keyshortcuts="ArrowRight"><span data-ic="chevron_right"></span></button>
-      <span class="cgext" id="cgext" hidden><span id="cgextw"></span><span id="cgexts"></span></span>
+      <button type="button" class="tb-btn tb-lab" id="cgadd"><span data-ic="add"></span><span class="tb-t" data-i="bx_add">Add box</span></button>
+      <span class="vh" id="bxlive" role="status" aria-live="polite"></span>
     </div>
   </div>
   <div class="tb-g">
@@ -138,11 +140,8 @@
   <div class="tb-g tb-keys"><button type="button" class="tb-btn" id="keysbtn" data-for="map one run prog" aria-keyshortcuts="?"><span data-ic="keyboard"></span></button></div>
 </div>
 <div class="neckwrap"><div class="neckbox"><svg class="neck" id="neck" viewBox="0 0 1240 240" role="img" data-i-aria="neckaria"></svg>
-<div class="bxrail" id="bxrail" hidden><span class="bxline" id="bxline"></span>
-<div class="bxgrip" id="bxgl" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><span></span></div>
-<div class="bxgrip" id="bxgr" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><span></span></div>
-<div class="bxpop" id="bxpop" hidden><button type="button" class="tb-btn" id="bxminus">−</button><button type="button" class="tb-btn" id="bxplus">+</button></div>
-</div></div></div>
+<div class="bxears" id="bxears" hidden><div class="bxear" id="bxe1" data-tip-wait="800" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><b>1</b></div><div class="bxear" id="bxe2" data-tip-wait="800" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><b>2</b></div></div>
+</div></div>
 <div class="legend" id="legend"></div>
 <p class="err" id="sndmsg" hidden style="padding:6px max(4vw,16px) 0;margin:0;font-size:15px" data-i="snd"></p>
 

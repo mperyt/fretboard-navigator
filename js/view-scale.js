@@ -1,6 +1,6 @@
 // Neckster: Neck map and One string: the string and direction controls, playback of a run, a string or the box
 // (eighth notes at st.bpm), and the MusicXML export of what Play plays.
-import { OPEN, pretty, spell, model, seqFor, boxWin, dualRun } from './music.js';
+import { OPEN, pretty, spell, model, seqFor, cagedWindows, boxPair, dualRun } from './music.js';
 import { musicXML } from './musicxml.js';
 import { pluck, startScheduler } from './audio.js';
 import { icon } from './icons.js';
@@ -99,8 +99,15 @@ function exportName() {
   else {
     if (st.view === 'one') parts.push(L('string') + ' ' + (st.str + 1));
     else {
-      const cw = boxWin(st);
-      if (cw) parts.push(L('cgshort', { s: L('cg_' + cw.shape), a: cw.lo, b: cw.hi }));
+      // the box, or both boxes (E 5–8 + D 7–10)
+      const W = cagedWindows(st.t, st.sc),
+        P = boxPair(st, model(st));
+      parts.push(
+        [P.i, P.j]
+          .filter(i => i != null)
+          .map(i => L('cgshort', { s: L('cg_' + W[i].shape), a: W[i].lo, b: W[i].hi }))
+          .join(' + '),
+      );
     }
     parts.push(L(st.dir));
   }
