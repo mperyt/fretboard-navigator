@@ -2,7 +2,8 @@
 // and under the neck the scale degrees and the chords in the key.
 import { TON, SC, NN, pretty, prettyD, tonicName, model } from './music.js';
 import { $, esc, seg, menu } from './ui-kit.js';
-import { st, save } from './state.js';
+import { st, save, rt } from './state.js';
+import { soundChip } from './prog-play.js';
 import { L, H } from './i18n.js';
 import { labRef, refText, legend } from './neck.js';
 import { set, draw } from './app.js';
@@ -137,12 +138,20 @@ export function scaleInfo(m, seven) {
   const ivs = idx.map(i => m.par[i]).concat(12),
     stp = ivs.slice(1).map((v, k) => v - ivs[k]);
   $('steps').textContent = L('steps', { x: stp.join('-') });
-  $('chordhelp').textContent = (seven ? '' : L(m.s.par === 'maj' ? 'parentmaj' : 'parentmin')) + L('chordhelp');
+  $('chordhelp').textContent =
+    (seven ? '' : L(m.s.par === 'maj' ? 'parentmaj' : 'parentmin')) +
+    L(st.view === 'prog' ? 'chordhelp_prog' : 'chordhelp');
   seg(
     'chords',
     [[-1, esc(L('none'))]].concat(m.chords.map((c, i) => [i, `${c.name}<small>${c.rn}</small>`])),
     st.chord,
-    v => set({ chord: +v }),
+    v => {
+      // a chord sounds once, as a chip click in Progression does (one bar), but not when it stops playback
+      const i = +v,
+        busy = rt.playing || rt.P;
+      set({ chord: i });
+      if (!busy && i >= 0) soundChip({ c: m.chords[i], beats: st.bpb });
+    },
   );
   // a chord from the parent key over a pentatonic may have tones outside the scale: say which are where
   const c = st.chord >= 0 ? m.chords[st.chord] : null,

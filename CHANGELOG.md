@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 19 December 2026
+
+- #PR Chords in the key: picking a chord under the neck now plays it once, as a click on a chord chip does, and the hint says so (in Progression it only promises the sound).
+
 ## 18 December 2026
 
 - #30 Labels: the dots on the neck show notes, intervals or both, and the intervals can be measured from the scale tonic or from the root of the current chord (the chord chosen under the neck, or the chord selected or playing in Progression); D switches between notes and intervals.
