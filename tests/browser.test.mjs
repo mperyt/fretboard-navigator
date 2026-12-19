@@ -2348,7 +2348,7 @@ test('two boxes: Add box shows E and D with their six shared positions; the old 
 });
 
 // Drags ear n so that it ends over fret line x (in the neck's SVG units).
-const dragEar = async (page, n, x, cancel) => {
+const dragEar = async (page, n, x, cancel, hold) => {
   const g = await page.locator('#bxe' + n).boundingBox(),
     nb = await page.locator('#neck').boundingBox(),
     tx = nb.x + (x / 1240) * nb.width;
@@ -2357,10 +2357,38 @@ const dragEar = async (page, n, x, cancel) => {
   await page.mouse.move(g.x + g.width / 2 + (tx > g.x ? 10 : -10), g.y + g.height / 2, { steps: 2 });
   await page.mouse.move(tx, g.y + g.height / 2, { steps: 8 });
   if (cancel) await page.keyboard.press('Escape');
-  await page.mouse.up();
+  if (!hold) await page.mouse.up();
 };
 const xR = f => 70 + f * 52,
   xL = f => (f === 0 ? 24 : 70 + (f - 1) * 52);
+
+test('two boxes: while an ear is dragged the legend follows and the tooltip stays hidden', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await boxPage(ctx, { cgd: 1 });
+  // a drag started at once: its tooltip never shows
+  await page.hover('#bxe2');
+  await page.mouse.down();
+  await page.waitForTimeout(1000);
+  assert.equal(await page.isVisible('#tipbox'), false, 'no tooltip when the drag starts at once');
+  await page.mouse.up();
+  await page.mouse.move(5, 5);
+  // the pointer resting on the ear: the tooltip after a moment
+  await page.hover('#bxe2');
+  await page.waitForTimeout(300);
+  assert.equal(await page.isVisible('#tipbox'), false, 'not at once');
+  await page.waitForSelector('#tipbox', { state: 'visible' });
+  await dragEar(page, 2, xR(15), false, true);
+  assert.match(await page.innerText('#legend'), /A box, frets 12 to 15/, 'the legend names the shape under the ear');
+  assert.equal(await page.isVisible('#tipbox'), false, 'no tooltip during the drag');
+  assert.equal((await saved(page)).cgd, 1, 'not saved before release');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  assert.match(await page.innerText('#legend'), /D box, frets 7 to 10/, 'Esc puts the legend back');
+  await page.mouse.move(5, 5);
+  assert.equal(await page.isVisible('#tipbox'), false, 'the tooltip goes when the pointer leaves');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
 
 test('two boxes: dragging an ear moves that box to another shape; the boxes never cross', async () => {
   const ctx = await browser.newContext();

@@ -383,7 +383,8 @@ export function dualLines(D, fx, sy) {
 }
 // The legend under the neck.
 export function legend(m, seven) {
-  const st = app;
+  // while a box's ear is dragged, the legend names the boxes being previewed (rt.pairp)
+  const st = rt.pairp ? { ...app, ...rt.pairp } : app;
   const leg = [
     ['root', L('root')],
     ['core', seven ? L('core') : L('scalenotes')],

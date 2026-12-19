@@ -1,7 +1,7 @@
 // Neckster: the Box toggle (the key's CAGED shape over the neck) and the ◀ shape ▶ navigation in the toolbar.
 // With two boxes (Add box), the numbered ears above the neck: drag one (or focus it and use ← →) to move that box.
 import { model, boxIdx, boxAllowed, boxFit, cagedWindows, boxPair, boxShown, pairJ, pairFix } from './music.js';
-import { $, esc, menu } from './ui-kit.js';
+import { $, esc, menu, tipOff } from './ui-kit.js';
 import { st, rt, save } from './state.js';
 import { L } from './i18n.js';
 import { set, draw } from './app.js';
@@ -228,9 +228,12 @@ function refresh() {
 let drag = null;
 // A drag that ends without release (Esc, a cancelled pointer, a lost capture, any set()): the boxes go back.
 export function cancelDrag() {
+  tipOff(false);
   if (!drag && !rt.pairp) return;
   drag = null;
   rt.pairp = null;
+  const m = model(st);
+  legend(m, m.s.idx.length === 7);
   draw();
 }
 // Box n of the pair to shape k: saved (pairSet; in Neck map Play stops, as Play plays the boxes).
@@ -253,6 +256,7 @@ for (const n of [1, 2]) {
     const m = model(st),
       P = boxPair(st, m);
     if (P.j == null) return;
+    tipOff(true);
     drag = {
       id: ev.pointerId,
       n,
@@ -286,6 +290,8 @@ for (const n of [1, 2]) {
     if (!rt.pairp || rt.pairp.cg !== p.cg || rt.pairp.cgd !== p.cgd) {
       rt.pairp = p;
       draw();
+      const m = model(st);
+      legend(m, m.s.idx.length === 7);
     }
   });
   e.addEventListener('pointerup', ev => {
@@ -293,6 +299,7 @@ for (const n of [1, 2]) {
     const p = rt.pairp;
     drag = null;
     rt.pairp = null;
+    tipOff(false);
     if (p && (p.cg !== st.cg || p.cgd !== st.cgd)) pairSet(p);
     else draw();
   });
