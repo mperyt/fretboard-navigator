@@ -3003,6 +3003,35 @@ test('progression: a click on a chord chip plays it as the backing does, but not
   await ctx.close();
 });
 
+test('chords in the key: picking one plays it as a chip click does; None, or a pick that stops playback, plays nothing', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  const tri = () => page.evaluate(() => window.__osc.filter(x => x.type === 'triangle').length);
+  assert.match(await page.textContent('#chordhelp'), /outline and hear its notes/);
+  await page.click('#chords button[data-v="4"]'); // E: bass + 3 chord tones
+  await page.waitForFunction(() => window.__osc.filter(x => x.type === 'triangle').length >= 4);
+  assert.equal(await tri(), 4);
+  assert.equal((await saved(page)).chord, 4, 'still selected and saved');
+  await page.click('#chords button[data-v="4"]'); // the same chord again: it sounds again
+  assert.equal(await tri(), 8);
+  await page.click('#chords button[data-v="-1"]'); // None: silence
+  await page.waitForTimeout(100);
+  assert.equal(await tri(), 8);
+  // while a box plays in Neck map, a pick stops it and plays nothing
+  await page.click('#boxsw');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__osc.length > 10);
+  await page.click('#chords button[data-v="0"]');
+  await page.waitForTimeout(100);
+  assert.equal(await tri(), 8);
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play', 'stopped');
+  // in Progression the neck follows the chips, so the hint only promises the sound
+  await page.click('#view button[data-v=prog]');
+  assert.match(await page.textContent('#chordhelp'), /Select a chord to hear it\./);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('two boxes: the second box picker, removing the first, the top of the neck and the arrows', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await boxPage(ctx);
