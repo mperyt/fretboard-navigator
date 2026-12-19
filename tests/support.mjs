@@ -47,11 +47,28 @@ export const DEFAULT_RUN = () => {
 };
 export const playRing = 'circle[r="18"]'; // the white ring on the note now playing
 
-// Chooses a language in the corner menu: opens it and clicks the language.
-export const pickLang = async (page, lang) => {
-  await page.click('#langbtn');
-  await page.click(`#langmenu [data-v=${lang}]`);
+// Opens Preferences (the gear) when it is closed, clicks a choice there and closes it again.
+const inPrefs = async (page, sel) => {
+  if (await page.isHidden('#prefs')) await page.click('#prefsbtn');
+  await page.click(sel);
+  await page.click('#prefsx');
 };
+// Chooses a language in Preferences.
+export const pickLang = (page, lang) => inPrefs(page, `#lang button[data-v=${lang}]`);
+// Chooses the note names in Preferences: 'abc' or 'solf'.
+export const pickNN = (page, v) => inPrefs(page, `#nn button[data-v=${v}]`);
+// Chooses in a header field (tonic, scale, labsel, refsel, viewpick): opens it and clicks the option.
+export const choose = async (page, id, v) => {
+  await page.click(`#${id} .pk-btn`);
+  await page.click(`#${id} [role=option][data-v="${v}"]`);
+};
+// Opens a view: its tab, or on a narrow window the View field.
+export const goView = async (page, v) => {
+  if (await page.isVisible('#view')) await page.click(`#view [role=tab][data-v=${v}]`);
+  else await choose(page, 'viewpick', v);
+};
+export const pickScale = (page, v) => choose(page, 'scale', v);
+export const pickTonic = (page, v) => choose(page, 'tonic', v);
 
 // Chooses the run start by its place among the starts (0 = first): the pin, then the ringed root on the neck.
 export const chooseStart = async (page, i) => {

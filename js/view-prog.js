@@ -402,7 +402,7 @@ function pickPreset(v) {
         was = st.sc;
       set({ psel: v, chips: presetChips(b, sc), sc, chord: -1 });
       // say so when the preset changed the scale (a minor preset in a major scale, or the other way round)
-      if (sc !== was) $('pnote').textContent = L('pr_scale', { s: $('now').textContent });
+      if (sc !== was) $('pnote').textContent = L('pr_scale', { s: pretty(tonicName(st.t, sc)) + ' ' + L('scl_' + sc) });
     }
     return;
   }
