@@ -195,7 +195,12 @@ test('the header: the name, four view tabs, four captioned fields and the Prefer
   );
   assert.deepEqual(order, ['view', 'fields', 'tonic', 'scale', 'labsel', 'prefwrap']);
   assert.equal(await page.getAttribute('#view', 'role'), 'tablist');
-  assert.deepEqual(await page.$$eval('#view [role=tab]', bs => bs.map(b => b.dataset.v)), ['map', 'one', 'run', 'prog']);
+  assert.deepEqual(await page.$$eval('#view [role=tab]', bs => bs.map(b => b.dataset.v)), [
+    'map',
+    'one',
+    'run',
+    'prog',
+  ]);
   // the first visit opens Diagonal run
   assert.deepEqual(await page.$$eval('#view [role=tab]', bs => bs.map(b => b.getAttribute('aria-selected'))), [
     'false',
@@ -213,7 +218,14 @@ test('the header: the name, four view tabs, four captioned fields and the Prefer
   const cap = id => page.innerText(`#${id} .pk-cap`),
     val = id => page.innerText(`#${id} .pk-val > :first-child`);
   assert.deepEqual(
-    [await cap('tonic'), await val('tonic'), await cap('scale'), await val('scale'), await cap('labsel'), await val('labsel')],
+    [
+      await cap('tonic'),
+      await val('tonic'),
+      await cap('scale'),
+      await val('scale'),
+      await cap('labsel'),
+      await val('labsel'),
+    ],
     ['Tonic', 'A', 'Scale or mode', 'Major', 'Show on fretboard', 'Note names'],
   );
   assert.equal(await page.isVisible('#refsel'), false, 'no reference with note names only');
@@ -266,15 +278,27 @@ test('the header fits its content: one row on a wide screen, then two, then a ph
       for (const id of ['tonic', 'scale', 'labsel', 'refsel']) {
         const r = await page.locator(`#${id} .pk-btn`).boundingBox();
         assert.ok(r.height >= 44, `${at}: ${id} ${r.height} px tall`);
-        assert.ok(r.x >= 0 && r.x + r.width <= w + 0.5 && r.y + r.height <= hd.y + hd.height, `${at}: ${id} in the header`);
-        assert.ok(await page.$eval(`#${id} .pk-cap`, e => e.scrollWidth <= e.clientWidth + 1), `${at}: ${id} caption not cut`);
+        assert.ok(
+          r.x >= 0 && r.x + r.width <= w + 0.5 && r.y + r.height <= hd.y + hd.height,
+          `${at}: ${id} in the header`,
+        );
+        assert.ok(
+          await page.$eval(`#${id} .pk-cap`, e => e.scrollWidth <= e.clientWidth + 1),
+          `${at}: ${id} caption not cut`,
+        );
       }
       const g = await page.locator('#prefsbtn').boundingBox();
       assert.ok(g.width >= 44 && g.height >= 44 && g.x + g.width <= w, `${at}: gear on screen`);
       // phone: name, view and gear on the first row; Tonic and Scale on the second; the label fields on the third
       if (w <= 400) {
         const y = async id => Math.round((await page.locator(`#${id} .pk-btn`).boundingBox()).y);
-        const [v, t, sc, lb, rf] = [await y('viewpick'), await y('tonic'), await y('scale'), await y('labsel'), await y('refsel')];
+        const [v, t, sc, lb, rf] = [
+          await y('viewpick'),
+          await y('tonic'),
+          await y('scale'),
+          await y('labsel'),
+          await y('refsel'),
+        ];
         assert.ok(v < t && t === sc && sc < lb && lb === rf, `${at}: rows ${[v, t, sc, lb, rf]}`);
       }
       assert.deepEqual(errors, []);
@@ -295,10 +319,13 @@ test('Preferences: the gear opens the language and the note names; each choice i
     assert.equal(await pan.getAttribute('role'), 'dialog');
     const r = await pan.boundingBox();
     assert.ok(r.x >= 0 && r.x + r.width <= width && r.y + r.height <= 800, `${width}: panel on screen`);
-    assert.deepEqual(await page.$$eval('#lang button', bs => bs.map(b => [b.dataset.v, b.getAttribute('aria-pressed')])), [
-      ['en', 'true'],
-      ['fr', 'false'],
-    ]);
+    assert.deepEqual(
+      await page.$$eval('#lang button', bs => bs.map(b => [b.dataset.v, b.getAttribute('aria-pressed')])),
+      [
+        ['en', 'true'],
+        ['fr', 'false'],
+      ],
+    );
     assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'en', 'focus on the current language');
     // French: the page follows, the panel stays open, the note names do not change
     await page.click('#lang button[data-v=fr]');
@@ -346,7 +373,10 @@ test('the header fields open with the current choice, pick with one click or key
   assert.ok(tr, 'the tonic grid has no horizontal scroll');
   // Scale or mode: grouped, a formula and the notes under each name, aliases beside major and minor
   await page.click('#scale .pk-btn');
-  assert.deepEqual(await page.$$eval('#scale .pk-gh', g => g.map(x => x.textContent)), ['Major and minor', 'Pentatonic']);
+  assert.deepEqual(await page.$$eval('#scale .pk-gh', g => g.map(x => x.textContent)), [
+    'Major and minor',
+    'Pentatonic',
+  ]);
   assert.match(await page.innerText('#scale [data-v=maj]'), /Major \(Ionian\)\s+1 2 3 4 5 6 7\s+E F♯ G♯ A B C♯ D♯/);
   assert.match(await page.innerText('#scale [data-v=min]'), /Natural minor \(Aeolian\)\s+1 2 ♭3 4 5 ♭6 ♭7/);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.v), 'maj');
@@ -450,7 +480,8 @@ test('Labels: notes, intervals or both on the neck; note names elsewhere; saved 
   assert.equal(await page.locator('#neck g[data-s="1"][data-f="2"] title').textContent(), 'C♯ · 3 in A major');
   await pickNN(page, 'solf');
   assert.ok(uniq(await dotLabels(page)).includes('Do♯ · 3'), 'solfège names with the interval');
-  // the reference choice is kept in Notes mode, hidden
+  // the reference choice is kept in Notes mode, hidden (Chord root needs a chord: E, under the neck)
+  await page.click('#chords button[data-v="4"]');
   await pickRef(page, 'chord');
   await pickLab(page, 'n');
   assert.equal(await page.isVisible('#refsel'), false);
@@ -465,7 +496,7 @@ test('Labels: notes, intervals or both on the neck; note names elsewhere; saved 
   assert.equal(await page.evaluate(() => document.activeElement.closest('#labsel') !== null), true);
   await pickLang(page, 'fr');
   assert.equal(await page.innerText('#labsel .pk-btn'), 'Afficher sur le manche\nIntervalles');
-  assert.equal(await page.innerText('#refsel .pk-btn'), 'Intervalles à partir de\nTonique de la gamme (La)');
+  assert.equal(await page.innerText('#refsel .pk-btn'), 'Intervalles à partir de\nFondamentale de l’accord (Mi)');
   assert.equal(await page.innerText('#degh'), 'Degrés de la gamme · La majeur');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -527,7 +558,10 @@ test('Christmas Canon: the same dot reads 3 of E, then 7 of A; F♯m has A as it
     await pickRef(page, 'chord');
     assert.deepEqual(uniq(await dotLabels(page)), chord, `chord ${sym} from its root`);
     assert.deepEqual(await guideLabels(page), guide, `purple third of ${sym}`);
-    assert.equal(await page.innerText('#refsel .pk-btn'), `Measure intervals from\nChord root (${sym.replace('m', '')})`);
+    assert.equal(
+      await page.innerText('#refsel .pk-btn'),
+      `Measure intervals from\nChord root (${sym.replace('m', '')})`,
+    );
     assert.match(await page.innerText('#legend'), new RegExp(`Intervals from: Chord · ${sym}`));
   }
   assert.equal(
@@ -602,7 +636,7 @@ test('Neck map: the chord chosen under the neck is the reference; None falls bac
   await page.click('#refsel .pk-btn');
   assert.equal(await page.getAttribute('#refsel [data-v=chord]', 'aria-disabled'), 'true');
   assert.match(await page.textContent('#refsel [data-v=chord]'), /Chord root\s*Select a chord to use its root\./);
-  await page.click('#refsel [data-v=chord]');
+  await page.$eval('#refsel [data-v=chord]', e => e.click());
   assert.equal((await saved(page)).ref, 'scale', 'nothing chosen');
   await page.keyboard.press('Escape');
   assert.match(await page.getAttribute('#refsel .pk-btn', 'data-tip'), /choose one under Chords in the key/);
@@ -610,8 +644,14 @@ test('Neck map: the chord chosen under the neck is the reference; None falls bac
   await page.click('#chords button[data-v="4"]'); // E
   // the menu explains both choices with the same note: G♯ is 7 from A and 3 from E
   await page.click('#refsel .pk-btn');
-  assert.match(await page.innerText('#refsel [data-v=scale]'), /G♯\s*7\s*Scale tonic \(A\)\s*A stays 1 as chords change\./);
-  assert.match(await page.innerText('#refsel [data-v=chord]'), /G♯\s*3\s*Chord root \(E\)\s*1 follows the current chord, now E\./);
+  assert.match(
+    await page.innerText('#refsel [data-v=scale]'),
+    /G♯\s*7\s*Scale tonic \(A\)\s*A stays 1 as chords change\./,
+  );
+  assert.match(
+    await page.innerText('#refsel [data-v=chord]'),
+    /G♯\s*3\s*Chord root \(E\)\s*1 follows the current chord, now E\./,
+  );
   assert.equal(await page.innerText('#refsel .pk-foot'), 'G♯ is 7 in A major and 3 of E.');
   await page.click('#refsel [data-v=chord]');
   assert.equal(await ref(), 'Chord root (E)');
@@ -1490,11 +1530,7 @@ test('progression presets and transpose', async () => {
   await pickScale(page, 'min');
   await page.click('#preset button');
   await page.click('#preset [role=option][data-v="b:iiVI"]');
-  assert.equal(
-    await page.getAttribute('#scale', 'data-v'),
-    'maj',
-    'major preset switches to major',
-  );
+  assert.equal(await page.getAttribute('#scale', 'data-v'), 'maj', 'major preset switches to major');
   assert.equal(await page.textContent('#pnote'), 'This preset is written for another scale: switched to A major.');
   await page.click('#bars .ced[data-ci="0"]');
   assert.equal(await page.textContent('#pnote'), 'This preset is written for another scale: switched to A major.');
@@ -2099,13 +2135,14 @@ test('keyboard shortcuts act in the views that show their control', async () => 
   };
   // Space: play and stop, without scrolling the page
   await goView(page, 'run');
-  await page.evaluate(() => scrollTo(0, 100));
+  const y0 = await page.evaluate(() => (scrollTo(0, 100), scrollY));
+  assert.ok(y0 > 50, 'the page can scroll');
   await key('Space');
   assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
   await page.waitForFunction(() => window.__notes.length > 0);
   await key('Space');
   assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
-  assert.equal(await page.evaluate(() => scrollY), 100, 'Space did not scroll');
+  assert.equal(await page.evaluate(() => scrollY), y0, 'Space did not scroll');
   // ↑ ↓: one slider step (4 bpm for runs, 2 for progressions)
   const bpm = (await saved(page)).bpm ?? 72;
   await key('ArrowUp');

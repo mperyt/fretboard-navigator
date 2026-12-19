@@ -246,9 +246,17 @@ export function refUi(m = model(st)) {
     groups: [
       {
         items: [
-          { v: 'scale', text: vs, html: optHtml(dotSvg('b', S.name, ivT, dotCol(m, S.pc, null)), vs, L('ref_scale_d', { n: ton })) },
+          {
+            v: 'scale',
+            text: vs,
+            html: optHtml(dotSvg('b', S.name, ivT, dotCol(m, S.pc, null)), vs, L('ref_scale_d', { n: ton })),
+          },
           ch
-            ? { v: 'chord', text: vc, html: optHtml(dotSvg('b', S.name, ivC, dotCol(m, S.pc, ch)), vc, L('ref_chord_d', { c: csym })) }
+            ? {
+                v: 'chord',
+                text: vc,
+                html: optHtml(dotSvg('b', S.name, ivC, dotCol(m, S.pc, ch)), vc, L('ref_chord_d', { c: csym })),
+              }
             : {
                 v: 'chord',
                 text: vc,
@@ -264,10 +272,7 @@ export function refUi(m = model(st)) {
     ],
     foot: ch ? `<p>${esc(L('ref_ex', { n: S.name, a: ivT, k: keyName(m), b: ivC, c: csym }))}</p>` : '',
     label:
-      L('relto') +
-      L('colon') +
-      value +
-      (R.ref ? ', ' + L('ref_chord_aria', { c: csym, r: pretty(R.ref.rname) }) : ''),
+      L('relto') + L('colon') + value + (R.ref ? ', ' + L('ref_chord_aria', { c: csym, r: pretty(R.ref.rname) }) : ''),
     tip: L('t_ref') + (ch ? '' : ' ' + L(st.view === 'prog' ? 't_ref_none_prog' : 't_ref_none')),
     closeLabel: L('close'),
     onSelect: v => {

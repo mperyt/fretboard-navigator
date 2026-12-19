@@ -322,7 +322,9 @@ function makePicker(host) {
       host.querySelector('.pk-cap').textContent = o.caption || '';
       const v = host.querySelector('.pk-val'),
         all = [o.value].concat(o.ghosts || []);
-      v.innerHTML = all.map((t, i) => `<span${i ? ' class="pk-ghost" aria-hidden="true"' : ''}>${esc(t)}</span>`).join('');
+      v.innerHTML = all
+        .map((t, i) => `<span${i ? ' class="pk-ghost" aria-hidden="true"' : ''}>${esc(t)}</span>`)
+        .join('');
       btn.setAttribute('aria-label', o.label || `${o.caption}: ${o.value}`);
       if (o.tip) btn.dataset.tip = o.tip;
       else delete btn.dataset.tip;
