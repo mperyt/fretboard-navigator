@@ -3648,6 +3648,75 @@ test('Follow stays on when sideways browsing cannot move the strip: at either en
   await ctx2.close();
 });
 
+test('Box and its shape arrows: playback goes on in Progression and Diagonal run, stops in Neck map', async () => {
+  const ctx = await seeded(acceptState({ pbox: false, pback: false, pbpm: 120 }));
+  const { page, errors } = await openPage(ctx);
+  await page.click('#play');
+  await pos(page, /^Bar 1\/16/);
+  await page.click('#boxsw');
+  assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true');
+  await page.click('#cgnext');
+  assert.ok(await playing(page), 'Progression: Box on and ▶ keep playing');
+  assert.ok(await page.isVisible('#boxshape'));
+  await page.click('#boxsw');
+  assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'false');
+  assert.ok(await playing(page), 'Box off keeps playing');
+  await pos(page, /^Bar 2\/16/);
+  await page.click('#play');
+  await goView(page, 'run');
+  await page.click('#play');
+  await page.click('#boxsw');
+  await page.click('#cgnext');
+  await page.click('#boxsw');
+  assert.ok(await playing(page), 'Diagonal run: the box only draws');
+  await page.click('#play');
+  await goView(page, 'map');
+  await page.click('#boxsw');
+  await page.click('#play');
+  await page.click('#boxsw');
+  assert.ok(!(await playing(page)), 'Neck map: Play plays the box, so Box stops it');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the screen stays on while something plays (wake lock), and is let go when it stops', async () => {
+  const ctx = await seeded(acceptState({ pback: false, pbpm: 200 }));
+  await ctx.addInitScript(() => {
+    window.__wl = [];
+    Object.defineProperty(navigator, 'wakeLock', {
+      value: {
+        request: async () => {
+          window.__wl.push('on');
+          const t = new EventTarget();
+          t.release = async () => {
+            window.__wl.push('off');
+            t.dispatchEvent(new Event('release'));
+          };
+          return t;
+        },
+      },
+    });
+  });
+  const { page, errors } = await openPage(ctx);
+  const wl = () => page.evaluate(() => window.__wl.join(' '));
+  assert.equal(await wl(), '');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__wl.length === 1);
+  await page.click('#pmedit');
+  await page.click('#pmprac');
+  assert.equal(await wl(), 'on', 'switching modes keeps it');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__wl.length === 2);
+  assert.equal(await wl(), 'on off');
+  await goView(page, 'run');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__wl.length === 3);
+  await page.click('#play');
+  await page.waitForFunction(() => window.__wl.length === 4);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('touch: a sideways drag on the strip stops following, a tap or a vertical drag does not', async () => {
   const ctx = await seeded(acceptState({ pbpm: 120 }), {
     viewport: { width: 390, height: 844 },
