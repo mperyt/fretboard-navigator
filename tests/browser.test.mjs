@@ -3265,7 +3265,8 @@ test('two boxes: at 400 px (a phone layout) the toolbar does not overflow and ke
   assert.deepEqual(r.vis, [false, false, false, false, true]);
   await page.click('#cgx2');
   assert.equal((await saved(page)).cgd, 0, 'the second box removed');
-  assert.ok(await page.isVisible('#cgprev'), 'one box: ◀ ▶ are back');
+  assert.equal(await page.isVisible('#cgprev'), false, 'one box: no ◀ ▶ either on a phone');
+  assert.ok(await page.isVisible('#cgadd'), 'Add box stays');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -3940,8 +3941,12 @@ test('phone, Neck map: the box is centred, a pan survives relabelling and rotati
   near(await midFret(page), 6, 0.3, 'E box centred');
   const [a, b] = await visFrets(page);
   assert.ok(b - a < 10, `readable: ${b - a} frets in view`);
-  await page.click('#cgnext');
-  near(await midFret(page), 8, 0.3, 'D box (7–10) centred after ▶');
+  // on a phone the ear moves the box (no ◀ ▶ in the toolbar)
+  assert.equal(await page.isVisible('#cgnext'), false);
+  await page.focus('#bxe1');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(100);
+  near(await midFret(page), 8, 0.3, 'D box (7–10) centred after moving the ear');
   // the player's pan stays through relabelling and rotation
   await panNeck(page, 260);
   const m = await midFret(page);
@@ -3964,7 +3969,6 @@ test('phone, Neck map: the box is centred, a pan survives relabelling and rotati
   assert.equal(await page.isVisible('#chordx'), false);
   // two boxes that cannot be framed together: box 1 shown, and a jump to each
   assert.equal(await page.isVisible('#bxgo1'), false);
-  await page.click('#cgprev');
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('fretnav.v1'));
     localStorage.setItem('fretnav.v1', JSON.stringify({ ...s, cg: 2, cgd: 3 }));

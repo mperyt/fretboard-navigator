@@ -2097,14 +2097,15 @@ html.cmp-p.docked .tb-dock > .tb-g {
 .bxgo b {
   font-size: 15px;
 }
-/* phones: with two boxes the ears on the neck move them (Maciej, 21 Dec 2026), so the toolbar keeps only the
-   second box's number and its remove button; ◀ ▶ and the labels go */
+/* phones: the ears on the neck move the boxes (Maciej, 21 Dec 2026), so the toolbar keeps only Add box, and with two
+   boxes the second box's number and its remove button; ◀ ▶ and the labels go */
 html.cmp .tb-cg.two {
   display: flex;
   flex-basis: auto;
 }
-html.cmp .tb-cg.two #cgprev,
-html.cmp .tb-cg.two #cgnext,
+html.cmp #cgprev,
+html.cmp #cgnext,
+html.cmp #cglab,
 html.cmp .tb-cg.two #cgb1,
 html.cmp .tb-cg.two #cgp2 {
   display: none;
