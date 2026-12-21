@@ -2097,9 +2097,20 @@ html.cmp-p.docked .tb-dock > .tb-g {
 .bxgo b {
   font-size: 15px;
 }
-/* phone portrait: the two boxes' row goes last, under Box, Chords and the direction, and shares the width */
-html.cmp-p .tb-cg.two {
-  order: 1;
+/* phones: with two boxes the ears on the neck move them (Maciej, 21 Dec 2026), so the toolbar keeps only the
+   second box's number and its remove button; ◀ ▶ and the labels go */
+html.cmp .tb-cg.two {
+  display: flex;
+  flex-basis: auto;
+}
+html.cmp .tb-cg.two #cgprev,
+html.cmp .tb-cg.two #cgnext,
+html.cmp .tb-cg.two #cgb1,
+html.cmp .tb-cg.two #cgp2 {
+  display: none;
+}
+html.cmp .tb-cg.two .cgbox {
+  flex: none;
 }
 /* pick mode on a phone: what to do, and Cancel */
 .pickbar {

@@ -3253,17 +3253,19 @@ test('two boxes: Play in Neck map plays both boxes; in Progression and French th
   await ctx.close();
 });
 
-test('two boxes: at 400 px the toolbar does not overflow and ◀, both boxes and ▶ share one line', async () => {
+test('two boxes: at 400 px (a phone layout) the toolbar does not overflow and keeps only the remove button', async () => {
   const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } });
   const { page, errors } = await boxPage(ctx, { cgd: 1 });
   const r = await page.evaluate(() => {
     const tb = document.getElementById('tbar');
-    const y = id => Math.round(document.getElementById(id).getBoundingClientRect().top);
-    return { over: tb.scrollWidth > tb.clientWidth, ys: ['cgprev', 'cgb1', 'cgb2', 'cgnext'].map(y) };
+    const vis = id => !!document.getElementById(id).offsetParent;
+    return { over: tb.scrollWidth > tb.clientWidth, vis: ['cgprev', 'cgb1', 'cgp2', 'cgnext', 'cgx2'].map(vis) };
   });
   assert.equal(r.over, false);
-  assert.ok(Math.max(...r.ys) - Math.min(...r.ys) < 20, JSON.stringify(r.ys));
-  assert.equal(await page.innerText('#cgp1 .cgs'), 'E 5–8');
+  assert.deepEqual(r.vis, [false, false, false, false, true]);
+  await page.click('#cgx2');
+  assert.equal((await saved(page)).cgd, 0, 'the second box removed');
+  assert.ok(await page.isVisible('#cgprev'), 'one box: ◀ ▶ are back');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -3970,17 +3972,12 @@ test('phone, Neck map: the box is centred, a pan survives relabelling and rotati
   await page.reload();
   await page.waitForTimeout(200);
   near(await midFret(page), 6, 0.3, 'box 1 (E 5–8) shown');
-  // the two boxes take one row of the toolbar, under Box, Chords and the direction, and nothing in it is cut
-  const tb = await page.evaluate(() => {
-    const top = id => Math.round(document.getElementById(id).getBoundingClientRect().top);
-    const cut = [...document.querySelectorAll('#cgpair b, #cgpair .mk-mval')].filter(
-      e => e.scrollWidth > e.clientWidth,
-    );
-    return { box: top('boxsw'), chords: top('chordsel'), prev: top('cgprev'), next: top('cgnext'), cut: cut.length };
-  });
-  assert.equal(tb.chords, tb.box, 'Chords beside Box');
-  assert.ok(tb.prev > tb.box && tb.prev === tb.next, 'the boxes on the next row');
-  assert.equal(tb.cut, 0, 'box labels whole');
+  // on a phone the ears move the boxes: the toolbar keeps only the second box's remove button, on Box's row
+  for (const id of ['cgprev', 'cgnext', 'cgp1', 'cgp2']) assert.equal(await page.isVisible('#' + id), false, id);
+  assert.ok(await page.isVisible('#cgx2'));
+  const top = id => page.evaluate(i => Math.round(document.getElementById(i).getBoundingClientRect().top), id);
+  assert.equal(await top('cgx2'), await top('boxsw'));
+  assert.equal(await top('chordsel'), await top('boxsw'));
   // Show box 2 at the right edge of the neck (box 1 is in view: no button for it)
   assert.equal(await page.isVisible('#bxgo1'), false);
   assert.ok(await page.isVisible('#bxgo2'));
