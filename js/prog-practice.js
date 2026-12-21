@@ -150,10 +150,11 @@ export function practiceTick(pos, cnt) {
 }
 // Scrolls the strip (never the page) so chord k, and the next one nk when they fit together, are in view; only
 // when needed. Smooth unless the user asked for reduced motion.
-function reveal(k, nk) {
+// Where the strip must scroll to show chord k (and its next one, nk), or null when it need not move.
+function revealTo(k, nk) {
   const sc = $('ppscroll'),
     a = cell(k);
-  if (!a || !sc.clientWidth) return;
+  if (!a || !sc.clientWidth) return null;
   const b = nk != null && nk >= 0 ? cell(nk) : null,
     l = a.offsetLeft,
     r = b && b.offsetLeft > l ? b.offsetLeft + b.offsetWidth : l + a.offsetWidth,
@@ -165,9 +166,13 @@ function reveal(k, nk) {
     else if (r > x + w - 8) to = r - w + 8;
   } else if (l < x + 8 || l + a.offsetWidth > x + w - 8) to = l - 8;
   to = Math.max(0, Math.min(to, sc.scrollWidth - w));
-  if (Math.abs(to - x) < 1) return;
+  return Math.abs(to - x) < 1 ? null : to;
+}
+function reveal(k, nk) {
+  const to = revealTo(k, nk);
+  if (to == null) return;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  sc.scrollTo({ left: to, behavior: still ? 'auto' : 'smooth' });
+  $('ppscroll').scrollTo({ left: to, behavior: still ? 'auto' : 'smooth' });
 }
 // The chord to keep in view now, and its next one: playing, the one heard (or the start in the count-in); stopped,
 // the selected one.
@@ -200,10 +205,15 @@ export function practicePlay() {
   shownK = null;
 }
 // Browsing the strip sideways by hand while playing stops following: a sideways wheel or trackpad swipe (or Shift
-// and the wheel), a sideways touch drag, the scrollbar, the arrow keys. Vertical wheel or drags, taps and the strip's
-// own scrolling leave it on.
-function browsed() {
-  if (!rt.P || !follow) return;
+// and the wheel), a sideways touch drag, the scrollbar, the arrow keys, but only when the strip can move that way
+// (dir: -1 towards the first chords, 1 towards the last): at an end, or when every chord fits, nothing moves, so
+// following goes on. Vertical wheel or drags, taps and the strip's own scrolling leave it on.
+function canMove(dir) {
+  const sc = $('ppscroll');
+  return dir < 0 ? sc.scrollLeft > 0.5 : dir > 0 && sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 0.5;
+}
+function browsed(dir) {
+  if (!rt.P || !follow || (dir && !canMove(dir))) return;
   follow = false;
   $('ppfollow').setAttribute('aria-pressed', 'false');
 }
@@ -211,7 +221,8 @@ const sc = $('ppscroll');
 sc.addEventListener(
   'wheel',
   e => {
-    if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || (e.shiftKey && e.deltaY)) browsed();
+    const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.shiftKey ? e.deltaY || e.deltaX : 0;
+    if (d) browsed(Math.sign(d));
   },
   { passive: true },
 );
@@ -226,11 +237,16 @@ sc.addEventListener(
   'touchmove',
   e => {
     if (!touch || !e.touches.length) return;
-    const dx = e.touches[0].clientX - touch.x,
-      dy = e.touches[0].clientY - touch.y;
+    const x = e.touches[0].clientX,
+      y = e.touches[0].clientY,
+      dx = x - touch.x,
+      dy = y - touch.y;
     if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      touch = null;
-      browsed();
+      // a finger moving right brings earlier chords in (dir -1); at that end it moves nothing: measure afresh
+      if (canMove(-Math.sign(dx))) {
+        touch = null;
+        browsed(-Math.sign(dx));
+      } else touch = { x, y };
     }
   },
   { passive: true },
@@ -255,7 +271,8 @@ $('pprow').addEventListener('click', e => {
   const c = e.target.closest('.pc');
   if (c && !rt.P) selectChord(+c.dataset.k, e.detail < 2);
 });
-// ← → Home End move between the chords (and select them when stopped, without sound); the focus stays in the strip.
+// ← → Home End move between the chords; stopped, they select the chord and sound it, as a tap does (Maciej,
+// 21 Dec 2026). The focus stays in the strip.
 $('pprow').addEventListener('keydown', e => {
   const c = e.target.closest('.pc');
   if (!c || !TL || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -265,8 +282,10 @@ $('pprow').addEventListener('keydown', e => {
   if (to == null) return;
   e.preventDefault();
   if (to < 0 || to >= n) return;
-  if (rt.P) browsed();
-  else selectChord(to, false);
+  // while playing, only a move that scrolls the strip stops following
+  if (rt.P) {
+    if (revealTo(to, null) != null) browsed();
+  } else selectChord(to, true);
   cell(to).focus({ preventScroll: true });
   reveal(to, null);
 });

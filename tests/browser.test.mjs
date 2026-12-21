@@ -3503,7 +3503,7 @@ test('the next chord follows the Next chord setting; none after the last without
   await ctx.close();
 });
 
-test('Practice strip: 32 bars in one row; arrow keys select; only sideways browsing stops following', async () => {
+test('Practice strip: 32 bars in one row; arrow keys select and sound; only sideways browsing stops following', async () => {
   const chips = M.chartChips(Array(8).fill('C | G | Am | F').join(' | '), 4, 0, 'maj');
   const ctx = await seeded(
     { view: 'prog', t: 0, sc: 'maj', bpb: 4, pbpm: 220, pcount: false, pback: false, chips, psel: null },
@@ -3518,8 +3518,17 @@ test('Practice strip: 32 bars in one row; arrow keys select; only sideways brows
   await page.keyboard.press('ArrowRight');
   assert.deepEqual(await pcOn(page), [1]);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.k), '1');
+  // stopped, each move sounds the chord as a tap does: G, bass and three chord tones
+  await page.waitForFunction(() => window.__osc.filter(x => x.type === 'triangle').length >= 4);
+  assert.equal(await triangles(page), 4);
+  await page.keyboard.press('ArrowLeft');
+  assert.deepEqual(await pcOn(page), [0]);
+  assert.equal(await triangles(page), 8);
+  await page.keyboard.press('ArrowLeft'); // already at the first chord: nothing moves, nothing sounds
+  assert.equal(await triangles(page), 8);
   await page.keyboard.press('End');
   assert.deepEqual(await pcOn(page), [31]);
+  assert.equal(await triangles(page), 12);
   await page.waitForFunction(() => document.getElementById('ppscroll').scrollLeft > 0);
   await page.keyboard.press('Home');
   assert.deepEqual(await pcOn(page), [0]);
@@ -3551,13 +3560,92 @@ test('Practice strip: 32 bars in one row; arrow keys select; only sideways brows
   assert.equal(await follow(), 'true');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'ppfollow', 'focus stays where it was');
   await page.waitForFunction(v => document.getElementById('ppscroll').scrollLeft < v, away);
-  // the arrow keys in the strip are browsing too
-  await page.focus('#pprow .pc[data-k="10"]');
-  await page.keyboard.press('ArrowRight');
+  // the arrow keys in the strip are browsing too, when they move the strip: End goes to the last chord, out of view
+  await page.focus('#pprow .pc[data-k="1"]');
+  await page.keyboard.press('End');
   assert.equal(await follow(), 'false');
   await page.click('#play');
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test('Follow stays on when sideways browsing cannot move the strip: at either end, or when every chord fits', async () => {
+  const ctx = await seeded(acceptState({ pbpm: 60, pback: false }), { viewport: { width: 1024, height: 800 } });
+  const { page, errors } = await openPage(ctx);
+  const follow = () => page.getAttribute('#ppfollow', 'aria-pressed');
+  const wheel = d => page.dispatchEvent('#ppscroll', 'wheel', d);
+  const room = () =>
+    page.evaluate(() => {
+      const sc = document.getElementById('ppscroll');
+      return { left: sc.scrollLeft, right: sc.scrollWidth - sc.clientWidth - sc.scrollLeft };
+    });
+  // the reviewer's case: G7 (bar 6) at 1024 px, the strip at its start; towards earlier chords nothing can move
+  await page.click('#pprow .pc[data-k="4"]');
+  assert.ok((await room()).right > 1, 'the acceptance chart does not fit at 1024 px');
+  await page.evaluate(() => (document.getElementById('ppscroll').scrollLeft = 0));
+  await page.click('#play');
+  await pos(page, /^Bar 6\/16/);
+  assert.equal((await room()).left, 0);
+  await wheel({ deltaX: -200 });
+  await wheel({ deltaY: -200, shiftKey: true });
+  await page.focus('#pprow .pc[data-k="4"]');
+  await page.keyboard.press('ArrowLeft'); // Dm7 is in view: the strip does not move
+  assert.equal(await follow(), 'true', 'at the start, browsing towards the start moves nothing');
+  assert.equal((await room()).left, 0);
+  // towards later chords it can move: that is browsing
+  await wheel({ deltaX: 200 });
+  assert.equal(await follow(), 'false');
+  await page.click('#play');
+  // the other end: from the last chord, the strip scrolled to its end
+  await page.click('#pprow .pc[data-k="15"]');
+  await page.evaluate(() => {
+    const sc = document.getElementById('ppscroll');
+    sc.scrollLeft = sc.scrollWidth;
+  });
+  assert.ok((await room()).right < 1);
+  await page.click('#play');
+  await pos(page, /^Bar 16\/16/);
+  await wheel({ deltaX: 200 });
+  await wheel({ deltaY: 200, shiftKey: true });
+  assert.equal(await follow(), 'true', 'at the end, browsing towards the end moves nothing');
+  await wheel({ deltaX: -200 });
+  assert.equal(await follow(), 'false', 'towards the start it can move');
+  await page.click('#play');
+  await ctx.close();
+  // a chart that fits: no way moves the strip, so nothing stops following
+  const ctx2 = await seeded(
+    {
+      view: 'prog',
+      t: 9,
+      sc: 'maj',
+      bpb: 4,
+      pbpm: 60,
+      pcount: false,
+      pback: false,
+      psel: null,
+      pview: 'practice',
+      chips: M.chartChips(CANON_CHART, 4, 9, 'maj'),
+    },
+    { viewport: { width: 1440, height: 900 } },
+  );
+  const p2 = (await openPage(ctx2)).page;
+  assert.ok(
+    await p2.evaluate(() => {
+      const sc = document.getElementById('ppscroll');
+      return sc.scrollWidth <= sc.clientWidth;
+    }),
+    'Christmas Canon fits at 1440 px',
+  );
+  await p2.click('#play');
+  for (const d of [{ deltaX: 200 }, { deltaX: -200 }, { deltaY: 200, shiftKey: true }])
+    await p2.dispatchEvent('#ppscroll', 'wheel', d);
+  await p2.focus('#pprow .pc[data-k="3"]');
+  await p2.keyboard.press('End');
+  await p2.keyboard.press('Home');
+  assert.equal(await p2.getAttribute('#ppfollow', 'aria-pressed'), 'true');
+  await p2.click('#play');
+  assert.deepEqual(errors, []);
+  await ctx2.close();
 });
 
 test('touch: a sideways drag on the strip stops following, a tap or a vertical drag does not', async () => {
@@ -3595,6 +3683,8 @@ test('touch: a sideways drag on the strip stops following, a tap or a vertical d
   await drag(0, 0);
   await drag(4, 60);
   assert.equal(await follow(), 'true', 'a tap and a vertical drag leave it on');
+  await drag(80, 6);
+  assert.equal(await follow(), 'true', 'at the start, a drag towards earlier chords moves nothing');
   await drag(-80, 6);
   assert.equal(await follow(), 'false');
   await page.tap('#ppfollow');

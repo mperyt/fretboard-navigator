@@ -329,7 +329,7 @@ export const STR = {
     h_one:
       'One string only. Watch the step pattern of the scale repeat as you move along the neck, and say the note names aloud.',
     h_prog:
-      'Your chords, bar by bar. Rings mark the notes of the chord now playing, and the thick ring is its root. On the last beat before a change, dashed rings show the next chord. Tap a chord to show it and change it: degree, triad or seventh, chromatic chords, beats. Drag a chord sideways to move it.',
+      'Play along with a chord progression in Practice, or create and modify it in Edit. The fretboard follows the current chord and can preview the next one.',
     t_b3_up:
       'Pentatonic octave diagonals only. Where the scale note that follows each new root goes: on the root’s string (as in the guide), or on the next string (three notes there, no pinky slide).',
     t_b3_dn:
@@ -731,7 +731,7 @@ export const STR = {
     h_one:
       'Une seule corde. Observez le motif d’écarts de la gamme se répéter le long du manche, et dites le nom des notes à voix haute.',
     h_prog:
-      'Vos accords, mesure par mesure. Les cercles entourent les notes de l’accord en cours, le cercle épais sa fondamentale. Au dernier temps avant un changement, des cercles en pointillés montrent l’accord suivant. Touchez un accord pour l’afficher et le modifier : degré, triade ou septième, accords chromatiques, temps. Faites glisser un accord sur le côté pour le déplacer.',
+      'Jouez sur une grille d’accords en Pratique, ou créez-la et modifiez-la en Édition. Le manche suit l’accord en cours et peut montrer le suivant.',
     t_b3_up:
       'Diagonales d’octaves pentatoniques uniquement. Où va la note qui suit chaque nouvelle fondamentale : sur la corde de celle-ci (comme dans le guide), ou sur la corde suivante (trois notes sur celle-ci, pas de glissé au petit doigt).',
     t_b3_dn:
