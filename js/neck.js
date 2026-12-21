@@ -318,7 +318,7 @@ export function drawNeck(st) {
         h += `<g class="shmark" style="pointer-events:none"><rect x="${fx(f) - 23.5}" y="${sy(s) - 7}" width="3" height="14" rx="1" fill="${cl}" stroke="#ffffff" stroke-width=".8"/><rect x="${fx(f) + 20.5}" y="${sy(s) - 7}" width="3" height="14" rx="1" fill="${cr}" stroke="#ffffff" stroke-width=".8"/></g>`;
       }
       if (pk != null)
-        h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5"/>`;
+        h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5" pointer-events="all"/>`;
       if (inC) {
         const g = !!(GT && GT.has(pc));
         // in front of the nut the ring is on the page, not on the neck: drawn in the ink colour

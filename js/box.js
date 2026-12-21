@@ -281,6 +281,9 @@ for (const n of [1, 2]) {
       id: ev.pointerId,
       n,
       x0: ev.clientX,
+      y0: ev.clientY,
+      slop: ev.pointerType === 'mouse' ? 4 : 10, // a finger moves a little during a tap
+      far: 0, // the farthest the pointer went from where it pressed
       moved: false,
       P,
       ...earStops(P, boxAllowed(st, m), cagedWindows(st.t, st.sc), n),
@@ -292,7 +295,8 @@ for (const n of [1, 2]) {
   });
   e.addEventListener('pointermove', ev => {
     if (!drag || drag.id !== ev.pointerId) return;
-    if (Math.abs(ev.clientX - drag.x0) > 4) drag.moved = true;
+    drag.far = Math.max(drag.far, Math.hypot(ev.clientX - drag.x0, ev.clientY - drag.y0));
+    if (Math.abs(ev.clientX - drag.x0) > drag.slop) drag.moved = true;
     if (!drag.moved) return;
     // on a narrow screen the neck scrolls: near an edge of the window onto it, scroll it along
     const wrap = document.querySelector('.neckwrap'),
@@ -317,7 +321,7 @@ for (const n of [1, 2]) {
   e.addEventListener('pointerup', ev => {
     if (!drag || drag.id !== ev.pointerId) return;
     const p = rt.pairp,
-      tap = !drag.moved;
+      tap = !drag.moved && drag.far <= drag.slop; // a swipe up or down on an ear is no tap
     drag = null;
     // a tap (no drag) on the ear over a note is a tap on that note: the ear's hit area reaches the high E string
     if (tap) {

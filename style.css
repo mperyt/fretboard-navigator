@@ -2086,6 +2086,12 @@ html.cmp-p.docked .tb-dock > .tb-g {
   right: max(6px, env(safe-area-inset-right));
   padding-right: 2px;
 }
+.bxgo[data-side='l'][data-stack] {
+  left: calc(max(6px, env(safe-area-inset-left)) + 56px);
+}
+.bxgo[data-side='r'][data-stack] {
+  right: calc(max(6px, env(safe-area-inset-right)) + 56px);
+}
 .bxgo[data-side='l'] .gr,
 .bxgo[data-side='r'] .gl {
   display: none;

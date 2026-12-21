@@ -4207,6 +4207,7 @@ test('phone review 1 and 4: the pick bar is readable, and a root to pick is neve
     [343, 550, { rdir: 'both', rstyle: 'free', nps: 0 }, 'en', 'light'],
     [320, 480, { rdir: 'both', rstyle: 'free', nps: 0 }, 'fr', 'dark'],
     [375, 598, { rdir: 'up', rstyle: 'oct' }, 'fr', 'light'],
+    [343, 550, { t: 9, rdir: 'both', rstyle: 'free', nps: 0 }, 'en', 'dark'], // A major, the retest's case
   ]) {
     const ctx = await seeded(
       { view: 'run', t: 0, sc: 'maj', lab: 'n', rbox: false, lang, theme, ...s },
@@ -4223,23 +4224,34 @@ test('phone review 1 and 4: the pick bar is readable, and a root to pick is neve
     assert.ok(c.text.length > 10, 'an instruction');
     assert.ok(contrast(c.fg, c.bg) >= 4.5, `${w}×${h} ${theme}: contrast ${contrast(c.fg, c.bg).toFixed(2)}`);
     assert.equal(await page.isVisible('.legend .pickmsg'), false, 'no second instruction under the neck');
-    // at least one ringed root: in view and the topmost thing under its centre
-    const picks = await page.$$eval('#neck g[data-pick]', gs => gs.map(g => [+g.dataset.s, +g.dataset.f]));
-    let free = 0;
-    for (const [s2, f] of picks) {
-      const r = await hitNote(page, s2, f);
-      if (r && r.inView && r.self) free++;
-    }
-    assert.ok(free >= 1, `${w}×${h}: ${free} of ${picks.length} roots can be tapped`);
-    const pb = await page.locator('#pickbar').boundingBox();
-    assert.ok(pb.y >= 0, 'the pick bar in view');
-    // a tap on that root sets the start and ends pick mode
-    for (const [s2, f] of picks) {
-      const r = await hitNote(page, s2, f);
-      if (!(r && r.inView && r.self)) continue;
-      await page.mouse.click(r.x, r.y);
-      break;
-    }
+    // at least one ringed root whole in view, 6 px or more above the bottom bar, and the topmost thing at its centre
+    // and at four points just inside its ring
+    const whole = await page.evaluate(() => {
+      const d = document.getElementById('tbdock'),
+        bar = d.getClientRects().length ? d.getBoundingClientRect().top : innerHeight,
+        ok = [];
+      for (const g of document.querySelectorAll('#neck g[data-pick]')) {
+        const r = g.querySelector('.pickring').getBoundingClientRect();
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > bar - 6) continue;
+        const cx = r.left + r.width / 2,
+          cy = r.top + r.height / 2,
+          pts = [
+            [cx, cy],
+            [cx, r.top + 3],
+            [cx, r.bottom - 3],
+            [r.left + 3, cy],
+            [r.right - 3, cy],
+          ];
+        if (pts.every(([x, y]) => g.contains(document.elementFromPoint(x, y)))) ok.push([cx, cy, r.bottom, bar]);
+      }
+      return ok;
+    });
+    assert.ok(whole.length >= 1, `${w}×${h}: a whole root ring can be tapped`);
+    const pb = await page.locator('#pickbar').boundingBox(),
+      cancel = await page.locator('#pickcancel').boundingBox();
+    assert.ok(pb.y + pb.height > 0 && cancel.y >= 0, 'the pick bar and Cancel in view');
+    // a finger tap on that root sets the start and ends pick mode
+    await page.touchscreen.tap(whole[0][0], whole[0][1]);
     await page.waitForTimeout(150);
     assert.equal(await page.getAttribute('#pick', 'aria-pressed'), 'false');
     assert.deepEqual(errors, []);
@@ -4423,6 +4435,197 @@ test('touch: a tap on a toolbar control does not leave its tooltip showing; the 
   await page.hover('#boxsw');
   await page.waitForTimeout(100);
   assert.equal(await tipShown(), true, 'hover with a mouse');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// ---------- Stage 02A retest (21 Dec 2026): box handles out of view, and real touch input ----------
+// A finger on the screen through the browser's own touch input (CDP): pressed at the first point, moved through the
+// others, lifted at the last. Chromium turns it into pointer events, a scroll or a tap, as on a phone.
+const finger = async (page, pts, stepMs = 16) => {
+  const c = await page.context().newCDPSession(page);
+  const at = ([x, y]) => [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 }];
+  await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(pts[0]) });
+  for (const p of pts.slice(1)) {
+    await page.waitForTimeout(stepMs);
+    await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(p) });
+  }
+  await page.waitForTimeout(stepMs);
+  await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await c.detach();
+  await page.waitForTimeout(200);
+};
+const line = ([x0, y0], [x1, y1], n = 10) =>
+  Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
+const notesHeard = page => page.evaluate(() => window.__notes.slice());
+const PORTRAIT = { viewport: { width: 390, height: 650 }, hasTouch: true, isMobile: true };
+// Where each box's ear is against the visible neck: 'in', 'cut' (partly out) or 'out'.
+const ears = page =>
+  page.evaluate(() => {
+    const w = document.querySelector('.neckwrap').getBoundingClientRect();
+    return [1, 2].map(n => {
+      const r = document.getElementById('bxe' + n).getBoundingClientRect();
+      return r.right <= w.left || r.left >= w.right ? 'out' : r.left < w.left || r.right > w.right ? 'cut' : 'in';
+    });
+  });
+const jumps = page =>
+  page.evaluate(() =>
+    [1, 2].map(n => {
+      const b = document.getElementById('bxgo' + n);
+      return b.hidden ? '' : b.dataset.side;
+    }),
+  );
+const scrollNeckTo = (page, fret) =>
+  page.evaluate(f => {
+    const w = document.querySelector('.neckwrap'),
+      n = document.getElementById('neck').getBoundingClientRect(),
+      k = n.width / 1240,
+      x = 70 + (f - 0.5) * 52;
+    w.scrollLeft += n.left + x * k - (w.getBoundingClientRect().left + w.clientWidth / 2);
+  }, fret);
+
+test('phone retest 2: a Show box button for each box whose ear is out of view, both at once, after rotation too', async () => {
+  // A major, E 4–7 and A 11–14
+  const ctx = await seeded({ view: 'map', t: 9, sc: 'maj', mbox: true, cg: 2, cgd: 3, lab: 'n' }, PORTRAIT);
+  const { page, errors } = await openPage(ctx);
+  await page.waitForTimeout(250);
+  // the middle of the neck (frets 6–12): both boxes partly in view, both ears out, both buttons
+  await scrollNeckTo(page, 9);
+  await page.waitForTimeout(150);
+  assert.deepEqual(await ears(page), ['out', 'out']);
+  assert.deepEqual(await jumps(page), ['l', 'r'], 'both Show box buttons');
+  // a button never covers a note
+  const covered = await page.evaluate(() =>
+    [1, 2].reduce((k, n) => {
+      const b = document.getElementById('bxgo' + n).getBoundingClientRect();
+      return (
+        k +
+        [...document.querySelectorAll('#neck g[data-s] circle')].filter(c => {
+          const r = c.getBoundingClientRect(),
+            x = r.left + r.width / 2,
+            y = r.top + r.height / 2;
+          return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+        }).length
+      );
+    }, 0),
+  );
+  assert.equal(covered, 0);
+  // a finger on Show box 1: box 1 and its ear in view, the pair unchanged
+  const b1 = await page.locator('#bxgo1').boundingBox();
+  await page.touchscreen.tap(b1.x + b1.width / 2, b1.y + b1.height / 2);
+  await page.waitForTimeout(200);
+  assert.equal((await ears(page))[0], 'in');
+  assert.deepEqual(await jumps(page), ['', 'r']);
+  assert.deepEqual([(await saved(page)).cg, (await saved(page)).cgd], [2, 3]);
+  // ear 1 only partly in view (cut by the left edge): its button shows
+  await page.evaluate(() => {
+    const w = document.querySelector('.neckwrap'),
+      e = document.getElementById('bxe1').getBoundingClientRect(),
+      l = w.getBoundingClientRect().left;
+    w.scrollLeft += e.left + 10 - l;
+  });
+  await page.waitForTimeout(150);
+  assert.equal((await ears(page))[0], 'cut');
+  assert.equal((await jumps(page))[0], 'l', 'a cut ear counts as out of reach');
+  // Show box 2 by touch
+  const b2 = await page.locator('#bxgo2').boundingBox();
+  await page.touchscreen.tap(b2.x + b2.width / 2, b2.y + b2.height / 2);
+  await page.waitForTimeout(200);
+  assert.equal((await ears(page))[1], 'in');
+  // rotation into the state: landscape, pan to the middle by finger, back to portrait
+  await rotate(page, 844, 390);
+  await page.waitForTimeout(300);
+  const w0 = await page.locator('.neckwrap').boundingBox();
+  await finger(page, line([w0.x + w0.width * 0.7, w0.y + 120], [w0.x + w0.width * 0.2, w0.y + 120]));
+  await scrollNeckTo(page, 9);
+  await rotate(page, 390, 650);
+  await page.waitForTimeout(400);
+  const e = await ears(page),
+    j = await jumps(page);
+  [0, 1].forEach(i => assert.equal(!!j[i], e[i] !== 'in', `box ${i + 1}: ear ${e[i]}, button ${j[i] || 'none'}`));
+  assert.ok(j[0] || j[1], 'after rotation, a box out of reach has its button');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone retest 3: real touch: a tap through an ear plays one note, drags and pans play none', async () => {
+  // A minor pentatonic, E 5–8 and D 7–10
+  const ctx = await seeded({ view: 'map', t: 9, sc: 'mpent', mbox: true, cg: 2, cgd: 1, lab: 'n' }, PORTRAIT);
+  const { page, errors } = await openPage(ctx);
+  await page.waitForTimeout(250);
+  const tapAt = async (s, f, wiggle = 0) => {
+    const r = await hitNote(page, s, f);
+    assert.ok(r && r.inView, `string ${s + 1} fret ${f} in view`);
+    const n0 = (await notesHeard(page)).length,
+      b0 = await saved(page);
+    if (wiggle)
+      await finger(page, [
+        [r.x, r.y],
+        [r.x + wiggle / 2, r.y + 1],
+        [r.x + wiggle, r.y - 1],
+        [r.x + wiggle, r.y],
+      ]);
+    else {
+      await page.touchscreen.tap(r.x, r.y);
+      await page.waitForTimeout(200);
+    }
+    const heard = (await notesHeard(page)).slice(n0),
+      b1 = await saved(page);
+    assert.deepEqual(heard, [[64, 59, 55, 50, 45, 40][s] + f], `one note, string ${s + 1} fret ${f} (under ${r.on})`);
+    assert.deepEqual([b1.cg, b1.cgd], [b0.cg, b0.cgd], 'the boxes stay');
+    return r.on;
+  };
+  // high E, fret 5 (under ear 1) and fret 10 (under ear 2)
+  assert.match(await tapAt(0, 5), /bxe1/);
+  assert.match(await tapAt(0, 10), /bxe2/);
+  // a tap with a little finger movement (6 px) is still one tap
+  await tapAt(0, 5, 6);
+  await tapAt(0, 10, 6);
+  // a deliberate drag on ear 2 moves box 2, with no note
+  const n0 = (await notesHeard(page)).length,
+    e2 = await page.locator('#bxe2').boundingBox();
+  await finger(page, line([e2.x + e2.width / 2, e2.y + 8], [e2.x + e2.width / 2 + 110, e2.y + 8], 12));
+  assert.equal((await notesHeard(page)).length, n0, 'no note during a drag');
+  assert.notEqual((await saved(page)).cgd, 1, 'box 2 moved');
+  // a swipe up or down that starts on an ear: no note, no box moves
+  const b = await saved(page),
+    e1 = await page.locator('#bxe1').boundingBox();
+  await finger(page, line([e1.x + e1.width / 2, e1.y + 10], [e1.x + e1.width / 2 + 2, e1.y + 90], 8));
+  assert.equal((await notesHeard(page)).length, n0, 'no note from a vertical swipe on an ear');
+  assert.deepEqual([(await saved(page)).cg, (await saved(page)).cgd], [b.cg, b.cgd], 'the boxes stay');
+  // a sideways pan across the notes: the neck moves, no note
+  const w = await page.locator('.neckwrap').boundingBox(),
+    s0 = await page.evaluate(() => document.querySelector('.neckwrap').scrollLeft),
+    r3 = await hitNote(page, 2, 7);
+  await finger(page, line([r3.x, r3.y], [r3.x - 150, r3.y + 4], 12));
+  assert.notEqual(await page.evaluate(() => document.querySelector('.neckwrap').scrollLeft), s0, 'the neck panned');
+  assert.equal((await notesHeard(page)).length, n0, 'no note from a pan');
+  // a vertical scroll of the page that starts on the neck: no note, no box moves
+  const y0 = await page.evaluate(() => scrollY),
+    r4 = await hitNote(page, 3, 7);
+  await finger(page, line([w.x + w.width / 2, r4.y], [w.x + w.width / 2, r4.y - 160], 12));
+  assert.ok((await page.evaluate(() => scrollY)) > y0, 'the page scrolled');
+  assert.equal((await notesHeard(page)).length, n0, 'no note from a scroll');
+  assert.deepEqual([(await saved(page)).cg, (await saved(page)).cgd], [b.cg, b.cgd]);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone retest 3: real touch: high E fret 14 under the A box ear (A major) plays F♯ once', async () => {
+  const ctx = await seeded({ view: 'map', t: 9, sc: 'maj', mbox: true, cg: 2, cgd: 3, lab: 'n' }, PORTRAIT);
+  const { page, errors } = await openPage(ctx);
+  await page.waitForTimeout(250);
+  const b2 = await page.locator('#bxgo2').boundingBox();
+  await page.touchscreen.tap(b2.x + b2.width / 2, b2.y + b2.height / 2);
+  await page.waitForTimeout(250);
+  const r = await hitNote(page, 0, 14);
+  assert.ok(r && r.inView);
+  assert.match(r.on, /bxe2/, 'fret 14 lies under the A box ear');
+  const n0 = (await notesHeard(page)).length;
+  await page.touchscreen.tap(r.x, r.y);
+  await page.waitForTimeout(200);
+  assert.deepEqual((await notesHeard(page)).slice(n0), [78], 'F♯ on the high E, once');
+  assert.deepEqual([(await saved(page)).cg, (await saved(page)).cgd], [2, 3]);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

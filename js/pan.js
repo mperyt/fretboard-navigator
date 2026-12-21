@@ -214,13 +214,21 @@ function dockTop() {
   return html.classList.contains('docked') && d.getClientRects().length ? d.getBoundingClientRect().top : innerHeight; // fixed: no offsetParent
 }
 function clearDock() {
-  const n = $('neck').getBoundingClientRect(),
-    low = n.top + ((GEO.Y0 + 5 * GEO.SP + 16) / GEO.H) * n.height, // under the low E string's notes
-    over = low - (dockTop() - 4);
-  if (over <= 0) return;
-  const top = Math.min($('pickbar').hidden ? n.top : $('pickbar').getBoundingClientRect().top, n.top);
+  const d = dockTop() - 8, // a clear gap above the bar
+    wr = wrap().getBoundingClientRect(),
+    n = $('neck').getBoundingClientRect();
+  // the root to pick (its whole ring) that needs the least scroll, among those in view across
+  let need = Infinity;
+  for (const g of $('neck').querySelectorAll('g[data-pick]')) {
+    const r = g.getBoundingClientRect();
+    if (r.left < wr.left || r.right > wr.right) continue;
+    need = Math.min(need, r.bottom - d);
+  }
+  if (need === Infinity) need = n.top + ((GEO.Y0 + 5 * GEO.SP + 18) / GEO.H) * n.height - d; // none: the low E string
+  if (need <= 0) return;
+  // the whole ring above the bar comes first; the pick bar above may then go partly out of view
   ourScroll = performance.now() + 300;
-  scrollBy({ top: Math.min(over, Math.max(0, top)), behavior: 'auto' });
+  scrollBy({ top: need, behavior: 'auto' });
 }
 if (typeof ResizeObserver === 'function')
   new ResizeObserver(() => html.style.setProperty('--dockh', $('tbdock').offsetHeight + 'px')).observe($('tbdock'));
@@ -365,7 +373,7 @@ function wideUi(m) {
   W.far = g.over && !!B && !!B.two && !fits(...B.all, g);
   $('follow').hidden = !W.route || !['run', 'one'].includes(v);
   $('rhome').hidden = !W.route || v !== 'run' || rt.picking;
-  W.B = W.far ? B : null;
+  W.B = g.over && B && B.two ? B : null; // two boxes on a neck that scrolls: their ears may be out of view
   edgeUi();
   $('rhome').setAttribute('aria-label', L('rhome'));
   $('rhome').dataset.tip = L('rhome');
@@ -406,19 +414,23 @@ $('rhome').onclick = () => {
 // be framed together), so it takes no room in the toolbar. Updated on every scroll of the neck.
 function edgeUi() {
   const B = W.B,
-    g = B && G(),
-    box = $('bxedge');
+    box = $('bxedge'),
+    wr = wrap().getBoundingClientRect(),
+    side = {};
   for (const n of [1, 2]) {
-    const b = $('bxgo' + n),
-      r = B && (n === 1 ? B.one : B.two);
-    let side = '';
-    if (r) {
-      const mid = g.off + ((r[0] + r[1]) / 2) * g.k;
-      side = mid < g.w.scrollLeft ? 'l' : mid > g.w.scrollLeft + g.cw ? 'r' : '';
+    const ear = $('bxe' + n);
+    let sd = '';
+    // the action shows when its box's ear (the handle that moves it) cannot be reached: not all in view
+    if (B && !ear.hidden && ear.getClientRects().length) {
+      const r = ear.getBoundingClientRect();
+      sd = r.left < wr.left + 2 ? 'l' : r.right > wr.right - 2 ? 'r' : '';
     }
-    b.hidden = !side;
-    b.dataset.side = side;
+    side[n] = sd;
+    $('bxgo' + n).hidden = !sd;
+    $('bxgo' + n).dataset.side = sd;
   }
+  // both on one side: box 2's button moves inwards beside box 1's
+  $('bxgo2').toggleAttribute('data-stack', !!side[1] && side[1] === side[2]);
   if (B) {
     const nr = $('neck').getBoundingClientRect();
     // over the fret numbers, under the low E string's notes: no note is covered
