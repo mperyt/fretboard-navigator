@@ -9,6 +9,8 @@ import { boxSw } from './box.js';
 import { keyList } from './keys.js';
 import { play } from './view-scale.js';
 import { progPlay, idleText } from './prog-play.js';
+import { markStrip } from './view-prog.js';
+import { draw } from './app.js';
 export // The toolbar's Play button: play_arrow, or stop while something plays in this view.
 function syncPlay() {
   const b = $('play'),
@@ -92,4 +94,9 @@ $('loop').onclick = () => {
   save();
   if (!rt.P) $('pstat').textContent = idleText();
   toolbar(boxSw());
+  // what follows the last chord (the strip's next chord, the neck's dashed rings) depends on the loop
+  if (st.view === 'prog') {
+    markStrip();
+    draw();
+  }
 };

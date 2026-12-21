@@ -244,10 +244,12 @@ export function drawNeck(st) {
     if (rt.PROG && rt.PROG.events.length) {
       const E = rt.PROG.events,
         i = rt.P ? rt.P.idx : Math.min(rt.progSel, E.length - 1),
-        ni = rt.P && i < 0 ? rt.P.first : (i + 1) % E.length; // during the count-in: the chord Play starts on
+        // during the count-in: the chord Play starts on; after the last chord: the first with loop, else none
+        ni = rt.P && i < 0 ? rt.P.first : i + 1 < E.length ? i + 1 : st.ploop ? 0 : -1;
       if (i >= 0) ch = E[i].c;
       // the next chord: during the count-in, then during the whole chord (st.pnext) or on its last beat only
-      if ((rt.P && rt.P.idx < 0) || (i >= 0 && E.length > 1 && (st.pnext || (rt.P && rt.P.last)))) nx = E[ni].c;
+      if (ni >= 0 && ((rt.P && rt.P.idx < 0) || (i >= 0 && E.length > 1 && (st.pnext || (rt.P && rt.P.last)))))
+        nx = E[ni].c;
       // where each chord is played: its voicing, or every chord tone (inside the box when it is on)
       const V = progVoicings(E, st, BX),
         at = (c, v) => v || (BX ? tonesInBox(c, BX) : tonesIn(c, 0, FMAX)),
@@ -260,7 +262,7 @@ export function drawNeck(st) {
         // how the guide tones move to the next chord: a line from each to where it goes, whether or not the next
         // chord is shown. With every chord tone shown, to the same or an adjacent string; with the box on, the
         // target may be one fret outside the box.
-        if (E.length > 1 && i >= 0) {
+        if (E.length > 1 && i >= 0 && ni >= 0) {
           const gn = E[ni].c,
             to = V[ni] || (BX ? tonesInBox(gn, BX, 1) : tonesIn(gn, 0, FMAX));
           guideMoves(ch, gn, cp, to, !V[i]).forEach(

@@ -77,7 +77,13 @@
 </header>
 
 <div class="strip" id="stripwrap" style="display:none">
-  <div class="striphead"><span id="pstat" class="mute"></span><div class="row"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
+  <div class="prac" id="prac" hidden>
+    <div class="ppname"><b id="ppname"></b><span id="pppos"></span></div>
+    <div class="ppscroll" id="ppscroll"><div class="pprow" id="pprow" role="group" data-i-aria="pp_strip"></div></div>
+    <button type="button" class="tb-btn tb-tog" id="ppfollow" aria-pressed="true" data-i-aria="pp_follow"><span data-ic="my_location"></span></button>
+    <button type="button" class="tb-btn tb-lab" id="ppedit" data-i-aria="pp_edit"><span data-ic="edit"></span><span class="tb-t" data-i="pp_edit">Edit chart</span></button>
+  </div>
+  <div class="striphead"><span id="pstat" class="mute"></span><div class="row"><button type="button" class="tb-btn tb-lab" id="ppback" data-i-aria="pp_back"><span data-ic="chevron_left"></span><span class="tb-t" data-i="pp_back">Back to practice</span></button><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
   <div class="spanel" id="psavebox" role="group" aria-labelledby="psavelab" hidden>
     <span class="splab" id="psavelab" data-i="saveas">Save chord chart, key and tempo as</span>
     <div class="row"><input type="text" id="pname" class="txt" data-i-ph="ph_preset" data-i-aria="aria_pname"><button type="button" class="btn" id="psave"><span data-ic="save"></span><span data-i="save">Save</span></button><button type="button" class="btn" id="pcancel" data-i="cancel">Cancel</button></div>

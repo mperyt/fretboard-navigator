@@ -26,7 +26,9 @@ import {
   chooseStart,
   fillChart,
   savePreset,
+  editChart,
 } from './support.mjs';
+import { ACCEPT_CHART, ACCEPT_STATE } from './fixtures.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TYPES = {
@@ -1749,6 +1751,7 @@ test('an older saved state with typed chord charts loads as chips', async () => 
     }
   });
   const { page, errors } = await openPage(ctx);
+  await editChart(page); // an older state opens in Practice
   const rns = () => page.$$eval('#bars .card .cn', b => b.map(x => x.textContent).join(' '));
   assert.equal(await rns(), 'I vi IV V7');
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1') || '{}'));
@@ -3238,6 +3241,220 @@ test('two boxes: at 400 px the toolbar does not overflow and ◀, both boxes and
   assert.equal(r.over, false);
   assert.ok(Math.max(...r.ys) - Math.min(...r.ys) < 20, JSON.stringify(r.ys));
   assert.equal(await page.innerText('#cgp1 .cgs'), 'E 5–8');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// ---------- Progression: Practice and Edit chart ----------
+// A context whose saved state is `s` on the first load only (a reload keeps what the page saved).
+const seeded = async s => {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(s => {
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('fretnav.v1', JSON.stringify(s));
+    }
+  }, s);
+  return ctx;
+};
+const acceptState = extra =>
+  Object.assign({}, ACCEPT_STATE, { chips: M.chartChips(ACCEPT_CHART, 4, 9, 'min'), pview: 'practice' }, extra);
+const pcOn = page => page.$$eval('#pprow .pc.on', c => c.map(x => +x.dataset.k));
+const pcNext = page => page.$$eval('#pprow .pc.nx', c => c.map(x => +x.dataset.k));
+const clicks = page => page.evaluate(() => window.__osc.filter(x => x.type === 'square').map(x => x.t));
+const pos = (page, re) =>
+  page.waitForFunction(r => new RegExp(r).test(document.getElementById('pppos').textContent), re.source, {
+    timeout: 15000,
+  });
+
+test('Progression opens in Practice: name, one row of chords, Edit chart; switching keeps the chord, plays nothing', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const { page, errors } = await openPage(ctx);
+  await goView(page, 'prog', { practice: true });
+  assert.ok(await page.isVisible('#prac'));
+  for (const id of ['#bars', '#preset', '#pchartbtn', '#chipedit']) assert.ok(await page.isHidden(id), id);
+  assert.equal(await page.innerText('#ppname'), 'Christmas Canon (A major)');
+  assert.equal(await page.innerText('#pppos'), '8 bars, 4/4');
+  assert.equal(await page.locator('#pprow .pc').count(), 8);
+  assert.ok(await page.isHidden('#ppfollow'), 'Follow current chord shows while playing only');
+  const h = await page.evaluate(() => document.getElementById('prac').getBoundingClientRect().height);
+  assert.ok(h >= 52 && h <= 64, `the Practice row is 52 to 64 px tall, got ${h}`);
+  // a tap selects (and sounds) the chord, nothing plays
+  await page.click('#pprow .pc[data-k="1"]');
+  assert.deepEqual(await pcOn(page), [1]);
+  assert.deepEqual(await pcNext(page), [2]);
+  assert.equal(await page.getAttribute('#pprow .pc[data-k="1"]', 'aria-pressed'), 'true');
+  assert.match(await page.innerText('#pppos'), /from bar 2, beat 1/);
+  assert.match(
+    await page.getAttribute('#pprow .pc[data-k="1"]', 'aria-label'),
+    /^Chord 2 of 8: V, E, 4 beats, bar 2\./,
+  );
+  // Edit chart: the full editor, the same chord selected, focus on Back to practice, still nothing playing
+  await page.click('#ppedit');
+  assert.ok(await page.isHidden('#prac'));
+  assert.ok(await page.isVisible('#bars'));
+  assert.equal(await page.getAttribute('#bars .card[data-ci="1"]', 'aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'ppback');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play');
+  assert.equal((await clicks(page)).length, 0, 'switching never starts playback');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).pview), 'edit');
+  await page.reload();
+  assert.ok(await page.isVisible('#bars'), 'the choice is remembered');
+  await page.click('#ppback');
+  assert.ok(await page.isVisible('#prac'));
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'ppedit');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).pview), 'practice');
+  await pickLang(page, 'fr');
+  assert.equal(await page.innerText('#ppedit'), 'Modifier la grille');
+  assert.equal(await page.innerText('#pppos'), '8 mesures, 4/4');
+  await page.click('#ppedit');
+  assert.equal(await page.innerText('#ppback'), 'Retour à la pratique');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('an empty chart opens in Edit chart; a chart typed as text with an error keeps it and waits', async () => {
+  const ctx = await seeded({ view: 'prog', chips: [], pview: 'practice' });
+  const { page, errors } = await openPage(ctx);
+  assert.ok(await page.isVisible('#bars'));
+  assert.ok(await page.isHidden('#prac'));
+  assert.ok(await page.isDisabled('#ppback'));
+  await page.click('#chipadd');
+  assert.ok(await page.isVisible('#chipedit'), 'the first chord opens in the editor, which stays');
+  assert.ok(await page.isEnabled('#ppback'));
+  // an invalid draft is neither committed nor dropped
+  await fillChart(page, 'A | Hm');
+  await page.click('#ppback');
+  assert.ok(await page.isVisible('#bars'));
+  assert.equal(await page.inputValue('#chart'), 'A | Hm');
+  assert.match(await page.innerText('#perr'), /has an error.*Hm/s);
+  await fillChart(page, 'A | E7 |');
+  await page.click('#ppback');
+  assert.ok(await page.isVisible('#prac'));
+  assert.equal(await page.locator('#pprow .pc').count(), 2);
+  assert.match(await page.innerText('#pprow .pc[data-k="1"]'), /2\s+V7\s+E7\s*1 beat/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('the acceptance chart in Practice: cells, the cursor at bar 8 beat 2, switching while playing keeps the beat', async () => {
+  const ctx = await seeded(acceptState({ pbpm: 200 }));
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await page.locator('#pprow .pc').count(), 16);
+  const txt = k => page.innerText(`#pprow .pc[data-k="${k}"]`).then(s => s.replace(/\s+/g, ''));
+  assert.equal(await txt(2), '3i7Am78beats');
+  assert.equal(await txt(13), '14.3V7E72beats');
+  assert.equal(await txt(14), '15i7Am76beats');
+  assert.equal(await txt(15), '16.3♭ii°7B♭°72beats');
+  assert.equal(
+    await page.getAttribute('#pprow .pc[data-k="6"]', 'aria-label'),
+    'Chord 7 of 16: VImaj7, Fmaj7, 4 beats, bar 8. Notes F A C E',
+  );
+  assert.match(await page.getAttribute('#pprow .pc[data-k="2"]', 'aria-label'), /bars 3 to 4/);
+  await page.click('#pprow .pc[data-k="6"]');
+  await page.click('#play');
+  await pos(page, /^Bar 8 of 16, beat 2$/);
+  assert.deepEqual(await pcOn(page), [6]);
+  assert.deepEqual(await pcNext(page), [7]);
+  assert.ok(await page.isVisible('#ppfollow'));
+  // to the editor and back while playing: the same playback goes on
+  await page.click('#ppedit');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await page.click('#ppback');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await pos(page, /^Bar 9 of 16/);
+  assert.deepEqual(await pcOn(page), [7]);
+  await page.click('#play');
+  const c = await clicks(page);
+  assert.ok(c.length >= 5);
+  for (let i = 1; i < c.length; i++)
+    assert.ok(Math.abs(c[i] - c[i - 1] - 0.3) < 0.001, `beats stay 300 ms apart across the switches (${i})`);
+  assert.deepEqual(await pcOn(page), [7], 'Stop selects the chord that was playing');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Practice at the end of the chart: no next chord without loop; with loop the first comes back', async () => {
+  const ctx = await seeded(acceptState({ pbpm: 200, ploop: false }));
+  const { page, errors } = await openPage(ctx);
+  await page.click('#pprow .pc[data-k="15"]');
+  assert.deepEqual(await pcNext(page), [], 'the last chord, no loop: nothing follows');
+  const dashed = () => page.locator('#neck circle[r="17.5"][stroke-dasharray]').count();
+  assert.equal(await dashed(), 0, 'and no dashed rings on the neck');
+  await page.click('#play');
+  await page.waitForFunction(() => document.getElementById('play').getAttribute('aria-label') === 'Play', null, {
+    timeout: 5000,
+  });
+  assert.deepEqual(await pcOn(page), [15], 'the chart ended: the selection stays where Play started');
+  await page.click('#loop');
+  assert.deepEqual(await pcNext(page), [0]);
+  assert.ok((await dashed()) > 0, 'with loop the first chord shows as the next one on the neck too');
+  await page.click('#play');
+  await pos(page, /^Bar 1 of 16/);
+  assert.deepEqual(await pcOn(page), [0]);
+  assert.deepEqual(await pcNext(page), [1]);
+  await page.click('#play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Practice strip: 32 bars in one row; arrow keys select; scrolling by hand stops following until asked', async () => {
+  const chips = M.chartChips(Array(8).fill('C | G | Am | F').join(' | '), 4, 0, 'maj');
+  const ctx = await seeded({ view: 'prog', t: 0, sc: 'maj', bpb: 4, pbpm: 220, pcount: false, chips, psel: null });
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await page.innerText('#ppname'), 'Chord chart');
+  assert.equal(await page.innerText('#pppos'), '32 bars, 4/4');
+  const h = await page.evaluate(() => document.getElementById('prac').getBoundingClientRect().height);
+  assert.ok(h <= 64, `32 bars keep the row at most 64 px tall, got ${h}`);
+  const sl = () => page.evaluate(() => document.getElementById('ppscroll').scrollLeft);
+  await page.focus('#pprow .pc[data-k="0"]');
+  await page.keyboard.press('ArrowRight');
+  assert.deepEqual(await pcOn(page), [1]);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.k), '1');
+  await page.keyboard.press('End');
+  assert.deepEqual(await pcOn(page), [31]);
+  await page.waitForFunction(() => document.getElementById('ppscroll').scrollLeft > 0);
+  await page.keyboard.press('Home');
+  assert.deepEqual(await pcOn(page), [0]);
+  await page.waitForFunction(() => document.getElementById('ppscroll').scrollLeft < 1);
+  assert.equal(await page.evaluate(() => window.scrollY), 0, 'only the strip scrolls');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Play', 'arrow keys never start playback');
+  // playing: following, until the strip is scrolled by hand
+  await page.click('#play');
+  assert.equal(await page.getAttribute('#ppfollow', 'aria-pressed'), 'true');
+  await page.dispatchEvent('#ppscroll', 'wheel', { deltaX: 200 });
+  assert.equal(await page.getAttribute('#ppfollow', 'aria-pressed'), 'false');
+  await page.evaluate(() => (document.getElementById('ppscroll').scrollLeft = 5000));
+  const away = await sl();
+  await pos(page, /^Bar 3 of 32/);
+  assert.equal(await sl(), away, 'not following: the strip stays where it was scrolled');
+  await page.click('#ppfollow');
+  assert.equal(await page.getAttribute('#ppfollow', 'aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'ppfollow', 'focus stays where it was');
+  await page.waitForFunction(v => document.getElementById('ppscroll').scrollLeft < v, away);
+  await page.click('#play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Practice at 400 px: the strip scrolls inside the page, nothing overflows', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 400, height: 860 } });
+  const { page, errors } = await openPage(ctx);
+  await goView(page, 'prog', { practice: true });
+  const m = await page.evaluate(() => {
+    const sc = document.getElementById('ppscroll'),
+      r = id => document.getElementById(id).getBoundingClientRect();
+    return {
+      page: document.documentElement.scrollWidth,
+      strip: sc.scrollWidth > sc.clientWidth,
+      edit: r('ppedit').right,
+      cell: document.querySelector('#pprow .pc').getBoundingClientRect().height,
+    };
+  });
+  assert.ok(m.page <= 400, `page width ${m.page}`);
+  assert.ok(m.strip, 'the chords scroll sideways');
+  assert.ok(m.edit <= 400);
+  assert.ok(m.cell >= 44, 'touch targets at least 44 px');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

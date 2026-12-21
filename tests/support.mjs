@@ -62,10 +62,16 @@ export const choose = async (page, id, v) => {
   await page.click(`#${id} .pk-btn`);
   await page.click(`#${id} [role=option][data-v="${v}"]`);
 };
-// Opens a view: its tab, or on a narrow window the View field.
-export const goView = async (page, v) => {
+// Opens a view: its tab, or on a narrow window the View field. Progression opens in Practice with a playable chart;
+// most tests use the chips and their editor, so goView goes on to Edit chart (practice: true stays in Practice).
+export const goView = async (page, v, { practice = false } = {}) => {
   if (await page.isVisible('#view')) await page.click(`#view [role=tab][data-v=${v}]`);
   else await choose(page, 'viewpick', v);
+  if (v === 'prog' && !practice) await editChart(page);
+};
+// Progression: from Practice to Edit chart (nothing to do when the editor shows already).
+export const editChart = async page => {
+  if (await page.isVisible('#ppedit')) await page.click('#ppedit');
 };
 export const pickScale = (page, v) => choose(page, 'scale', v);
 export const pickTonic = (page, v) => choose(page, 'tonic', v);

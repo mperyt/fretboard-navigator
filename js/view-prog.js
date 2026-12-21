@@ -26,8 +26,9 @@ import { st, save, rt } from './state.js';
 import { L, errText } from './i18n.js';
 import { progStop, idleText, soundChip } from './prog-play.js';
 import { set, ui, draw } from './app.js';
+import { practiceUi, markPractice } from './prog-practice.js';
 // "1 beat", "2 beats" (FR « 1 temps », « 2 temps »).
-const beatsText = b => L(b === 1 ? 'beats_1' : 'beats_n', { n: +b.toFixed(2) });
+export const beatsText = b => L(b === 1 ? 'beats_1' : 'beats_n', { n: +b.toFixed(2) });
 // Progression strip: the chart as text and the Save as… form, shown under the strip's head (not saved)
 let chartOpen = false,
   saveOpen = false,
@@ -137,6 +138,28 @@ export function markStrip() {
   });
   // no editing while the progression plays
   document.querySelectorAll('#bars .ced').forEach(b => (b.disabled = !!rt.P));
+  markPractice();
+}
+// Selecting a chord, from a chip or from the Practice strip: the neck shows it, the status line says where Play
+// starts, and with sound it plays once as the backing does. Not while the progression plays (it changes nothing
+// then), and it never opens the editor (selecting another chord closes it). Playback starts on a chord's first beat
+// (progFrom): there is no seeking inside a chord.
+export function selectChord(i, sound) {
+  if (rt.P || !rt.PROG || !rt.PROG.events[i]) return;
+  if (sound) soundChip(rt.PROG.events[i]);
+  if (i === rt.progSel) return;
+  rt.edit = -1;
+  rt.progSel = i;
+  renderStrip();
+  draw();
+  $('pstat').textContent = idleText();
+}
+// The chart typed as text when it does not read (its error, else ''): it is not lost, and Back to practice waits.
+export function chartDraft() {
+  const v = $('chart').value;
+  if (!chartOpen || chartKey(v) === chartKey(chartRead)) return '';
+  const p = parseChart(v, st.bpb);
+  return p.err ? errText(p) : '';
 }
 // The strip's head (beats per bar, Edit as text, presets, transpose), the chips, and the chord display chips.
 export function progUi() {
@@ -182,6 +205,7 @@ export function progUi() {
   });
   $('stripwrap').style.display = st.view === 'prog' ? '' : 'none';
   renderStrip();
+  practiceUi();
   // Progression: how the chords show on the neck. These change the drawing only, so playback goes on (look()).
   menu($('pvoice'), {
     items: ['all', 'caged', 'triad'].map(v => [v, L('pv_' + v)]),
@@ -302,16 +326,11 @@ $('bars').addEventListener('click', e => {
   const c = e.target.closest('.card');
   if (!c || rt.P) return;
   const i = +c.dataset.ci;
-  // the chord sounds (once for a double click, which opens the editor)
-  if (e.detail < 2 && rt.PROG && rt.PROG.events[i]) soundChip(rt.PROG.events[i]);
-  if (i === rt.progSel) return;
-  // another chord: the editor, if open, closes (editing is a separate step)
-  rt.edit = -1;
-  rt.progSel = i;
-  renderStrip();
-  draw();
-  $('pstat').textContent = idleText(); // where Play starts
-  focusChip(i, '.card');
+  // the chord sounds (once for a double click, which opens the editor); another chord: the editor, if open, closes
+  // (editing is a separate step)
+  const was = rt.progSel;
+  selectChord(i, e.detail < 2);
+  if (i !== was) focusChip(i, '.card');
 });
 $('bars').addEventListener('dblclick', e => {
   const c = e.target.closest('.card');
