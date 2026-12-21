@@ -3969,11 +3969,31 @@ test('phone, Neck map: the box is centred, a pan survives relabelling and rotati
   });
   await page.reload();
   await page.waitForTimeout(200);
-  assert.ok(await page.isVisible('#bxgo1'));
-  assert.ok(await page.isVisible('#bxgo2'));
   near(await midFret(page), 6, 0.3, 'box 1 (E 5–8) shown');
+  // the two boxes take one row of the toolbar, under Box, Chords and the direction, and nothing in it is cut
+  const tb = await page.evaluate(() => {
+    const top = id => Math.round(document.getElementById(id).getBoundingClientRect().top);
+    const cut = [...document.querySelectorAll('#cgpair b, #cgpair .mk-mval')].filter(
+      e => e.scrollWidth > e.clientWidth,
+    );
+    return { box: top('boxsw'), chords: top('chordsel'), prev: top('cgprev'), next: top('cgnext'), cut: cut.length };
+  });
+  assert.equal(tb.chords, tb.box, 'Chords beside Box');
+  assert.ok(tb.prev > tb.box && tb.prev === tb.next, 'the boxes on the next row');
+  assert.equal(tb.cut, 0, 'box labels whole');
+  // Show box 2 at the right edge of the neck (box 1 is in view: no button for it)
+  assert.equal(await page.isVisible('#bxgo1'), false);
+  assert.ok(await page.isVisible('#bxgo2'));
+  assert.equal(await page.getAttribute('#bxgo2', 'data-side'), 'r');
+  const nk = await page.locator('.neckwrap').boundingBox(),
+    gb = await page.locator('#bxgo2').boundingBox();
+  assert.ok(gb.y > nk.y && gb.y + gb.height < nk.y + nk.height, 'on the neck');
+  assert.ok(gb.x + gb.width > nk.x + nk.width - 20, 'at its right edge');
   await page.click('#bxgo2');
   near(await midFret(page), 13, 0.3, 'Show box 2: A 12–15');
+  await page.waitForTimeout(100);
+  assert.equal(await page.isVisible('#bxgo2'), false);
+  assert.equal(await page.getAttribute('#bxgo1', 'data-side'), 'l');
   await page.click('#bxgo1');
   near(await midFret(page), 6, 0.3, 'Show box 1');
   assert.deepEqual([(await saved(page)).cg, (await saved(page)).cgd], [2, 3], 'the pair is unchanged');

@@ -287,7 +287,7 @@ export function followStart() {
 // The toolbar buttons that only make sense when the neck does not fit: Follow and Back to start (a route wider than
 // the window), Show box 1 and Show box 2 (two boxes that cannot be framed together); toolbar() hides them with the
 // rest (data-wide, data-far), from what was measured here.
-const W = { route: false, far: false };
+const W = { route: false, far: false, B: null };
 export const wideNow = k => W[k];
 function wideUi(m) {
   const g = G(),
@@ -298,7 +298,8 @@ function wideUi(m) {
   W.far = g.over && !!B && !!B.two && !fits(...B.all, g);
   $('follow').hidden = !W.route || !['run', 'one'].includes(v);
   $('rhome').hidden = !W.route || v !== 'run' || rt.picking;
-  ['bxgo1', 'bxgo2'].forEach(id => ($(id).hidden = !W.far || !$('cgnav').offsetParent));
+  W.B = W.far ? B : null;
+  edgeUi();
   $('rhome').setAttribute('aria-label', L('rhome'));
   $('rhome').dataset.tip = L('rhome');
   [1, 2].forEach(n => {
@@ -334,10 +335,47 @@ $('rhome').onclick = () => {
   frameRun(model(st));
   followUi();
 };
+// Show box 1 / 2: a button at the edge of the neck, on the side where that box lies out of view (two boxes that cannot
+// be framed together), so it takes no room in the toolbar. Updated on every scroll of the neck.
+function edgeUi() {
+  const B = W.B,
+    g = B && G(),
+    box = $('bxedge');
+  for (const n of [1, 2]) {
+    const b = $('bxgo' + n),
+      r = B && (n === 1 ? B.one : B.two);
+    let side = '';
+    if (r) {
+      const mid = g.off + ((r[0] + r[1]) / 2) * g.k;
+      side = mid < g.w.scrollLeft ? 'l' : mid > g.w.scrollLeft + g.cw ? 'r' : '';
+    }
+    b.hidden = !side;
+    b.dataset.side = side;
+  }
+  if (B) {
+    const nr = $('neck').getBoundingClientRect();
+    box.style.setProperty('--y', Math.round(nr.top - box.getBoundingClientRect().top + nr.height / 2 - 22) + 'px');
+  }
+}
+{
+  let raf = 0;
+  wrap().addEventListener(
+    'scroll',
+    () => {
+      if (W.B && !raf)
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          edgeUi();
+        });
+    },
+    { passive: true },
+  );
+}
 for (const n of [1, 2])
   $('bxgo' + n).onclick = () => {
     const B = boxes(model(st));
     if (B) frame(...(n === 1 || !B.two ? B.one : B.two));
+    edgeUi();
   };
 // Pick mode on a phone: a bar above the neck says what to do, with Cancel (the legend under the neck is out of sight).
 function pickBar() {

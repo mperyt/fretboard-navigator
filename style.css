@@ -588,18 +588,45 @@ input[type='range'] {
     flex-basis: 100%;
     justify-content: space-between;
   }
-  .cgpair {
-    gap: 2px;
+  .tb-cg.two .cgpair {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 4px;
   }
   .cgbox {
     gap: 0;
     padding-left: 4px;
   }
-  .tb-btn.cgx {
-    width: 28px;
+  .tb-cg.two .cgbox {
+    flex: 1 1 auto;
+    min-width: 0;
   }
-  .cgbox .mk-mbtn {
-    padding: 0 0 0 8px;
+  .cgbox > b,
+  .cgbox > .mk-menu {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cgbox > b {
+    padding-left: 4px;
+  }
+  .cgtab,
+  .cgbox .tb-btn.cgx {
+    flex: none;
+  }
+  .tb-cg.two > .tb-btn {
+    min-width: 36px;
+    padding: 0;
+  }
+  .cgbox .tb-btn.cgx {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+  }
+  .cgbox .mk-mbtn.mk-chipbtn {
+    gap: 0;
+    padding: 0 0 0 6px;
   }
   .tb-tempo input[type='range'] {
     width: 80px;
@@ -2025,8 +2052,54 @@ html.cmp-p.docked .tb-dock > .tb-g {
   outline: 2px dashed var(--mute);
   outline-offset: -4px;
 }
+/* Show box 1 / 2: at the edge of the neck, on the side where that box is out of view */
+.bxedge {
+  position: relative;
+  z-index: 6;
+  height: 0;
+}
+.bxgo {
+  position: absolute;
+  top: var(--y, 80px);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  font: inherit;
+  cursor: pointer;
+}
+.bxgo[hidden] {
+  display: none;
+}
+.bxgo[data-side='l'] {
+  left: max(6px, env(safe-area-inset-left));
+  padding-left: 2px;
+}
+.bxgo[data-side='r'] {
+  right: max(6px, env(safe-area-inset-right));
+  padding-right: 2px;
+}
+.bxgo[data-side='l'] .gr,
+.bxgo[data-side='r'] .gl {
+  display: none;
+}
+.bxgo .gl,
+.bxgo .gr {
+  display: inline-flex;
+}
 .bxgo b {
   font-size: 15px;
+}
+/* phone portrait: the two boxes' row goes last, under Box, Chords and the direction, and shares the width */
+html.cmp-p .tb-cg.two {
+  order: 1;
 }
 /* pick mode on a phone: what to do, and Cancel */
 .pickbar {
@@ -2045,10 +2118,6 @@ html.cmp-p.docked .tb-dock > .tb-g {
 }
 .pickbar[hidden] {
   display: none;
-}
-.tb-btn.tb-lab.bxgo {
-  width: auto;
-  padding: 0 10px 0 8px;
 }
 /* narrow phones: a caption or value wraps rather than being cut */
 .hd.cmpnav .fields .pk-cap,
