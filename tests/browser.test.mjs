@@ -4108,15 +4108,21 @@ test('phone landscape: all six strings and the fret numbers on the first screen;
   for (const [w, h] of [
     [667, 375],
     [844, 390],
+    [852, 283], // an iPhone 16 in Safari with its address bar and tabs (Maciej, 21 Dec 2026): the header scrolls away
   ])
     for (const view of ['map', 'one', 'run']) {
-      const ctx = await seeded({ view, mbox: true, rbox: true }, { viewport: { width: w, height: h }, hasTouch: true });
+      // two boxes and Chords: the toolbar on two rows
+      const ctx = await seeded(
+        { view, mbox: true, rbox: true, cg: 1, cgd: 3 },
+        { viewport: { width: w, height: h }, hasTouch: true },
+      );
       const { page, errors } = await openPage(ctx);
       const r = await page.locator('#neck').boundingBox();
       assert.ok(r.y + r.height <= h + 1, `${w}×${h} ${view}: the neck ends at ${r.y + r.height}`);
       assert.ok(await page.isVisible('#play'), `${w}×${h} ${view}: Play on the first screen`);
       const p = await page.locator('#play').boundingBox();
-      assert.ok(p.y + p.height <= h, `${w}×${h} ${view}: Play in view`);
+      assert.ok(p.y >= 0 && p.y + p.height <= h, `${w}×${h} ${view}: Play in view`);
+      assert.ok(r.y >= 0, `${w}×${h} ${view}: the top string in view`);
       assert.deepEqual(errors, []);
       await ctx.close();
     }

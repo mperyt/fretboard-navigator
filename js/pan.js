@@ -61,24 +61,34 @@ function G() {
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The neck's drawn width (CSS --neckw): a phone 1100 px (a fret about 46 px, so the notes stay readable); short
-// landscape as wide as the height left under the toolbar allows, 760 to 1000 px, so all six strings and the fret
-// numbers show on the first screen; else the stylesheet's 900 px minimum. Measured again only when the width changes
-// (not when the browser's bars come and go as the page scrolls).
+// landscape as wide as the height under the toolbar allows (the toolbar counted as two rows at least), 640 to 1000
+// px, so all six strings and the fret numbers show with the toolbar; else the stylesheet's 900 px minimum. In short
+// landscape the header may then sit above the window: the page is scrolled to the toolbar (fitLand), the header a
+// short scroll up (Safari on an iPhone leaves about 280 px with its bars and tabs). Measured again only when the
+// width changes (not when the browser's bars come and go as the page scrolls).
 let sizedW = -1;
 function sizeNeck() {
   const w = wrap(),
     cw = html.clientWidth;
-  if (cw === sizedW) return;
+  if (cw === sizedW) return false;
   sizedW = cw;
   let px = 0;
   if (LAY === 'p') px = 1100;
   else if (LAY === 'l') {
-    const f = $('fields'),
-      top = w.getBoundingClientRect().top + scrollY - (f.classList.contains('open') ? f.offsetHeight + 6 : 0),
-      avail = innerHeight - top - 4;
-    px = Math.round(Math.max(760, Math.min(1000, (avail * GEO.W) / GEO.H)));
+    const tb = $('tbar').getBoundingClientRect(),
+      under = Math.max(w.getBoundingClientRect().top - tb.top, 112) + 6,
+      avail = innerHeight - under;
+    px = Math.round(Math.max(640, Math.min(1000, (avail * GEO.W) / GEO.H)));
   }
   w.style.setProperty('--neckw', px ? px + 'px' : '');
+  return true;
+}
+// Short landscape: when the neck would end below the window, scroll the page so the toolbar is at its top.
+function fitLand() {
+  if (LAY !== 'l') return;
+  const n = $('neck').getBoundingClientRect();
+  if (n.bottom <= innerHeight) return;
+  scrollTo({ top: Math.max(0, $('tbar').getBoundingClientRect().top + scrollY - 4), behavior: 'auto' });
 }
 
 // Where each view's neck is: the SVG x at the middle of the visible part, and the policy key it was set for.
@@ -178,7 +188,7 @@ function framePick() {
 
 // After every ui(): the neck's size, then where it is (see plan), then the buttons that depend on it.
 export function anchor() {
-  sizeNeck();
+  if (sizeNeck()) fitLand();
   const v = st.view,
     m = model(st),
     p = plan(m),
@@ -198,9 +208,8 @@ export function anchor() {
 }
 // Rotation or a new window size: the layout, the neck's width, and each view's region kept.
 function resized() {
-  const was = LAY;
   layout();
-  sizeNeck();
+  if (sizeNeck()) fitLand();
   const g = G(),
     v = st.view;
   // the same middle as before (an end of the neck stays at its end); a view never placed yet gets its policy
