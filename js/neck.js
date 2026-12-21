@@ -28,6 +28,7 @@ import { st as app, rt } from './state.js';
 import { L, strLab } from './i18n.js';
 import { boxOn } from './box.js';
 import { set, draw } from './app.js';
+import { GEO, noteX, boxL, boxR } from './pan.js';
 export const COL = { root: ['#e5484d', '#ffffff'], core: ['#f5b83d', '#3a2600'], add: ['#4f8ff7', '#ffffff'] };
 export const LUP = '#ff6b4a',
   LDN = '#5ec8ff',
@@ -90,11 +91,8 @@ export function dotCol(m, pc, ref) {
 }
 export function drawNeck(st) {
   const m = model(st),
-    NUT = 70,
-    FW = 52,
-    Y0 = 30,
-    SP = 30;
-  const fx = f => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FW),
+    { NUT, FW, Y0, SP } = GEO; // one transform for the notes, lines, rings, boxes, ears and scrolling (js/pan.js)
+  const fx = noteX,
     sy = s => Y0 + s * SP;
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#241510"/>`;
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
@@ -126,8 +124,8 @@ export function drawNeck(st) {
     const B = B0.map(b => b && b.slice());
     const hasB = B.map((b, s) => s).filter(s => B[s]);
     if (hasB.length) for (let s = hasB[0] + 1; s < hasB[hasB.length - 1]; s++) if (!B[s]) B[s] = B[s - 1].slice();
-    const xl = s => (B[s][0] === 0 ? NUT - 46 : NUT + (B[s][0] - 1) * FW),
-      xr = s => NUT + B[s][1] * FW,
+    const xl = s => boxL(B[s][0]),
+      xr = s => boxR(B[s][1]),
       top = s => sy(s) - SP / 2,
       ss = [0, 1, 2, 3, 4, 5].filter(s => B[s]),
       pts = [];

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Neckster – guitar fretboard trainer: scales, diagonal runs, CAGED shapes</title>
 <meta name="description" content="Practise scales, diagonal runs, CAGED box shapes and chord progressions on the guitar neck. English and French. Free, installable, works offline.">
 <meta name="theme-color" content="#3a2217">
@@ -58,6 +58,7 @@
     <h1 data-i="title">Neckster</h1>
     <div class="tabs" id="view" role="tablist"></div>
     <div id="viewpick"></div>
+    <div class="sums" id="sums"><button type="button" class="pk-btn sum" id="keysum" aria-expanded="false" aria-controls="fields"></button><button type="button" class="pk-btn sum" id="labsum" aria-expanded="false" aria-controls="fields"></button></div>
     <div class="fields" id="fields">
       <div id="tonic"></div>
       <div id="scale"></div>
@@ -119,10 +120,13 @@
       <span class="cgname" id="cglab"><b id="cgname">E shape (pattern 1)</b><span id="cgfrets">Frets 7 to 10</span><b id="cgshort">E 7–10</b></span>
       <span class="cgpair" id="cgpair" hidden><span class="cgbox" id="cgb1"><span class="cgtab">1</span><b id="cgp1"></b><button type="button" class="tb-btn cgx" id="cgx1"><span data-ic="close"></span></button></span><span class="cgbox" id="cgb2"><span class="cgtab">2</span><span id="cgp2"></span><button type="button" class="tb-btn cgx" id="cgx2"><span data-ic="close"></span></button></span></span>
       <button type="button" class="tb-btn" id="cgnext" aria-keyshortcuts="ArrowRight"><span data-ic="chevron_right"></span></button>
+      <button type="button" class="tb-btn tb-lab bxgo" id="bxgo1" hidden><span data-ic="center_focus_strong"></span><b>1</b></button>
+      <button type="button" class="tb-btn tb-lab bxgo" id="bxgo2" hidden><span data-ic="center_focus_strong"></span><b>2</b></button>
       <button type="button" class="tb-btn tb-lab" id="cgadd"><span data-ic="add"></span><span class="tb-t" data-i="bx_add">Add box</span></button>
       <span class="vh" id="bxlive" role="status" aria-live="polite"></span>
     </div>
   </div>
+  <div class="tb-g cmp-only"><div id="chordsel" data-for="map"></div><button type="button" class="tb-btn" id="chordx" data-for="map" data-chord><span data-ic="close"></span></button></div>
   <div class="tb-g">
     <button type="button" class="tb-btn tb-tog tb-lab" id="ptones" data-for="prog" aria-pressed="false" aria-keyshortcuts="T"><span data-ic="music_note"></span><span class="tb-t" data-i="ptones">Chord tones</span></button>
     <div id="pvoice" data-for="prog"></div>
@@ -142,15 +146,19 @@
       <div id="nps" data-for="run" data-free></div>
     </div>
     <button type="button" class="tb-btn tb-tog" id="pick" data-for="run" aria-pressed="false" aria-keyshortcuts="S"><span data-ic="location_on"></span></button>
+    <button type="button" class="tb-btn" id="rhome" data-for="run" data-wide hidden><span data-ic="first_page"></span></button>
   </div>
+  <div class="tb-dock" id="tbdock">
   <div class="tb-g">
     <button type="button" class="tb-btn tb-play" id="play" data-for="run one map prog" data-mapbox aria-keyshortcuts="Space"></button>
     <button type="button" class="tb-btn tb-tog" id="loop" data-for="run one map prog" data-mapbox aria-pressed="false" aria-keyshortcuts="L"><span data-ic="repeat"></span></button>
+    <button type="button" class="tb-btn tb-tog" id="follow" data-for="run one" data-wide aria-pressed="true" hidden><span data-ic="my_location"></span></button>
     <button type="button" class="tb-btn" id="export" data-for="run one map" data-mapbox aria-keyshortcuts="E"><span data-ic="download"></span></button>
   </div>
   <div class="tb-g">
     <label class="tb-tempo" id="bpmwrap" data-for="run one map" data-mapbox><span data-ic="speed"></span><input type="range" id="bpm" min="40" max="200" step="4" value="72" data-i-aria="tempo" aria-keyshortcuts="ArrowUp ArrowDown"><span class="tb-v"><b id="bpmv">72</b> bpm</span></label>
     <label class="tb-tempo" id="pbpmwrap" data-for="prog"><span data-ic="speed"></span><input type="range" id="pbpm" min="40" max="220" step="2" value="90" data-i-aria="aria_ptempo" aria-keyshortcuts="ArrowUp ArrowDown"><span class="tb-v"><b id="pbpmv">90</b> bpm</span></label>
+  </div>
   </div>
   <div class="tb-g">
     <button type="button" class="tb-btn tb-tog" id="pclick" data-for="prog" aria-pressed="true"><span data-ic="av_timer"></span></button>
@@ -160,6 +168,7 @@
   </div>
   <div class="tb-g tb-keys"><button type="button" class="tb-btn" id="keysbtn" data-for="map one run prog" aria-keyshortcuts="?"><span data-ic="keyboard"></span></button></div>
 </div>
+<p class="pickbar" id="pickbar" role="status" hidden><span id="pickbartxt"></span><button type="button" class="btn" id="pickcancel"><span data-i="cancel">Cancel</span></button></p>
 <div class="neckwrap"><div class="neckbox"><svg class="neck" id="neck" viewBox="0 0 1240 240" role="img" data-i-aria="neckaria"></svg>
 <div class="bxears" id="bxears" hidden><div class="bxear" id="bxe1" data-tip-wait="800" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><b>1</b></div><div class="bxear" id="bxe2" data-tip-wait="800" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><b>2</b></div></div>
 </div></div>

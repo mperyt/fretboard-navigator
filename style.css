@@ -1059,7 +1059,7 @@ kbd {
 .neck {
   display: block;
   width: 100%;
-  min-width: 900px;
+  min-width: var(--neckw, 900px); /* on a phone js/pan.js sets --neckw */
   height: auto;
 }
 .neck text {
@@ -1069,7 +1069,7 @@ kbd {
    (44 px to grab, a small pill to see), in the box's colour; − and + open beside a handle */
 .neckbox {
   position: relative;
-  min-width: 900px;
+  min-width: var(--neckw, 900px);
 }
 .bxears {
   position: absolute;
@@ -1855,4 +1855,204 @@ th {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* ---------- Phone layouts (brief 02A; js/pan.js sets the classes on <html>) ---------- */
+/* html.cmp: a phone; .cmp-p under 600 px wide; .cmp-l short landscape (600 to 959 px wide, at most 500 px high).
+   Measured from the window, not from a touch screen; tablets and desktops keep the layout above. */
+.sums,
+.sl {
+  display: none;
+}
+html:not(.cmp) .cmp-only {
+  display: none !important;
+}
+.cmp .sl {
+  display: inline;
+}
+/* the playback group and the tempo: in the toolbar's flow on a desktop, a bar at the bottom on a phone */
+.tb-dock {
+  display: contents;
+}
+.tb-dock > .tb-g:not([hidden]),
+.tb-dock ~ .tb-g:not([hidden]) {
+  border-left: 1px solid var(--line);
+}
+/* header: the name, the View field and the gear; the key and the labels as two summaries that open their fields */
+.cmp .hd {
+  padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px
+    max(12px, env(safe-area-inset-left));
+}
+.hd.cmpnav .nav {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'brand tabs gear' 'sums sums sums' 'fields fields fields';
+  gap: 6px 10px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.hd.cmpnav.row .nav {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'brand tabs sums gear' 'fields fields fields fields';
+}
+.hd.cmpnav h1 {
+  grid-area: brand;
+  font-size: 20px;
+}
+.hd.cmpnav .tabs {
+  display: none;
+}
+.hd.cmpnav #viewpick {
+  display: block;
+  grid-area: tabs;
+  justify-self: start;
+  width: min(100%, 220px);
+}
+.hd.cmpnav .prefwrap {
+  grid-area: gear;
+}
+.hd.cmpnav .sums {
+  display: flex;
+  grid-area: sums;
+  gap: 8px;
+  min-width: 0;
+}
+.hd.cmpnav .sum {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.hd.cmpnav.row .sum {
+  flex: 0 1 auto;
+  width: auto;
+}
+.hd.cmpnav.row #labsum {
+  flex-grow: 1;
+}
+.sum-v {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.hd.cmpnav.row .sum-v,
+.hd.cmpnav.row .sum .pk-cap {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmp .pk-btn {
+  min-height: 44px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.cmp .pk-val {
+  font-size: 16px;
+}
+.hd.cmpnav .fields {
+  grid-area: fields;
+  display: none;
+  margin: 0;
+}
+.hd.cmpnav .fields.open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hd.cmpnav .fields > .pk {
+  flex: 1 1 140px;
+}
+.hd.cmpnav .fields[data-open='key'] > #labsel,
+.hd.cmpnav .fields[data-open='key'] > #refsel,
+.hd.cmpnav .fields[data-open='lab'] > #tonic,
+.hd.cmpnav .fields[data-open='lab'] > #scale,
+.hd.cmpnav .fields > [hidden] {
+  display: none;
+}
+/* the toolbar and the neck use the width, minus the safe areas */
+.cmp .tb {
+  margin: 6px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+}
+.cmp .neckwrap {
+  padding: 4px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
+}
+.cmp-l .tb-tempo input[type='range'] {
+  width: 80px;
+}
+/* One string: the six strings in one row, numbered and named (6 · E … 1 · e) */
+.cmp #str {
+  display: flex;
+}
+.cmp-p #str {
+  flex: 1 1 100%;
+}
+.cmp #str > button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+/* portrait: Play, Loop, Follow, Export and the tempo in a bar at the bottom, within the thumb's reach (not in
+   Progression, which stage 02B lays out) */
+html.cmp-p.docked body {
+  padding-bottom: calc(68px + env(safe-area-inset-bottom));
+}
+html.cmp-p.docked .tb-dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 4px;
+  padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -2px 10px rgb(0 0 0 / 0.08);
+}
+html.cmp-p.docked .tb-dock > .tb-g {
+  display: flex;
+  border: 0;
+  padding: 0 2px;
+}
+/* Follow: paused after the player moved the neck */
+#follow.held {
+  outline: 2px dashed var(--mute);
+  outline-offset: -4px;
+}
+.bxgo b {
+  font-size: 15px;
+}
+/* pick mode on a phone: what to do, and Cancel */
+.pickbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 6px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  padding: 4px 4px 4px 12px;
+  border-radius: 12px;
+  background: var(--sel);
+  font-weight: 600;
+}
+.pickbar span {
+  flex: 1 1 200px;
+}
+.pickbar[hidden] {
+  display: none;
+}
+.tb-btn.tb-lab.bxgo {
+  width: auto;
+  padding: 0 10px 0 8px;
+}
+/* narrow phones: a caption or value wraps rather than being cut */
+.hd.cmpnav .fields .pk-cap,
+.hd.cmpnav .fields .pk-val > span,
+.hd.cmpnav:not(.row) .sum .pk-cap {
+  white-space: normal;
 }

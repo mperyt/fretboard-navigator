@@ -1,0 +1,342 @@
+// Neckster: the neck on a phone (brief 02A). Which layout the window gets (html.cmp: a phone; .cmp-p narrow,
+// under 600 px wide; .cmp-l short landscape, 600 to 959 px wide and at most 500 px high), how wide the neck is drawn
+// there, and where the neck, which then scrolls sideways, is shown:
+// - one transform from the neck's SVG units to pixels (GEO, noteX, boxL, boxR: drawNeck and the box ears use them);
+// - a fret anchor of its own per view (pan), kept through redraws, relabelling, chord changes, panels and rotation,
+//   and set again only on explicit navigation, by each view's policy (plan): Neck map centres the box (or both boxes
+//   when they fit, else box 1, with Show box 1 and Show box 2 jumps); One string keeps its frets when the string
+//   changes; Diagonal run fits the route, else starts at its first note with room ahead (Back to start returns
+//   there), and a new box shape is only brought into view;
+// - following the note being heard (Follow, One string and Diagonal run): only near an edge, a group of frets at a
+//   time, with room in the direction of travel; a sideways pan by the player while it plays holds it until Follow is
+//   pressed again (or Play starts again).
+// On a desktop the whole neck fits and nothing here moves it. The sideways pan, the page's vertical scroll and
+// pinch zoom are the browser's own; a tap on a note is a click, which the browser does not send after a pan.
+import { model, cagedWindows, boxPair, seqFor, startOpts } from './music.js';
+import { $ } from './ui-kit.js';
+import { st, rt, save } from './state.js';
+import { L } from './i18n.js';
+import { boxOn } from './box.js';
+import { fitHeader } from './header.js';
+
+// The neck's drawing, in SVG units: width, height, the nut's x, a fret's width, the first string's y, the spacing.
+export const GEO = { W: 1240, H: 240, NUT: 70, FW: 52, Y0: 30, SP: 30 };
+// x of a note's centre on fret f (open strings in front of the nut), and of a box's left and right edges.
+export const noteX = f => (f === 0 ? GEO.NUT - 24 : GEO.NUT + (f - 0.5) * GEO.FW);
+export const boxL = f => (f === 0 ? GEO.NUT - 46 : GEO.NUT + (f - 1) * GEO.FW);
+export const boxR = f => GEO.NUT + f * GEO.FW;
+
+const html = document.documentElement;
+let LAY = ''; // '', 'p' or 'l'
+export const compact = () => !!LAY;
+// The layout for the window's width and usable height (not whether it has a touch screen).
+export function layout() {
+  const w = html.clientWidth || innerWidth,
+    h = innerHeight,
+    k = w < 600 ? 'p' : w <= 959 && h <= 500 ? 'l' : '';
+  if (k === LAY && html.classList.contains('lay')) return k;
+  LAY = k;
+  html.classList.add('lay');
+  html.classList.toggle('cmp', !!k);
+  html.classList.toggle('cmp-p', k === 'p');
+  html.classList.toggle('cmp-l', k === 'l');
+  fitHeader(true);
+  return k;
+}
+
+const wrap = () => $('neck').closest('.neckwrap');
+// The transform now: k pixels per SVG unit, off: where the SVG's x = 0 is in the scrolled content, cw: the visible width.
+function G() {
+  const w = wrap(),
+    r = $('neck').getBoundingClientRect(),
+    wr = w.getBoundingClientRect();
+  return {
+    w,
+    k: r.width / GEO.W,
+    off: r.left - wr.left + w.scrollLeft,
+    cw: w.clientWidth,
+    over: w.scrollWidth > w.clientWidth + 1,
+  };
+}
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// The neck's drawn width (CSS --neckw): a phone 1100 px (a fret about 46 px, so the notes stay readable); short
+// landscape as wide as the height left under the toolbar allows, 760 to 1000 px, so all six strings and the fret
+// numbers show on the first screen; else the stylesheet's 900 px minimum. Measured again only when the width changes
+// (not when the browser's bars come and go as the page scrolls).
+let sizedW = -1;
+function sizeNeck() {
+  const w = wrap(),
+    cw = html.clientWidth;
+  if (cw === sizedW) return;
+  sizedW = cw;
+  let px = 0;
+  if (LAY === 'p') px = 1100;
+  else if (LAY === 'l') {
+    const f = $('fields'),
+      top = w.getBoundingClientRect().top + scrollY - (f.classList.contains('open') ? f.offsetHeight + 6 : 0),
+      avail = innerHeight - top - 4;
+    px = Math.round(Math.max(760, Math.min(1000, (avail * GEO.W) / GEO.H)));
+  }
+  w.style.setProperty('--neckw', px ? px + 'px' : '');
+}
+
+// Where each view's neck is: the SVG x at the middle of the visible part, and the policy key it was set for.
+const pan = {},
+  keys = {},
+  subs = {};
+let view = null,
+  intent = 0, // until when a scroll counts as the player's own pan (after a touch, a press or the wheel on the neck)
+  held = false; // the player panned while it played: following waits for Follow (or the next Play)
+
+// keep: the view's remembered middle stays as it was (a rotation that shows the whole neck must not lose it)
+function scrollToPx(left, smooth, keep) {
+  const g = G(),
+    x = Math.max(0, Math.min(left, g.w.scrollWidth - g.cw));
+  intent = 0;
+  g.w.scrollTo({ left: x, behavior: smooth && !reduced() ? 'smooth' : 'auto' });
+  if (!keep) pan[st.view] = (x + g.cw / 2 - g.off) / g.k;
+}
+const centreOn = (x, keep) => {
+  const g = G();
+  scrollToPx(g.off + x * g.k - g.cw / 2, false, keep);
+};
+const fits = (a, b, g = G()) => (b - a) * g.k <= g.cw - 16;
+// Shows SVG range [a, b]: centred when it fits; else from its start (lead 1, a run going up the neck) or its end
+// (lead -1), with a little room.
+function frame(a, b, lead = 1) {
+  const g = G(),
+    pad = GEO.FW * 0.6 * g.k;
+  if (fits(a, b, g)) return centreOn((a + b) / 2);
+  scrollToPx(lead > 0 ? g.off + a * g.k - pad : g.off + b * g.k + pad - g.cw);
+}
+// Brings [a, b] into view only when part of it is hidden.
+function reveal(a, b) {
+  const g = G(),
+    l = g.off + a * g.k,
+    r = g.off + b * g.k;
+  if (l >= g.w.scrollLeft && r <= g.w.scrollLeft + g.cw) return;
+  frame(a, b);
+}
+const span = N => {
+  const f = N.map(n => n[1]);
+  return [noteX(Math.min(...f)) - GEO.FW / 2, noteX(Math.max(...f)) + GEO.FW / 2];
+};
+const winX = w => [boxL(w.lo), boxR(w.hi)];
+// The boxes shown: {one: [a, b] of box 1, two: of box 2 or null, all: their union}.
+function boxes(m) {
+  if (!boxOn(st)) return null;
+  const P = boxPair(st, m),
+    W = cagedWindows(st.t, st.sc);
+  if (!W[P.i]) return null;
+  const one = winX(W[P.i]),
+    two = P.j != null && W[P.j] ? winX(W[P.j]) : null;
+  return { one, two, all: two ? [Math.min(one[0], two[0]), Math.max(one[1], two[1])] : one };
+}
+// Each view's policy: key (what counts as explicit navigation), go (where it puts the neck then), and in Diagonal
+// run sub/subgo for a new box shape (brought into view, the route stays where it is).
+function plan(m) {
+  const v = st.view,
+    B = boxes(m),
+    bk = B ? B.all.join() + '|' + (B.two ? 2 : 1) : 'off';
+  if (v === 'map' || v === 'prog') return { key: bk, go: B ? () => showBoxes(B) : null };
+  if (v === 'run') {
+    if (rt.picking) return { key: 'pick', go: () => framePick() };
+    return {
+      key: [st.t, st.sc, st.rdir, st.start, st.rstyle, st.b3, st.b3dn, st.nps].join(),
+      go: () => frameRun(m),
+      sub: bk,
+      subgo: B ? () => reveal(...B.all) : null,
+    };
+  }
+  return { key: '', go: null };
+}
+function showBoxes(B) {
+  if (fits(...B.all)) frame(...B.all);
+  else frame(...B.one);
+}
+function frameRun(m) {
+  const q = seqFor(st, m);
+  if (!q.length) return;
+  const [a, b] = span(q),
+    down = st.rdir === 'down';
+  if (fits(a, b)) return frame(a, b);
+  // the first note near the edge it starts from, the rest of the window ahead of it
+  const g = G(),
+    x = g.off + noteX(q[0][1]) * g.k,
+    room = GEO.FW * 1.1 * g.k;
+  scrollToPx(down ? x + room - g.cw : x - room);
+}
+function framePick() {
+  const o = startOpts(st);
+  if (!o.length) return;
+  const [a, b] = span(o),
+    cur = o[Math.min(st.start, o.length - 1)];
+  if (fits(a, b)) frame(a, b);
+  else reveal(noteX(cur[1]) - GEO.FW, noteX(cur[1]) + GEO.FW);
+}
+
+// After every ui(): the neck's size, then where it is (see plan), then the buttons that depend on it.
+export function anchor() {
+  sizeNeck();
+  const v = st.view,
+    m = model(st),
+    p = plan(m),
+    first = view !== v,
+    changed = p.key !== keys[v],
+    subChanged = p.sub !== subs[v],
+    g = G();
+  view = v;
+  keys[v] = p.key;
+  subs[v] = p.sub;
+  if (g.over) {
+    if (changed && p.go) p.go();
+    else if (first) pan[v] != null ? centreOn(pan[v], true) : scrollToPx(0);
+    else if (subChanged && p.subgo) p.subgo();
+  }
+  wideUi(m);
+}
+// Rotation or a new window size: the layout, the neck's width, and each view's region kept.
+function resized() {
+  const was = LAY;
+  layout();
+  sizeNeck();
+  const g = G(),
+    v = st.view;
+  // the same middle as before (an end of the neck stays at its end); a view never placed yet gets its policy
+  if (g.over) {
+    if (pan[v] != null) centreOn(pan[v], true);
+    else {
+      const p = plan(model(st));
+      if (p.go) p.go();
+    }
+  }
+  wideUi(model(st));
+}
+let rsz = 0;
+addEventListener('resize', () => {
+  intent = 0; // the browser's own scroll as the neck changes width is not the player's pan
+  cancelAnimationFrame(rsz);
+  rsz = requestAnimationFrame(resized);
+});
+
+// The player's own pan: a scroll soon after a touch, a press or the wheel on the neck.
+{
+  const w = wrap();
+  for (const ev of ['pointerdown', 'touchstart', 'wheel'])
+    w.addEventListener(ev, () => (intent = performance.now() + 1200), { passive: true });
+  w.addEventListener(
+    'scroll',
+    () => {
+      const now = performance.now();
+      if (now > intent) return;
+      intent = now + 800;
+      const g = G();
+      pan[st.view] = (g.w.scrollLeft + g.cw / 2 - g.off) / g.k;
+      if (rt.playing && st.view !== 'map' && !held) {
+        held = true;
+        followUi();
+      }
+    },
+    { passive: true },
+  );
+}
+
+// Following the note being heard (runShow in js/view-scale.js), in One string and Diagonal run. It moves only when
+// the note comes within a fret of the edge it travels towards (or is out of view), by a group of frets: the note then
+// sits a quarter in from the edge it came from, the rest of the window ahead. Notes stepping back a little (a
+// diagonal run goes back up each string) do not move it.
+let lastF = null,
+  lastD = 1;
+function travel(n) {
+  if (st.view === 'run') return (rt.leg ? rt.leg === 'down' : st.rdir === 'down') ? -1 : 1;
+  const d = lastF == null ? 0 : Math.sign(n[1] - lastF);
+  lastF = n[1];
+  if (d) lastD = d;
+  return lastD;
+}
+export function followNote(n, force) {
+  const dir = travel(n);
+  if (st.view === 'map' || !st.follow || (held && !force)) return;
+  const g = G();
+  if (!g.over) return;
+  const x = g.off + noteX(n[1]) * g.k,
+    l = g.w.scrollLeft,
+    r = l + g.cw,
+    e = GEO.FW * 1.2 * g.k,
+    out = x < l + GEO.FW * 0.3 * g.k || x > r - GEO.FW * 0.3 * g.k;
+  if (!out && !(dir > 0 ? x > r - e : x < l + e)) return;
+  scrollToPx(dir > 0 ? x - g.cw * 0.25 : x - g.cw * 0.75, true);
+}
+// Play starts: following (when on) takes over again.
+export function followStart() {
+  held = false;
+  lastF = null;
+  followUi();
+}
+
+// The toolbar buttons that only make sense when the neck does not fit: Follow and Back to start (a route wider than
+// the window), Show box 1 and Show box 2 (two boxes that cannot be framed together); toolbar() hides them with the
+// rest (data-wide, data-far), from what was measured here.
+const W = { route: false, far: false };
+export const wideNow = k => W[k];
+function wideUi(m) {
+  const g = G(),
+    v = st.view,
+    q = v === 'run' || v === 'one' ? seqFor(st, m) : [],
+    B = boxes(m);
+  W.route = g.over && q.length > 1 && !fits(...span(q), g);
+  W.far = g.over && !!B && !!B.two && !fits(...B.all, g);
+  $('follow').hidden = !W.route || !['run', 'one'].includes(v);
+  $('rhome').hidden = !W.route || v !== 'run' || rt.picking;
+  ['bxgo1', 'bxgo2'].forEach(id => ($(id).hidden = !W.far || !$('cgnav').offsetParent));
+  $('rhome').setAttribute('aria-label', L('rhome'));
+  $('rhome').dataset.tip = L('rhome');
+  [1, 2].forEach(n => {
+    $('bxgo' + n).setAttribute('aria-label', L('bxgo', { n }));
+    $('bxgo' + n).dataset.tip = L('bxgo', { n });
+  });
+  followUi();
+  pickBar();
+}
+function followUi() {
+  const b = $('follow'),
+    on = st.follow && !held,
+    t = L(st.view === 'one' ? 'fl_one' : 'fl_run') + (st.follow && held ? ' ' + L('fl_held') : '');
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', t);
+  b.dataset.tip = t;
+  b.classList.toggle('held', st.follow && held);
+}
+$('follow').onclick = () => {
+  if (st.follow && held) {
+    held = false;
+    if (rt.cur) followNote(rt.cur, true);
+  } else {
+    st.follow = !st.follow;
+    held = false;
+    save();
+    if (st.follow && rt.cur) followNote(rt.cur, true);
+  }
+  followUi();
+};
+$('rhome').onclick = () => {
+  if (rt.playing) held = true; // the player asked to look at the start: following waits
+  frameRun(model(st));
+  followUi();
+};
+for (const n of [1, 2])
+  $('bxgo' + n).onclick = () => {
+    const B = boxes(model(st));
+    if (B) frame(...(n === 1 || !B.two ? B.one : B.two));
+  };
+// Pick mode on a phone: a bar above the neck says what to do, with Cancel (the legend under the neck is out of sight).
+function pickBar() {
+  const on = compact() && st.view === 'run' && rt.picking;
+  $('pickbar').hidden = !on;
+  if (on) $('pickbartxt').textContent = L(st.rdir === 'both' ? 'pk_bar_both' : 'pk_bar');
+}
+$('pickcancel').onclick = () => {
+  $('pick').click(); // as the pin does
+  $('pick').focus();
+};

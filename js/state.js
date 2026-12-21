@@ -27,6 +27,7 @@ export const DEF = {
   rdir: 'up', // up, down or both (the way up, then back down in its own fingering)
   bhint: false, // the Both hint under the neck was seen (after a first Play in Both)
   loop: false,
+  follow: true, // on a phone, the neck follows the note being heard in One string and Diagonal run (Follow)
   chips: CANON,
   bpb: 4,
   pbpm: 90,

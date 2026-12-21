@@ -58,7 +58,11 @@ export const pickLang = (page, lang) => inPrefs(page, `#lang button[data-v=${lan
 // Chooses the note names in Preferences: 'abc' or 'solf'.
 export const pickNN = (page, v) => inPrefs(page, `#nn button[data-v=${v}]`);
 // Chooses in a header field (tonic, scale, labsel, refsel, viewpick): opens it and clicks the option.
+// On a phone the four fields hide behind the Key and labels summaries: the summary is opened first.
 export const choose = async (page, id, v) => {
+  const sum = { tonic: 'keysum', scale: 'keysum', labsel: 'labsum', refsel: 'labsum' }[id];
+  if (sum && !(await page.isVisible(`#${id} .pk-btn`)) && (await page.isVisible(`#${sum}`)))
+    await page.click(`#${sum}`);
   await page.click(`#${id} .pk-btn`);
   await page.click(`#${id} [role=option][data-v="${v}"]`);
 };
@@ -94,4 +98,21 @@ export const savePreset = async (page, name) => {
   await page.click('#preset [role=option][data-v="save"]');
   await page.fill('#pname', name);
   await page.click('#psave');
+};
+
+// The part of the neck in view, in frets: [left, right] at the window's edges (fret f's space is f - 1 to f; the
+// nut at 0). Mid: the middle.
+export const visFrets = page =>
+  page.evaluate(() => {
+    const w = document.querySelector('.neckwrap'),
+      r = document.getElementById('neck').getBoundingClientRect(),
+      wr = w.getBoundingClientRect(),
+      k = r.width / 1240,
+      off = r.left - wr.left + w.scrollLeft,
+      f = px => Math.round((((px - off) / k - 70) / 52) * 100) / 100;
+    return [f(w.scrollLeft), f(w.scrollLeft + w.clientWidth)];
+  });
+export const midFret = async page => {
+  const [a, b] = await visFrets(page);
+  return (a + b) / 2;
 };

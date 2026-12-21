@@ -9,6 +9,7 @@ import { st, rt, save } from './state.js';
 import { L, strLab } from './i18n.js';
 import { syncPlay } from './toolbar.js';
 import { set, draw, ui } from './app.js';
+import { followNote, followStart } from './pan.js';
 const pitch = n => OPEN[n[0]] + n[1];
 export function stop() {
   if (rt.R) {
@@ -40,6 +41,7 @@ function startSteps(steps) {
     return;
   }
   rt.playing = true;
+  followStart();
   syncPlay();
 }
 function runStep(time) {
@@ -57,20 +59,7 @@ function runShow(x, now, t) {
   rt.cur = x.n;
   rt.leg = x.leg || null;
   draw();
-  follow(x.n);
-}
-// On a narrow window the neck scrolls sideways: keep the note being heard in view, scrolling only when it would
-// leave it (not on every note), and without the smooth motion when reduced motion is asked for.
-function follow(n) {
-  const w = $('neck').parentElement;
-  if (!w || w.scrollWidth <= w.clientWidth + 1) return;
-  const r = $('neck').getBoundingClientRect(),
-    sc = r.width / 1240,
-    x = r.left - w.getBoundingClientRect().left + w.scrollLeft + (n[1] === 0 ? 46 : 70 + (n[1] - 0.5) * 52) * sc,
-    pad = 40 * sc;
-  if (x - pad >= w.scrollLeft && x + pad <= w.scrollLeft + w.clientWidth) return;
-  const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  w.scrollTo({ left: Math.max(0, x - w.clientWidth / 3), behavior: smooth ? 'smooth' : 'auto' });
+  followNote(x.n);
 }
 export function play() {
   if (rt.playing) {
@@ -136,7 +125,8 @@ export function scaleUi() {
     'str',
     [5, 4, 3, 2, 1, 0].map(s => {
       const t = L('t_str', { n: s + 1, s: strLab(s) });
-      return [s, String(s + 1), L('kt', { t, k: s + 1 }), t];
+      // on a phone the string's name too (6 · E … 1 · e), so the two E strings cannot be confused
+      return [s, `${s + 1}<span class="sl"> · ${strLab(s)}</span>`, L('kt', { t, k: s + 1 }), t];
     }),
     st.str,
     v => set({ str: +v }),

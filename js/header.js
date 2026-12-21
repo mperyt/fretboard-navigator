@@ -9,6 +9,7 @@ import { soundChip } from './prog-play.js';
 import { L, H, LANGS } from './i18n.js';
 import { labRef, legend, dotMark, dotCol } from './neck.js';
 import { set, draw } from './app.js';
+import { icon } from './icons.js';
 
 const VIEWS = ['map', 'one', 'run', 'prog'],
   vtip = v => H(v === 'run' ? 'runview' : v);
@@ -139,8 +140,41 @@ export function headerUi(m) {
       refocus('nn', v);
     },
   );
+  sumSet('keysum', L('sum_key'), keyName(m));
   labUi(m);
 }
+// On a phone (html.cmp) the four fields hide behind two summaries: the key ("A natural minor") opens Tonic and
+// Scale or mode, the labels ("Intervals from scale tonic A") open Show on fretboard and Measure intervals from. Each
+// is a disclosure: it shows its fields under the header row, a second press (or Esc) hides them again.
+function sumSet(id, cap, val) {
+  const b = $(id),
+    h = `<span class="pk-txt"><span class="pk-cap">${esc(cap)}</span><span class="sum-v">${esc(val)}</span></span>${icon('expand_more')}`;
+  if (b.innerHTML !== h) b.innerHTML = h;
+}
+function labSum(m, R) {
+  if (!R.num) return L('lab_n');
+  const r = R.ref
+    ? L('sum_root', { n: pretty(R.ref.rname) })
+    : L('sum_ton', { n: pretty(m.names[0]) }) + (R.fb ? ' ' + L('ref_nochord') : '');
+  return L(st.lab === 'b' ? 'sum_b' : 'sum_iv', { r });
+}
+function openSum(k) {
+  const f = $('fields');
+  f.dataset.open = k;
+  f.classList.toggle('open', !!k);
+  $('keysum').setAttribute('aria-expanded', String(k === 'key'));
+  $('labsum').setAttribute('aria-expanded', String(k === 'lab'));
+}
+openSum('');
+$('keysum').onclick = () => openSum($('fields').dataset.open === 'key' ? '' : 'key');
+$('labsum').onclick = () => openSum($('fields').dataset.open === 'lab' ? '' : 'lab');
+$('fields').addEventListener('keydown', e => {
+  const k = $('fields').dataset.open;
+  if (e.key !== 'Escape' || !k || !document.documentElement.classList.contains('cmp')) return;
+  e.stopPropagation();
+  openSum('');
+  $(k === 'key' ? 'keysum' : 'labsum').focus();
+});
 // The header on one row (tabs, fields and gear), else the fields on a row of their own (.wrap), the tabs replaced
 // by the view field when they do not fit beside the name and the gear (.narrow), and the fields two by two when
 // they do not fit on one row (.fgrid). Measured, not set by window widths, so it follows the texts.
@@ -154,12 +188,23 @@ export function fitHeader(force) {
     // the captions, the tabs and every value a field keeps room for (not the reference that follows the chord)
     key = [innerWidth, $('refsel').hidden]
       .concat([...nav.querySelectorAll('h1, [role=tab], .pk-cap, .pk-ghost')].map(e => e.textContent))
+      .concat(document.documentElement.className, $('keysum').textContent)
       .join('|');
   if (key === fitK && force !== true) return;
   fitK = key;
-  hd.classList.remove('wrap', 'narrow', 'fgrid');
+  hd.classList.remove('wrap', 'narrow', 'fgrid', 'cmpnav', 'row');
   const right = R(nav).right + 0.5;
   fitW = innerWidth;
+  // a phone: the name, the View field and the gear, the two summaries on the next row; in short landscape all on
+  // one row when the summaries fit there whole
+  if (document.documentElement.classList.contains('cmp')) {
+    hd.classList.add('cmpnav');
+    if (!document.documentElement.classList.contains('cmp-l')) return;
+    hd.classList.add('row');
+    const cut = [...nav.querySelectorAll('.sum-v')].some(e => e.scrollWidth > e.clientWidth + 1);
+    if (cut || R($('prefwrap')).right > R(nav).right + 0.5) hd.classList.remove('row');
+    return;
+  }
   if (R($('prefwrap')).right <= right) return;
   hd.classList.add('wrap');
   const tabs = $('view');
@@ -237,6 +282,7 @@ export function refUi(m = model(st)) {
     csym = ch ? ch.sym || ch.name : '';
   host.hidden = !R.num;
   host.dataset.v = st.ref;
+  sumSet('labsum', L('labels'), labSum(m, R));
   const value = R.ref ? vc : vs;
   picker(host, {
     caption: L('relto'),
@@ -299,6 +345,14 @@ export function headerTips(m) {
     if (el) el.dataset.tip = t;
   });
 }
+// A chord of the key (-1: none), from Chords in the key or the toolbar's Chords menu on a phone: it sounds once, as a
+// chip click in Progression does (one bar), but not when it stops playback.
+export function pickChord(i) {
+  const m = model(st),
+    busy = rt.playing || rt.P;
+  set({ chord: i });
+  if (!busy && i >= 0) soundChip({ c: m.chords[i], beats: st.bpb });
+}
 // Under the neck: the scale degrees and the chords in the key.
 export function scaleInfo(m, seven) {
   const idx = m.s.idx;
@@ -316,13 +370,7 @@ export function scaleInfo(m, seven) {
     'chords',
     [[-1, esc(L('none'))]].concat(m.chords.map((c, i) => [i, `${c.name}<small>${c.rn}</small>`])),
     st.chord,
-    v => {
-      // a chord sounds once, as a chip click in Progression does (one bar), but not when it stops playback
-      const i = +v,
-        busy = rt.playing || rt.P;
-      set({ chord: i });
-      if (!busy && i >= 0) soundChip({ c: m.chords[i], beats: st.bpb });
-    },
+    v => pickChord(+v),
   );
   // a chord from the parent key over a pentatonic may have tones outside the scale: say which are where
   const c = st.chord >= 0 ? m.chords[st.chord] : null,

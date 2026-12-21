@@ -8,6 +8,7 @@ import { L } from './i18n.js';
 import { set, draw, ui } from './app.js';
 import { legend } from './neck.js';
 import { toolbar } from './toolbar.js';
+import { GEO, boxL, boxR, anchor } from './pan.js';
 export const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox) || (S.view === 'prog' && S.pbox);
 // The Box switch of the current view.
 export const boxSw = () => (st.view === 'run' ? st.rbox : st.view === 'prog' ? st.pbox : st.mbox);
@@ -150,16 +151,6 @@ $('cgx1').onclick = () => {
   pairSet({ cg: P.j, cgd: 0 });
   $('cgadd').focus();
 };
-// On a narrow screen the neck scrolls sideways: bring the new shape into view.
-function showBox() {
-  const el = $('boxshape'),
-    wrap = document.querySelector('.neckwrap');
-  if (!el || wrap.scrollWidth <= wrap.clientWidth) return;
-  const r = el.getBoundingClientRect(),
-    w = wrap.getBoundingClientRect();
-  if (r.left < w.left || r.right > w.right)
-    wrap.scrollBy({ left: r.left + r.width / 2 - (w.left + w.width / 2), behavior: 'smooth' });
-}
 // ◀ ▶ go to the previous or next allowed shape. Two boxes move together, one shape each, keeping their order.
 function navBox(d) {
   const m = model(st),
@@ -173,7 +164,6 @@ function navBox(d) {
     if (!c.length) return;
     pairSet({ cg: d < 0 ? c[c.length - 1] : c[0] });
   }
-  showBox();
 }
 $('cgprev').onclick = () => navBox(-1);
 $('cgnext').onclick = () => navBox(1);
@@ -185,12 +175,9 @@ $('cgnext').onclick = () => navBox(1);
 // one goes from the lowest shape up to just below the other, the higher one from just above the other to the
 // highest; in Diagonal run, only shapes along the run). ← → step one shape, Home End go to the ends, Esc leaves.
 // Where the ears sit, in the neck's SVG units (as drawNeck draws it).
-const NUT = 70,
-  FW = 52,
-  VW = 1240;
-const xLeft = f => (f === 0 ? NUT - 46 : NUT + (f - 1) * FW),
-  xRight = f => NUT + f * FW,
-  pc = x => (x / VW) * 100 + '%';
+const xLeft = f => boxL(f),
+  xRight = f => boxR(f),
+  pc = x => (x / GEO.W) * 100 + '%';
 // The pair shown: the one being dragged (rt.pairp, not saved yet), else the saved one.
 const pairNow = m => boxPair(rt.pairp ? { ...st, ...rt.pairp } : st, m);
 // The shapes ear n (1: the first box, 2: the second) can take, lowest first, and where its ear would sit for each.
@@ -243,6 +230,7 @@ function refresh() {
   toolbar(boxUi(m));
   legend(m, m.s.idx.length === 7);
   draw();
+  anchor(); // a new box: brought into view on a phone
 }
 let drag = null;
 // A drag that ends without release (Esc, a cancelled pointer, a lost capture, any set()): the boxes go back.
@@ -265,7 +253,7 @@ function earTo(n, k) {
 }
 const svgX = cx => {
   const r = $('neck').getBoundingClientRect();
-  return ((cx - r.left) / r.width) * VW;
+  return ((cx - r.left) / r.width) * GEO.W;
 };
 for (const n of [1, 2]) {
   const e = $('bxe' + n);
