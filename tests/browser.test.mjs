@@ -4398,3 +4398,31 @@ test('phone review 5: rotating with the chart text focused keeps it in view, its
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('touch: a tap on a toolbar control does not leave its tooltip showing; the i buttons still toggle theirs', async () => {
+  const ctx = await seeded(
+    { view: 'map', mbox: false },
+    { viewport: { width: 390, height: 650 }, hasTouch: true, isMobile: true },
+  );
+  const { page, errors } = await openPage(ctx);
+  const tipShown = () => page.evaluate(() => getComputedStyle(document.getElementById('tipbox')).display !== 'none');
+  // a tap, then the mouseover a phone's browser sends with it (Safari does; Playwright's tap does not)
+  const tap = async sel => {
+    await page.tap(sel);
+    await page.dispatchEvent(sel, 'mouseover');
+  };
+  await tap('#boxsw');
+  await page.waitForTimeout(300);
+  assert.equal(await page.getAttribute('#boxsw', 'aria-pressed'), 'true', 'the tap acted');
+  assert.equal(await tipShown(), false, 'no tooltip after a tap on Box');
+  await tap('#cgadd');
+  await page.waitForTimeout(300);
+  assert.equal(await tipShown(), false, 'nor on Add box');
+  // a mouse still gets the tooltip on hover, after a while without touch
+  await page.waitForTimeout(1600);
+  await page.hover('#boxsw');
+  await page.waitForTimeout(100);
+  assert.equal(await tipShown(), true, 'hover with a mouse');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

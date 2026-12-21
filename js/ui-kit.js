@@ -395,7 +395,20 @@ export function tooltips() {
     tipEl = null;
   };
   hideTip = hide;
+  // A touch screen sends a mouseover with each tap: a tap acts, it does not show the control's tooltip (it would stay,
+  // as no mouse ever leaves). Only the small i buttons (.tip) show theirs on a tap, and a touch anywhere hides one.
+  let touchAt = -1e9;
+  document.addEventListener(
+    'pointerdown',
+    e => {
+      if (e.pointerType === 'mouse') return;
+      touchAt = performance.now();
+      if (tipEl && !e.target.closest('.tip')) hide();
+    },
+    { capture: true, passive: true },
+  );
   document.addEventListener('mouseover', e => {
+    if (performance.now() - touchAt < 1500) return;
     const el = e.target.closest('[data-tip]');
     if (el) {
       if (el === tipEl) return;

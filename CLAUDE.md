@@ -255,7 +255,7 @@ Root red `#e5484d`, pentatonic core amber `#f5b83d`, notes the full scale adds b
 
 ### Tooltips
 
-An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one shared `#tipbox`). Toolbar controls carry their tooltip on the control itself. With `data-tip-wait="ms"` (the box ears, 800 ms) it shows only after the pointer has rested that long; `tipOff(true)` hides it and shows none until `tipOff(false)` (an ear drag, from press to release). While an ear is dragged the legend names the boxes being previewed. Each view tab has its help text as its tooltip. The note names in Preferences and the chord chart get a small circled `i` button (`.tip`, id `tip-<name>`) whose text is set by `headerTips()` in `js/header.js` (object `TT`).
+An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one shared `#tipbox`). On a touch screen a tap acts and shows no tooltip (the browser's mouseover after a touch is ignored for 1.5 s, and any touch hides a shown one; Maciej, iPhone, 21 Dec 2026); only the i buttons (`.tip`) toggle theirs on a tap. Toolbar controls carry their tooltip on the control itself. With `data-tip-wait="ms"` (the box ears, 800 ms) it shows only after the pointer has rested that long; `tipOff(true)` hides it and shows none until `tipOff(false)` (an ear drag, from press to release). While an ear is dragged the legend names the boxes being previewed. Each view tab has its help text as its tooltip. The note names in Preferences and the chord chart get a small circled `i` button (`.tip`, id `tip-<name>`) whose text is set by `headerTips()` in `js/header.js` (object `TT`).
 
 ### Service worker
 
