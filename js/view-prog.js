@@ -260,8 +260,12 @@ $('pbpm').oninput = e => {
 };
 // Presets: the built-in progressions, then the saved ones, then the actions Save as… and Delete (a saved one).
 // psel: 'b:<id>' or the index of a saved one. Also called when the tempo slider moves (the mark may change).
+// The presets to choose from: built-ins, then saved ones (also the list under the chart's name in Practice).
+export function presetItems() {
+  return BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
+}
 function presetMenu() {
-  const pitems = BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
+  const pitems = presetItems();
   const known = pitems.some(x => String(x[0]) === String(st.psel)),
     mine = st.presets[st.psel],
     mod = known && presetModified(st);
@@ -418,7 +422,7 @@ $('ceclose').onclick = () => {
 };
 // A built-in preset keeps the tonic (and the scale when it is of the preset's family); a saved one brings back
 // its key, beats per bar and tempo.
-function pickPreset(v) {
+export function pickPreset(v) {
   if (v === 'save') return openSave(null);
   if (v === 'del') return delPreset();
   rt.progSel = 0;

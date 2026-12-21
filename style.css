@@ -1527,23 +1527,27 @@ kbd {
   flex-direction: column;
   line-height: 1.25;
 }
-/* a long name is cut first (the asterisk of a modified preset stays); the position below keeps its room */
-.ppt {
-  display: flex;
+/* the name opens the presets: a flat menu button; a long name is cut first (the asterisk of a modified preset stays);
+   the position below keeps its room */
+.pppick {
   min-width: 0;
+}
+.pppick .mk-mbtn {
+  min-height: 40px;
+  padding: 0 2px 0 0;
+  border: 0;
+  background: none;
   font-size: 17px;
-  white-space: nowrap;
+  font-weight: 700;
 }
-#ppname {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* room for the last letter of an italic (modified) name */
+.pppick .mk-mval {
+  padding-right: 3px;
 }
-.ppmod {
-  flex: none;
-  margin-left: 3px;
-}
-.ppmod[hidden] {
-  display: none;
+@media (hover: hover) {
+  .pppick .mk-mbtn:hover {
+    text-decoration: underline;
+  }
 }
 #pppos {
   flex: none;
@@ -1684,6 +1688,7 @@ kbd {
   }
   .ppname {
     flex: 1 1 0;
+    max-width: none;
   }
   .ppscroll {
     order: 5;

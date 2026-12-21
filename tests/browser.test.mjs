@@ -3298,7 +3298,7 @@ test('Progression opens in Practice; one Practice / Edit switch in the same plac
   assert.equal(await mode(page), 'practice');
   assert.ok(await page.isVisible('#prac'));
   for (const id of ['#bars', '#preset', '#pchartbtn', '#chipedit']) assert.ok(await page.isHidden(id), id);
-  assert.equal(await page.innerText('#ppname'), 'Christmas Canon (A major)');
+  assert.equal(await page.innerText('#pppick .mk-mval'), 'Christmas Canon (A major)');
   assert.equal(await page.innerText('#pppos'), '8 bars · 4/4');
   assert.equal(await page.locator('#pprow .pc').count(), 8);
   assert.ok(await page.isHidden('#ppfollow'), 'Follow current chord shows while playing only');
@@ -3510,7 +3510,7 @@ test('Practice strip: 32 bars in one row; arrow keys select and sound; only side
     { viewport: { width: 1280, height: 800 } },
   );
   const { page, errors } = await openPage(ctx);
-  assert.equal(await page.innerText('#ppname'), 'Chord chart');
+  assert.equal(await page.innerText('#pppick .mk-mval'), 'Chord chart');
   assert.equal(await page.innerText('#pppos'), '32 bars · 4/4');
   const h = await page.evaluate(() => document.getElementById('prac').getBoundingClientRect().height);
   assert.ok(h <= 64, `32 bars keep the row at most 64 px tall, got ${h}`);
@@ -3717,6 +3717,29 @@ test('the screen stays on while something plays (wake lock), and is let go when 
   await ctx.close();
 });
 
+test('Practice: the chart name opens the presets; picking one loads it and stays in Practice', async () => {
+  const ctx = await seeded(acceptState({ pback: false }), { viewport: { width: 390, height: 844 }, hasTouch: true });
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await page.innerText('#pppick .mk-mval'), 'Chord chart');
+  assert.equal(await page.getAttribute('#pppick button', 'aria-haspopup'), 'listbox');
+  const h = await page.evaluate(() => document.querySelector('#pppick button').getBoundingClientRect().height);
+  assert.ok(h >= 40, `the name is a button big enough to tap, got ${h}`);
+  await page.tap('#pppick button');
+  const opts = await page.$$eval('#pppick [role=option]', o => o.map(x => x.textContent));
+  assert.ok(opts.includes('Minor blues'), opts.join());
+  assert.ok(!opts.some(x => /Save as|Delete/.test(x)), 'Save as… and Delete stay in Edit');
+  await page.tap('#pppick [role=option][data-v="b:mblues"]');
+  assert.equal(await page.innerText('#pppick .mk-mval'), 'Minor blues');
+  assert.equal(await mode(page), 'practice');
+  assert.equal(await page.locator('#pprow .pc').count(), 12);
+  assert.equal(await page.innerText('#pppos'), '12 bars · 4/4');
+  // the same preset in Edit
+  await page.tap('#pmedit');
+  assert.equal(await page.innerText('#preset .mk-mval'), 'Minor blues');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('touch: a sideways drag on the strip stops following, a tap or a vertical drag does not', async () => {
   const ctx = await seeded(acceptState({ pbpm: 120 }), {
     viewport: { width: 390, height: 844 },
@@ -3802,15 +3825,18 @@ test('reduced motion: the strip jumps instead of gliding; a long name is cut bef
   });
   assert.ok(end, 'at once, with no smooth scrolling');
   const m = await page.evaluate(() => {
-    const n = document.getElementById('ppname'),
+    const n = document.querySelector('#pppick .mk-mval'),
       p = document.getElementById('pppos');
     return { cut: n.scrollWidth > n.clientWidth, pos: p.scrollWidth <= p.clientWidth + 1 };
   });
   assert.ok(m.cut, 'the name is cut');
   assert.ok(m.pos, 'the position is whole');
-  assert.ok(await page.isVisible('#ppmod'), 'the modified mark stays');
-  assert.equal(await page.getAttribute('#ppnamebox', 'title'), long);
-  assert.equal(await page.textContent('#ppname'), long, 'the whole name is in the page for screen readers');
+  assert.ok(await page.isVisible('#pppick .mk-mark'), 'the modified mark stays');
+  assert.equal(await page.getAttribute('#pppick button', 'aria-label'), `Preset: ${long} (modified)`);
+  assert.ok(
+    (await page.getAttribute('#pppick button', 'data-tip')).startsWith(long + '. '),
+    'the whole name is in the tooltip',
+  );
   assert.deepEqual(errors, []);
   await ctx.close();
 });

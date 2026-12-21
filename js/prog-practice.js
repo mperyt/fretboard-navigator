@@ -4,11 +4,11 @@
 // selection (rt.progSel), one playback (rt.P), one timeline (timeline() in music.js). Switching never starts or stops
 // playback.
 import { timeline, tlAt, tlNext, BUILTIN, presetModified } from './music.js';
-import { $, esc } from './ui-kit.js';
+import { $, esc, menu } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { L } from './i18n.js';
 import { ui } from './app.js';
-import { selectChord, chartDraft, beatsText } from './view-prog.js';
+import { selectChord, chartDraft, beatsText, presetItems, pickPreset } from './view-prog.js';
 // The timeline drawn in the strip; follow: the strip keeps the chord playing in view (browsing the strip sideways by
 // hand while playing stops it, Follow current chord brings it back); shownK: the chord last kept in view.
 let TL = null,
@@ -60,10 +60,18 @@ export function practiceUi() {
   }
   TL = timeline(rt.PROG, st.bpb);
   const nm = chartName();
-  $('ppname').textContent = nm.name;
-  $('ppmod').hidden = !nm.mod;
-  $('ppmod').setAttribute('aria-label', L('pr_mod'));
-  $('ppnamebox').title = nm.name;
+  // The chart's name opens the presets (Maciej, 21 Dec 2026); Save as… and Delete stay in Edit.
+  const items = presetItems();
+  menu($('pppick'), {
+    items,
+    value: items.some(x => String(x[0]) === String(st.psel)) ? st.psel : null,
+    text: nm.name,
+    label: L('preset'),
+    tip: nm.name + '. ' + (nm.mod ? L('t_pmod') : L('t_preset')),
+    mark: nm.mod ? { icon: 'asterisk', label: L('pr_mod') } : null,
+    always: true, // the same preset again brings it back as saved
+    onSelect: v => pickPreset(v),
+  });
   const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('#pprow'),
     n = TL.events.length;
   $('pprow').innerHTML = TL.events
