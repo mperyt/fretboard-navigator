@@ -4,7 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 21 December 2026
 
-- #35 Progression opens in Practice: the chart in one row (name, bar and beat, the chords in a strip that follows playback) with Edit chart for the full editor; switching never stops the music.
+- #35 Progression opens in Practice: the chart in one row (name, where Play starts or the bar and beat, the chords in a strip that follows playback); a Practice / Edit switch at the upper left opens the full editor without stopping the music.
 
 ## 19 December 2026
 
