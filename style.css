@@ -2023,7 +2023,7 @@ html:not(.cmp) .cmp-only {
 /* portrait: Play, Loop, Follow, Export and the tempo in a bar at the bottom, within the thumb's reach (not in
    Progression, which stage 02B lays out) */
 html.cmp-p.docked body {
-  padding-bottom: calc(68px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--dockh, 68px) + 8px);
 }
 html.cmp-p.docked .tb-dock {
   position: fixed;
@@ -2123,10 +2123,18 @@ html.cmp .tb-cg.two .cgbox {
   padding: 4px 4px 4px 12px;
   border-radius: 12px;
   background: var(--sel);
+  color: var(--onsel);
   font-weight: 600;
 }
 .pickbar span {
   flex: 1 1 200px;
+}
+.pickbar .btn {
+  color: var(--ink);
+}
+/* the pick bar says it on a phone: no second instruction under the neck */
+html.cmp .legend .pickmsg {
+  display: none;
 }
 .pickbar[hidden] {
   display: none;

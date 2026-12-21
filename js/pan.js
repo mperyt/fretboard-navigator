@@ -65,12 +65,14 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // px, so all six strings and the fret numbers show with the toolbar; else the stylesheet's 900 px minimum. In short
 // landscape the header may then sit above the window: the page is scrolled to the toolbar (fitLand), the header a
 // short scroll up (Safari on an iPhone leaves about 280 px with its bars and tabs). Measured again only when the
-// width changes (not when the browser's bars come and go as the page scrolls).
-let sizedW = -1;
-function sizeNeck() {
+// width changes at once; a change of height alone (the browser's bars, a short landscape) once it has settled
+// (settle(), below), so the neck does not chase the bars while they move.
+let sizedW = -1,
+  sizedPx = -1;
+function sizeNeck(force) {
   const w = wrap(),
     cw = html.clientWidth;
-  if (cw === sizedW) return false;
+  if (cw === sizedW && !force) return false;
   sizedW = cw;
   let px = 0;
   if (LAY === 'p') px = 1100;
@@ -81,15 +83,35 @@ function sizeNeck() {
     px = Math.round(Math.max(640, Math.min(1000, (avail * GEO.W) / GEO.H)));
   }
   w.style.setProperty('--neckw', px ? px + 'px' : '');
-  return true;
+  const was = sizedPx;
+  sizedPx = px;
+  return !force || px !== was;
 }
-// Short landscape: when the neck would end below the window, scroll the page so the toolbar is at its top.
+// Someone is typing, choosing in a list or reading a dialog: the page is not moved under them.
+function busy() {
+  const a = document.activeElement;
+  if (a && a.matches('input:not([type=range]), textarea, select, [contenteditable]:not([contenteditable=false])'))
+    return true;
+  return !!document.querySelector('[aria-expanded=true][aria-haspopup], dialog[open]');
+}
+// Short landscape: when the neck would end below the window, scroll the page so the toolbar is at its top. Never
+// while someone types or chooses (busy), nor when the player has moved the page since (only on a new layout).
+let ourScroll = 0,
+  paged = false; // the player scrolled the page since the last new layout
 function fitLand() {
-  if (LAY !== 'l') return;
+  if (LAY !== 'l' || busy()) return;
   const n = $('neck').getBoundingClientRect();
   if (n.bottom <= innerHeight) return;
+  ourScroll = performance.now() + 300;
   scrollTo({ top: Math.max(0, $('tbar').getBoundingClientRect().top + scrollY - 4), behavior: 'auto' });
 }
+addEventListener(
+  'scroll',
+  () => {
+    if (performance.now() > ourScroll) paged = true;
+  },
+  { passive: true },
+);
 
 // Where each view's neck is: the SVG x at the middle of the visible part, and the policy key it was set for.
 const pan = {},
@@ -185,6 +207,23 @@ function framePick() {
   if (fits(a, b)) frame(a, b);
   else reveal(noteX(cur[1]) - GEO.FW, noteX(cur[1]) + GEO.FW);
 }
+// Portrait: the bar at the bottom (Play, tempo) covers the page under it. Its height (it may wrap) is the page's
+// bottom padding (--dockh), and in pick mode the strings are brought above it, the pick bar kept in view.
+function dockTop() {
+  const d = $('tbdock');
+  return html.classList.contains('docked') && d.getClientRects().length ? d.getBoundingClientRect().top : innerHeight; // fixed: no offsetParent
+}
+function clearDock() {
+  const n = $('neck').getBoundingClientRect(),
+    low = n.top + ((GEO.Y0 + 5 * GEO.SP + 16) / GEO.H) * n.height, // under the low E string's notes
+    over = low - (dockTop() - 4);
+  if (over <= 0) return;
+  const top = Math.min($('pickbar').hidden ? n.top : $('pickbar').getBoundingClientRect().top, n.top);
+  ourScroll = performance.now() + 300;
+  scrollBy({ top: Math.min(over, Math.max(0, top)), behavior: 'auto' });
+}
+if (typeof ResizeObserver === 'function')
+  new ResizeObserver(() => html.style.setProperty('--dockh', $('tbdock').offsetHeight + 'px')).observe($('tbdock'));
 
 // After every ui(): the neck's size, then where it is (see plan), then the buttons that depend on it.
 export function anchor() {
@@ -206,10 +245,38 @@ export function anchor() {
   }
   wideUi(m);
 }
-// Rotation or a new window size: the layout, the neck's width, and each view's region kept.
+// Rotation or a new window size: the layout, the neck's width, and each view's region kept. A new width is a new
+// layout (rotation): measured at once. A new height alone (the browser's bars, a split view) is measured once it
+// has settled; the page then moves to the neck only if the player has not moved it since the last new layout.
+let lastW = -1,
+  lastH = -1,
+  settleT = 0;
 function resized() {
   layout();
+  const wNew = innerWidth !== lastW,
+    hNew = innerHeight !== lastH;
+  lastW = innerWidth;
+  lastH = innerHeight;
+  if (wNew) paged = false;
   if (sizeNeck()) fitLand();
+  // a field being typed in stays in view (the new layout may have moved it)
+  const a = document.activeElement;
+  if (a && a.matches('input:not([type=range]), textarea')) a.scrollIntoView({ block: 'nearest' });
+  else if (hNew) {
+    clearTimeout(settleT);
+    settleT = setTimeout(settle, 350);
+  }
+  keepPan();
+}
+function settle() {
+  if (!sizeNeck(true)) {
+    if (!paged) fitLand();
+    return;
+  }
+  keepPan();
+  if (!paged) fitLand();
+}
+function keepPan() {
   const g = G(),
     v = st.view;
   // the same middle as before (an end of the neck stays at its end); a view never placed yet gets its policy
@@ -354,7 +421,9 @@ function edgeUi() {
   }
   if (B) {
     const nr = $('neck').getBoundingClientRect();
-    box.style.setProperty('--y', Math.round(nr.top - box.getBoundingClientRect().top + nr.height / 2 - 22) + 'px');
+    // over the fret numbers, under the low E string's notes: no note is covered
+    const y = nr.top - box.getBoundingClientRect().top + ((GEO.Y0 + 5 * GEO.SP + 15) / GEO.H) * nr.height;
+    box.style.setProperty('--y', Math.round(y) + 'px');
   }
 }
 {
@@ -379,8 +448,10 @@ for (const n of [1, 2])
   };
 // Pick mode on a phone: a bar above the neck says what to do, with Cancel (the legend under the neck is out of sight).
 function pickBar() {
-  const on = compact() && st.view === 'run' && rt.picking;
+  const on = compact() && st.view === 'run' && rt.picking,
+    was = !$('pickbar').hidden;
   $('pickbar').hidden = !on;
+  if (on && !was) requestAnimationFrame(() => requestAnimationFrame(clearDock)); // laid out with the bar
   if (on) $('pickbartxt').textContent = L(st.rdir === 'both' ? 'pk_bar_both' : 'pk_bar');
 }
 $('pickcancel').onclick = () => {

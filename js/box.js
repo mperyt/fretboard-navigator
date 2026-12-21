@@ -255,6 +255,19 @@ const svgX = cx => {
   const r = $('neck').getBoundingClientRect();
   return ((cx - r.left) / r.width) * GEO.W;
 };
+// The note under an ear at the pointer, clicked as if the ear were not there (it plays, or in pick mode sets the start).
+function throughEar(e, ev) {
+  const ears = $('bxears');
+  ears.style.pointerEvents = 'none';
+  const under = document.elementFromPoint(ev.clientX, ev.clientY);
+  ears.style.pointerEvents = '';
+  const g = under && $('neck').contains(under) && under.closest('[data-s]');
+  if (!g) return false;
+  rt.pairp = null;
+  e.blur();
+  g.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: ev.clientX, clientY: ev.clientY }));
+  return true;
+}
 for (const n of [1, 2]) {
   const e = $('bxe' + n);
   e.addEventListener('pointerdown', ev => {
@@ -303,8 +316,14 @@ for (const n of [1, 2]) {
   });
   e.addEventListener('pointerup', ev => {
     if (!drag || drag.id !== ev.pointerId) return;
-    const p = rt.pairp;
+    const p = rt.pairp,
+      tap = !drag.moved;
     drag = null;
+    // a tap (no drag) on the ear over a note is a tap on that note: the ear's hit area reaches the high E string
+    if (tap) {
+      tipOff(false);
+      if (throughEar(e, ev)) return;
+    }
     rt.pairp = null;
     tipOff(false);
     if (p && (p.cg !== st.cg || p.cgd !== st.cgd)) pairSet(p);

@@ -3988,7 +3988,7 @@ test('phone, Neck map: the box is centred, a pan survives relabelling and rotati
   assert.equal(await page.getAttribute('#bxgo2', 'data-side'), 'r');
   const nk = await page.locator('.neckwrap').boundingBox(),
     gb = await page.locator('#bxgo2').boundingBox();
-  assert.ok(gb.y > nk.y && gb.y + gb.height < nk.y + nk.height, 'on the neck');
+  assert.ok(gb.y > nk.y && gb.y < nk.y + nk.height, 'on the neck, at its bottom edge');
   assert.ok(gb.x + gb.width > nk.x + nk.width - 20, 'at its right edge');
   await page.click('#bxgo2');
   near(await midFret(page), 13, 0.3, 'Show box 2: A 12–15');
@@ -4160,6 +4160,241 @@ test('phone landscape: all six strings and the fret numbers on the first screen;
       `desktop ${v}: the whole neck`,
     );
   }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// ---------- Stage 02A review (21 Dec 2026): the five cases of the mobile QA ----------
+// WCAG contrast of two computed rgb() colours.
+const contrast = (a, b) => {
+  const lum = c => {
+    const [r, g, bl] = c
+      .match(/\d+(\.\d+)?/g)
+      .slice(0, 3)
+      .map(v => {
+        v = +v / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+// The topmost element at the centre of a note's dot, and whether it is that note.
+const hitNote = (page, s, f) =>
+  page.evaluate(
+    ([s, f]) => {
+      const g = document.querySelector(`#neck g[data-s="${s}"][data-f="${f}"]`);
+      if (!g) return null;
+      const r = g.querySelector('circle').getBoundingClientRect(),
+        x = r.left + r.width / 2,
+        y = r.top + r.height / 2,
+        top = document.elementFromPoint(x, y);
+      return {
+        x,
+        y,
+        inView: x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight,
+        self: !!top && g.contains(top),
+        on: top ? top.id || top.closest('[id]')?.id || top.tagName : null,
+      };
+    },
+    [s, f],
+  );
+
+test('phone review 1 and 4: the pick bar is readable, and a root to pick is never under the bottom bar', async () => {
+  for (const [w, h, s, lang, theme] of [
+    [390, 650, { rdir: 'up', rstyle: 'oct' }, 'en', 'dark'],
+    [343, 550, { rdir: 'both', rstyle: 'free', nps: 0 }, 'en', 'light'],
+    [320, 480, { rdir: 'both', rstyle: 'free', nps: 0 }, 'fr', 'dark'],
+    [375, 598, { rdir: 'up', rstyle: 'oct' }, 'fr', 'light'],
+  ]) {
+    const ctx = await seeded(
+      { view: 'run', t: 0, sc: 'maj', lab: 'n', rbox: false, lang, theme, ...s },
+      { viewport: { width: w, height: h }, hasTouch: true, isMobile: true },
+    );
+    const { page, errors } = await openPage(ctx);
+    await page.click('#pick');
+    await page.waitForTimeout(300);
+    const c = await page.evaluate(() => {
+      const t = getComputedStyle(document.getElementById('pickbartxt')),
+        b = getComputedStyle(document.getElementById('pickbar'));
+      return { fg: t.color, bg: b.backgroundColor, text: document.getElementById('pickbartxt').textContent };
+    });
+    assert.ok(c.text.length > 10, 'an instruction');
+    assert.ok(contrast(c.fg, c.bg) >= 4.5, `${w}×${h} ${theme}: contrast ${contrast(c.fg, c.bg).toFixed(2)}`);
+    assert.equal(await page.isVisible('.legend .pickmsg'), false, 'no second instruction under the neck');
+    // at least one ringed root: in view and the topmost thing under its centre
+    const picks = await page.$$eval('#neck g[data-pick]', gs => gs.map(g => [+g.dataset.s, +g.dataset.f]));
+    let free = 0;
+    for (const [s2, f] of picks) {
+      const r = await hitNote(page, s2, f);
+      if (r && r.inView && r.self) free++;
+    }
+    assert.ok(free >= 1, `${w}×${h}: ${free} of ${picks.length} roots can be tapped`);
+    const pb = await page.locator('#pickbar').boundingBox();
+    assert.ok(pb.y >= 0, 'the pick bar in view');
+    // a tap on that root sets the start and ends pick mode
+    for (const [s2, f] of picks) {
+      const r = await hitNote(page, s2, f);
+      if (!(r && r.inView && r.self)) continue;
+      await page.mouse.click(r.x, r.y);
+      break;
+    }
+    await page.waitForTimeout(150);
+    assert.equal(await page.getAttribute('#pick', 'aria-pressed'), 'false');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('phone review 2: a change of height alone fits the neck again, by any path, unless the page was moved', async () => {
+  const bottoms = async page =>
+    page.evaluate(() => {
+      const n = document.getElementById('neck').getBoundingClientRect(),
+        p = document.getElementById('play').getBoundingClientRect();
+      return {
+        neck: Math.round(n.bottom),
+        top: Math.round(n.top),
+        play: p.top >= 0 && p.bottom <= innerHeight,
+        h: innerHeight,
+      };
+    });
+  for (const s of [
+    { view: 'one', str: 4 },
+    { view: 'map', mbox: true, cg: 3, cgd: 2 },
+    { view: 'run', rdir: 'both', rstyle: 'free' },
+  ]) {
+    const ctx = await seeded(
+      { t: 9, sc: 'maj', lab: 'n', ...s },
+      { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true },
+    );
+    const { page, errors } = await openPage(ctx);
+    await page.waitForTimeout(200);
+    await rotate(page, 844, 281); // the browser's bars: height only
+    await page.waitForTimeout(500);
+    const a = await bottoms(page);
+    assert.ok(a.neck <= a.h && a.top >= 0 && a.play, `${s.view}, height only: ${JSON.stringify(a)}`);
+    // back, and the same final size from portrait
+    await rotate(page, 844, 390);
+    await page.waitForTimeout(500);
+    await rotate(page, 390, 844);
+    await page.waitForTimeout(300);
+    await rotate(page, 844, 281);
+    await page.waitForTimeout(500);
+    const b = await bottoms(page);
+    assert.ok(b.neck <= b.h && b.top >= 0 && b.play, `${s.view}, from portrait: ${JSON.stringify(b)}`);
+    const wa = await page.evaluate(() => document.getElementById('neck').getBoundingClientRect().width);
+    // the player scrolls up to the header: bars showing again do not pull the page back
+    await page.mouse.move(400, 100);
+    await page.mouse.wheel(0, -600);
+    await page.waitForTimeout(300);
+    const y0 = await page.evaluate(() => scrollY);
+    await rotate(page, 844, 300);
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => scrollY), y0, `${s.view}: the page stays where the player put it`);
+    assert.ok(wa > 600, 'a neck');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('phone review 3: a tap on a note under a box ear plays that note, the Show box buttons cover no note', async () => {
+  const ctx = await seeded(
+    { view: 'map', t: 9, sc: 'mpent', mbox: true, cg: 2, lab: 'n' },
+    { viewport: { width: 390, height: 650 }, hasTouch: true, isMobile: true },
+  );
+  const { page, errors } = await openPage(ctx);
+  await page.waitForTimeout(200);
+  const tapNote = async (s, f) => {
+    const r = await hitNote(page, s, f);
+    assert.ok(r && r.inView, `string ${s + 1} fret ${f} in view`);
+    const before = await page.evaluate(() => window.__notes.length),
+      st0 = await saved(page);
+    await page.mouse.click(r.x, r.y);
+    await page.waitForTimeout(150);
+    const n = await page.evaluate(() => window.__notes.slice(-1)[0]),
+      count = (await page.evaluate(() => window.__notes.length)) - before,
+      st1 = await saved(page);
+    assert.equal(count, 1, `one sound for string ${s + 1} fret ${f} (under ${r.on})`);
+    assert.equal(n, [64, 59, 55, 50, 45, 40][s] + f, 'that note');
+    assert.deepEqual([st1.cg, st1.cgd], [st0.cg, st0.cgd], 'the boxes do not move');
+    return r.on;
+  };
+  // high E, fret 5 (A): under the box's ear
+  assert.match(await tapNote(0, 5), /bxe1/);
+  // two boxes, E 5–8 and D 7–10: fret 10 on the high E too
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('fretnav.v1'));
+    localStorage.setItem('fretnav.v1', JSON.stringify({ ...s, cgd: 1 }));
+  });
+  await page.reload();
+  await page.waitForTimeout(250);
+  await tapNote(0, 5);
+  await tapNote(0, 8);
+  // and in intervals, both labels
+  await choose(page, 'labsel', 'b');
+  await tapNote(0, 5);
+  // a drag on an ear still moves the box, with no note
+  const e1 = await page.locator('#bxe1').boundingBox(),
+    n0 = await page.evaluate(() => window.__notes.length);
+  await page.mouse.move(e1.x + 10, e1.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(e1.x - 60, e1.y + 8, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  assert.equal(await page.evaluate(() => window.__notes.length), n0, 'no note during a drag');
+  assert.notEqual((await saved(page)).cg, 2, 'the box moved');
+  // a far pair in A major: the Show box buttons cover no note dot
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('fretnav.v1'));
+    localStorage.setItem('fretnav.v1', JSON.stringify({ ...s, sc: 'maj', lab: 'n', cg: 3, cgd: 2 }));
+  });
+  await page.reload();
+  await page.waitForTimeout(250);
+  for (const n of [2, 1]) {
+    if (!(await page.isVisible('#bxgo' + n))) continue;
+    const covered = await page.evaluate(id => {
+      const b = document.getElementById(id).getBoundingClientRect();
+      return [...document.querySelectorAll('#neck g[data-s] circle')].filter(c => {
+        const r = c.getBoundingClientRect(),
+          x = r.left + r.width / 2,
+          y = r.top + r.height / 2;
+        return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
+      }).length;
+    }, 'bxgo' + n);
+    assert.equal(covered, 0, `Show box ${n} covers no note`);
+    await page.click('#bxgo' + n);
+    await page.waitForTimeout(150);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone review 5: rotating with the chart text focused keeps it in view, its draft kept', async () => {
+  const ctx = await seeded(
+    { view: 'prog', pview: 'edit' },
+    { viewport: { width: 390, height: 650 }, hasTouch: true, isMobile: true },
+  );
+  const { page, errors } = await openPage(ctx);
+  await page.click('#pchartbtn');
+  await page.click('#chart');
+  await page.press('#chart', 'End');
+  await page.type('#chart', ' | NOPE');
+  const inView = () =>
+    page.evaluate(() => {
+      const r = document.getElementById('chart').getBoundingClientRect();
+      return r.top >= -1 && r.bottom <= innerHeight + 1 && document.activeElement.id === 'chart'
+        ? true
+        : JSON.stringify([r.top, r.bottom, innerHeight, scrollY, document.activeElement.id]);
+    });
+  assert.equal(await inView(), true, 'portrait');
+  await rotate(page, 844, 281);
+  await page.waitForTimeout(500);
+  assert.equal(await inView(), true, 'landscape: still in view and focused');
+  await rotate(page, 390, 650);
+  await page.waitForTimeout(500);
+  assert.equal(await inView(), true, 'portrait again');
+  assert.match(await page.inputValue('#chart'), /\| NOPE$/, 'the draft kept');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
