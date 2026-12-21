@@ -4,6 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 21 December 2026
 
+- #36 On a phone, Neck map, One string and Diagonal run get a compact header (Key and labels summaries), a bigger neck that keeps its place per view, Play at the bottom, Show box 1 / 2, a Chords menu, labelled strings, Follow run and Back to start.
 - #35 Progression opens in Practice: the chart in one row (name, where Play starts or the bar and beat, the chords in a strip that follows playback); a Practice / Edit switch at the upper left opens the full editor without stopping the music.
 
 ## 19 December 2026
