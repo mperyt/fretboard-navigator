@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 21 December 2026
+
+- #35 Progression opens in Practice: the chart in one row (name, bar and beat, the chords in a strip that follows playback) with Edit chart for the full editor; switching never stops the music.
+
 ## 19 December 2026
 
 - #34 A single box now has an ear at its left end: drag it to move the box to another shape, as with two boxes.
