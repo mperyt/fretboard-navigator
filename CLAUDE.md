@@ -242,7 +242,7 @@ An element with `data-tip="…"` shows a tooltip on hover, focus or tap (one sha
 
 ### Service worker
 
-`sw.js`: network first for the app's own files (so updates arrive on the next online visit), cache fallback offline; Google Fonts cached on first use. If you change icons or the manifest, bump `CACHE` (`neckster-v7` → `neckster-v8`). On activate, the worker deletes every cache with another name.
+`sw.js`: network first for the app's own files (so updates arrive on the next online visit), cache fallback offline; Google Fonts cached on first use. If you change icons or the manifest, bump `CACHE` (`neckster-v8` → `neckster-v9`). On activate, the worker deletes every cache with another name.
 
 ## Conventions
 
