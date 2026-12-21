@@ -69,9 +69,9 @@ export const goView = async (page, v, { practice = false } = {}) => {
   else await choose(page, 'viewpick', v);
   if (v === 'prog' && !practice) await editChart(page);
 };
-// Progression: from Practice to Edit chart (nothing to do when the editor shows already).
+// Progression: the switch to Edit (nothing to do when the editor shows already).
 export const editChart = async page => {
-  if (await page.isVisible('#ppedit')) await page.click('#ppedit');
+  if ((await page.getAttribute('#pmedit', 'aria-pressed')) !== 'true') await page.click('#pmedit');
 };
 export const pickScale = (page, v) => choose(page, 'scale', v);
 export const pickTonic = (page, v) => choose(page, 'tonic', v);

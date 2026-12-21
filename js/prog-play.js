@@ -89,7 +89,7 @@ function progStep(time) {
 function progShow(mk, now, t) {
   if (mk.b < 0) {
     $('pstat').textContent = L('countin', { a: mk.b + st.bpb + 1, b: st.bpb });
-    practiceTick(null, $('pstat').textContent);
+    practiceTick(null, { a: mk.b + st.bpb + 1, b: st.bpb });
     return;
   }
   const pos = mk.pos + Math.min(0.999, (now - t) / mk.spb);
@@ -110,7 +110,7 @@ function progShow(mk, now, t) {
   }
   const card = document.querySelector('#bars .card[data-ci="' + i + '"] .pr');
   if (card) card.style.width = Math.round(((pos - e.start) / e.beats) * 100) + '%';
-  practiceTick(pos, $('pstat').textContent);
+  practiceTick(pos);
 }
 // ended: the chart came to its end (no loop): the selection stays where Play started.
 export function progStop(ended) {

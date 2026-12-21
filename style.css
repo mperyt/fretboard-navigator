@@ -1435,13 +1435,82 @@ kbd {
 /* Practice: the chart in one row (its name and where it is, the chords in a strip that scrolls sideways, Follow
    current chord, Edit chart); in Practice the strip's head, the chips, the text and the chip editor are hidden (their
    state is kept). The row keeps its height whatever the chart's length. */
-.strip.practice > .striphead,
+.strip.practice .striphead,
 .strip.practice > #chartbox,
 .strip.practice > #bars,
 .strip.practice > #chipedit {
   display: none;
 }
+/* the top row of Progression: the Practice / Edit switch first, then Practice's row or the editor's head. The switch
+   is centred in the 64 px Practice row and keeps that place in Edit (its head starts level with the switch). */
+.ptop {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px 16px;
+  min-height: 64px;
+}
+.pmsw {
+  flex: none;
+  display: inline-flex;
+  margin-top: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.pmsw > button {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+  height: 41px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pmsw > button + button {
+  border-left: 1.5px solid var(--ink);
+}
+/* each label keeps room for its bold self, so the segments keep their width when the selection changes */
+.pmsw > button > span,
+.pmsw > button::after {
+  grid-area: 1 / 1;
+}
+.pmsw > button::after {
+  content: '✓ ' attr(data-w);
+  font-weight: 700;
+  visibility: hidden;
+  height: 0;
+}
+.pmsw > button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
+}
+.pmsw > button[aria-pressed='true'] {
+  background: var(--sel);
+  color: var(--onsel);
+  font-weight: 700;
+  cursor: default;
+}
+/* the selected segment: filled and bold, with a check mark before it (not only a colour) */
+.pmsw > button[aria-pressed='true'] > span::before {
+  content: '✓ ';
+}
+.pmsw > button[aria-disabled='true'] {
+  color: var(--mute);
+  cursor: not-allowed;
+}
+.pmsw > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+.ptop .striphead {
+  flex: 1 1 0;
+  margin: 10px 0 0;
+}
 .prac {
+  flex: 1 1 0;
   display: flex;
   align-items: center;
   gap: 8px 12px;
@@ -1451,22 +1520,33 @@ kbd {
   display: none;
 }
 .ppname {
-  flex: 0 1 210px;
-  min-width: 110px;
+  flex: 0 1 auto;
+  min-width: 120px;
+  max-width: 230px;
   display: flex;
   flex-direction: column;
   line-height: 1.25;
 }
-.ppname b {
+/* a long name is cut first (the asterisk of a modified preset stays); the position below keeps its room */
+.ppt {
+  display: flex;
+  min-width: 0;
   font-size: 17px;
   white-space: nowrap;
+}
+#ppname {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ppname b.mod {
-  font-style: italic;
+.ppmod {
+  flex: none;
+  margin-left: 3px;
+}
+.ppmod[hidden] {
+  display: none;
 }
 #pppos {
+  flex: none;
   font-size: 14px;
   color: var(--mute);
   font-variant-numeric: tabular-nums;
@@ -1582,20 +1662,25 @@ kbd {
 .pc.on:focus-visible {
   outline-color: var(--onsel);
 }
-#ppfollow,
-#ppedit {
+#ppfollow {
   flex: none;
 }
 #ppfollow[hidden] {
   display: none;
 }
-#ppback {
-  border: 0;
-}
+/* narrow: the strip on its own line under the name; the switch keeps its labels and its place */
 @media (max-width: 500px) {
+  .ptop {
+    flex-wrap: wrap;
+  }
   .prac {
     flex-wrap: wrap;
+    flex-basis: 100%;
     height: auto;
+  }
+  .ptop .striphead {
+    flex-basis: 100%;
+    margin-top: 0;
   }
   .ppname {
     flex: 1 1 0;
