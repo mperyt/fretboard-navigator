@@ -1090,3 +1090,194 @@ test('presetModified: chips, scale, beats per bar and tempo count; the tonic doe
   assert.equal(F.presetModified(Object.assign({}, m, { pbpm: 91 })), true);
   assert.equal(F.presetModified(Object.assign({}, m, { psel: null })), false, 'no preset');
 });
+
+// ---------- The progression's timeline (Practice strip, playback cursor) ----------
+import { ACCEPT_CHART, CANON_CHART } from './fixtures.mjs';
+const acceptTl = () => {
+  const chips = F.chartChips(ACCEPT_CHART, 4, 9, 'min');
+  return F.timeline(F.chipEvents(chips, 9, 'min', 4), 4);
+};
+
+test('timeline: the acceptance chart is 16 events in 16 bars, exactly 64 beats', () => {
+  const tl = acceptTl(),
+    typed = F.timeline(F.parseChart(ACCEPT_CHART, 4), 4);
+  for (const t of [tl, typed]) {
+    assert.equal(t.total, 64);
+    assert.equal(t.bars, 16);
+    assert.equal(t.events.length, 16);
+    assert.equal(t.events.at(-1).end, 64);
+  }
+  assert.deepEqual(
+    tl.events.map(e => e.sym),
+    [
+      'Bm7♭5',
+      'E7',
+      'Am7',
+      'Dm7',
+      'G7',
+      'Cmaj7',
+      'Fmaj7',
+      'Bm7♭5',
+      'E7',
+      'Am7',
+      'A7',
+      'Dm7',
+      'Esus4',
+      'E7',
+      'Am7',
+      'B♭°7',
+    ],
+  );
+  assert.deepEqual(
+    tl.events.map(e => e.id),
+    tl.events.map((e, k) => k),
+    'each occurrence keeps its own id, repeats included',
+  );
+  // The chart as typed keeps A♯dim7; a chip names its root from the scale degree (♭ii), so it reads B♭°7.
+  assert.equal(typed.events[15].sym, 'A♯dim7');
+  assert.equal(tl.events[15].rn, '♭ii°7');
+});
+
+test('timeline: bars 3-4 are one eight-beat Am7, then Dm7 at bar 5', () => {
+  const tl = acceptTl();
+  for (let pos = 8; pos < 16; pos++) {
+    const a = F.tlAt(tl, pos);
+    assert.equal(a.k, 2, 'beat ' + pos);
+    assert.equal(a.ev.sym, 'Am7');
+    assert.equal(a.bar, 3 + Math.floor((pos - 8) / 4));
+    assert.equal(a.beat, ((pos - 8) % 4) + 1);
+    assert.equal(a.held, pos >= 12, 'bar 4 holds the chord over, no new attack');
+  }
+  assert.equal(tl.events[2].beats, 8);
+  const n = F.tlNext(tl, 2, true);
+  assert.equal(n.sym, 'Dm7');
+  assert.deepEqual([n.bar, n.beat], [5, 1]);
+});
+
+test('timeline: bar 8, beat 2 is event 7, Fmaj7 (F A C E), between Cmaj7 and Bm7♭5 at bar 9', () => {
+  const tl = acceptTl(),
+    a = F.tlAt(tl, 7 * 4 + 1);
+  assert.equal(a.k + 1, 7, 'event 7, counted from 1');
+  assert.equal(a.ev.sym, 'Fmaj7');
+  assert.deepEqual(a.ev.notes, ['F', 'A', 'C', 'E']);
+  assert.deepEqual([a.bar, a.beat], [8, 2]);
+  assert.equal(F.tlPrev(tl, a.k, true).sym, 'Cmaj7');
+  const n = F.tlNext(tl, a.k, true);
+  assert.equal(n.sym, 'Bm7♭5');
+  assert.deepEqual([n.bar, n.beat], [9, 1]);
+});
+
+test('timeline: bar 14 is Esus4 on beats 1-2 and E7 on beats 3-4; bars 15-16 a six-beat Am7 and the °7', () => {
+  const tl = acceptTl(),
+    bars = F.tlBars(tl);
+  assert.equal(bars.length, 16);
+  assert.deepEqual(
+    bars[13].segs.map(s => [tl.events[s.k].sym, s.at, s.beats, s.held]),
+    [
+      ['Esus4', 0, 2, false],
+      ['E7', 2, 2, false],
+    ],
+  );
+  const am = tl.events[14],
+    dim = tl.events[15];
+  assert.deepEqual([am.sym, am.beats, am.bar, am.beat], ['Am7', 6, 15, 1]);
+  assert.deepEqual([dim.beats, dim.bar, dim.beat], [2, 16, 3]);
+  assert.deepEqual(
+    bars[15].segs.map(s => [s.k, s.at, s.beats, s.offset, s.held]),
+    [
+      [14, 0, 2, 4, true],
+      [15, 2, 2, 0, false],
+    ],
+    'bar 16: the rest of the Am7 (held over, 4 beats into it), then the °7',
+  );
+  assert.deepEqual(
+    bars[3].segs.map(s => [s.k, s.at, s.beats, s.offset, s.held]),
+    [[2, 0, 4, 4, true]],
+  );
+  assert.ok(bars.every(b => b.beats === 4 && b.segs.reduce((x, s) => x + s.beats, 0) === 4));
+});
+
+test('timeline: the end comes after 64 beats; only a loop goes back to Bm7♭5', () => {
+  const tl = acceptTl(),
+    last = tl.events.length - 1;
+  assert.equal(F.tlAt(tl, 63.99).k, last);
+  assert.equal(F.tlAt(tl, 64), null);
+  assert.equal(F.tlAt(tl, -1), null, 'count-in: no event yet');
+  assert.equal(F.tlNext(tl, last, false), null);
+  assert.equal(F.tlNext(tl, last, true).sym, 'Bm7♭5');
+  assert.equal(F.tlPrev(tl, 0, false), null);
+  assert.equal(F.tlPrev(tl, 0, true).k, last);
+});
+
+test('timeline: the playback cursor walks the chart with no reset: one attack per event, loops after 64 beats', () => {
+  const tl = acceptTl();
+  // the scheduler's beats (progBeat) read through tlAt, as progShow does, twice round with loop
+  const ks = Array.from({ length: 128 }, (_, b) => F.tlAt(tl, F.progBeat(b, 0, tl.total, true)).k);
+  const attacks = ks.filter((k, b) => b === 0 || k !== ks[b - 1]);
+  assert.equal(attacks.length, 32, 'every event starts once per pass, a held chord never again');
+  assert.deepEqual(attacks.slice(0, 16), [...Array(16).keys()]);
+  assert.equal(ks[64], 0, 'beat 65 is the first chord again');
+  // from the selected event (Play starts on it), without loop: to the end, then nothing
+  const from = F.progFrom(tl.events, 7);
+  const once = Array.from({ length: 40 }, (_, b) => F.progBeat(b, from, tl.total, false));
+  assert.equal(once.filter(x => x >= 0).length, 64 - 32);
+  assert.equal(F.tlAt(tl, once[0]).k, 7);
+});
+
+test('timeline: Christmas Canon in A major: two E occurrences; G♯ is 3 of E and 7 in A', () => {
+  const chips = F.chartChips(CANON_CHART, 4, 9, 'maj'),
+    tl = F.timeline(F.chipEvents(chips, 9, 'maj', 4), 4);
+  assert.equal(tl.total, 32);
+  const es = tl.events.filter(e => e.sym === 'E');
+  assert.deepEqual(
+    es.map(e => [e.k, e.bar]),
+    [
+      [1, 2],
+      [7, 8],
+    ],
+  );
+  assert.notEqual(es[0].id, es[1].id);
+  assert.equal(F.tlAt(tl, 4).k, 1);
+  assert.equal(F.tlAt(tl, 28).k, 7);
+  const m = F.model({ t: 9, sc: 'maj' }),
+    gs = 8;
+  assert.equal(F.ivLabel(gs, m, es[0].c, es[0].c), '3', 'from the chord root');
+  assert.equal(F.ivLabel(gs, m, null, es[0].c), '7', 'from the scale tonic A');
+});
+
+test('timeline: one event, mixed and fractional beats, a short last bar, 32 bars, seeking inside an event', () => {
+  const one = F.timeline(F.parseChart('Am', 4), 4);
+  assert.deepEqual([one.events.length, one.total, one.bars], [1, 4, 1]);
+  assert.equal(F.tlNext(one, 0, false), null);
+  assert.equal(F.tlNext(one, 0, true).k, 0, 'a loop of one chord comes back to it');
+  // three chords in a 4/4 bar: 4/3 beats each
+  const tri = F.timeline(F.parseChart('C G Am', 4), 4);
+  assert.equal(F.tlAt(tri, 4 / 3).k, 1);
+  assert.equal(F.tlAt(tri, 4 / 3).beat, 2);
+  assert.equal(tri.events[2].beat, 3);
+  // a last bar of one beat ('G |')
+  const short = F.timeline(F.parseChart('C | G |', 4), 4);
+  assert.equal(short.total, 5);
+  assert.equal(short.bars, 2);
+  assert.deepEqual(
+    F.tlBars(short).map(b => b.beats),
+    [4, 1],
+  );
+  // 3/4 and 6/4
+  const w = F.timeline(F.parseChart('C . . . . . | G', 3), 3);
+  assert.deepEqual(
+    F.tlBars(w).map(b => b.segs.map(s => [s.k, s.held])),
+    [[[0, false]], [[0, true]], [[1, false]]],
+  );
+  // 32 bars
+  const long = F.timeline(
+    F.parseChart(Array(32).fill('C | G').join(' | ').split(' | ').slice(0, 32).join(' | '), 4),
+    4,
+  );
+  assert.equal(long.bars, 32);
+  assert.equal(long.events.length, 32);
+  // seeking inside the eight-beat Am7 selects it, at its real start
+  assert.deepEqual(F.tlSeek(acceptTl(), 13.5), { k: 2, start: 8, bar: 3, beat: 1 });
+  assert.equal(F.timeline({ err: 'e_empty' }, 4), null);
+  assert.equal(F.timeline(F.chipEvents([], 0, 'maj', 4), 4), null);
+});

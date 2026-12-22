@@ -1432,6 +1432,269 @@ kbd {
   border-color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--ink);
 }
+/* Practice: the chart in one row (its name and where it is, the chords in a strip that scrolls sideways, Follow
+   current chord, Edit chart); in Practice the strip's head, the chips, the text and the chip editor are hidden (their
+   state is kept). The row keeps its height whatever the chart's length. */
+.strip.practice .striphead,
+.strip.practice > #chartbox,
+.strip.practice > #bars,
+.strip.practice > #chipedit {
+  display: none;
+}
+/* the top row of Progression: the Practice / Edit switch first, then Practice's row or the editor's head. The switch
+   is centred in the 64 px Practice row and keeps that place in Edit (its head starts level with the switch). */
+.ptop {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px 16px;
+  min-height: 64px;
+}
+.pmsw {
+  flex: none;
+  display: inline-flex;
+  margin-top: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.pmsw > button {
+  display: inline-grid;
+  align-items: center;
+  justify-items: center;
+  height: 41px;
+  padding: 0 16px;
+  border: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.pmsw > button + button {
+  border-left: 1.5px solid var(--ink);
+}
+/* each label keeps room for its bold self, so the segments keep their width when the selection changes */
+.pmsw > button > span,
+.pmsw > button::after {
+  grid-area: 1 / 1;
+}
+.pmsw > button::after {
+  content: '✓ ' attr(data-w);
+  font-weight: 700;
+  visibility: hidden;
+  height: 0;
+}
+.pmsw > button:hover {
+  background: color-mix(in srgb, var(--ink) 8%, var(--bg));
+}
+.pmsw > button[aria-pressed='true'] {
+  background: var(--sel);
+  color: var(--onsel);
+  font-weight: 700;
+  cursor: default;
+}
+/* the selected segment: filled and bold, with a check mark before it (not only a colour) */
+.pmsw > button[aria-pressed='true'] > span::before {
+  content: '✓ ';
+}
+.pmsw > button[aria-disabled='true'] {
+  color: var(--mute);
+  cursor: not-allowed;
+}
+.pmsw > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+.ptop .striphead {
+  flex: 1 1 0;
+  margin: 10px 0 0;
+}
+.prac {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  height: 64px;
+}
+.prac[hidden] {
+  display: none;
+}
+.ppname {
+  flex: 0 1 auto;
+  min-width: 120px;
+  max-width: 230px;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+/* the name opens the presets: a flat menu button; a long name is cut first (the asterisk of a modified preset stays);
+   the position below keeps its room */
+.pppick {
+  min-width: 0;
+}
+.pppick .mk-mbtn {
+  min-height: 40px;
+  padding: 0 2px 0 0;
+  border: 0;
+  background: none;
+  font-size: 17px;
+  font-weight: 700;
+}
+/* room for the last letter of an italic (modified) name */
+.pppick .mk-mval {
+  padding-right: 3px;
+}
+@media (hover: hover) {
+  .pppick .mk-mbtn:hover {
+    text-decoration: underline;
+  }
+}
+#pppos {
+  flex: none;
+  font-size: 14px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ppscroll {
+  flex: 1 1 auto;
+  position: relative;
+  height: 64px;
+  padding: 4px 3px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.ppscroll.fr {
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+.ppscroll.fl {
+  mask-image: linear-gradient(to right, transparent, #000 36px);
+}
+.ppscroll.fl.fr {
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+.pprow {
+  display: flex;
+  gap: 4px;
+}
+/* one chord: where it starts (bar, or bar.beat), its numeral, its symbol and, when it is not one bar, its beats;
+   a chord that starts a bar has a wider gap before it. Width grows with the beats. */
+.pc {
+  flex: var(--g) 0 max(56px, calc(var(--g) * 14px));
+  min-width: max-content;
+  height: 48px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 2px 10px 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.pc.bs:not(:first-child) {
+  margin-left: 6px;
+}
+.pc-top {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.15;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.pc-rn {
+  font-weight: 600;
+  color: var(--ink);
+}
+.pc-sym {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.pc-sym small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mute);
+  margin-left: 5px;
+}
+.pc-pr {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 0;
+  background: #e5484d;
+}
+/* the chord playing (or selected): inverted, with a bar along its top; the next one: a dashed border */
+.pc.on {
+  background: var(--sel);
+  border-color: var(--sel);
+  color: var(--onsel);
+}
+.pc.on .pc-top,
+.pc.on .pc-rn,
+.pc.on small {
+  color: inherit;
+}
+.pc.on::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: #e5484d;
+}
+.pc.nx {
+  border: 1.5px dashed var(--ink);
+}
+.pc:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+.pc.on:focus-visible {
+  outline-color: var(--onsel);
+}
+#ppfollow {
+  flex: none;
+}
+#ppfollow[hidden] {
+  display: none;
+}
+/* narrow: the strip on its own line under the name; the switch keeps its labels and its place */
+@media (max-width: 500px) {
+  .ptop {
+    flex-wrap: wrap;
+  }
+  .prac {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    height: auto;
+  }
+  .ptop .striphead {
+    flex-basis: 100%;
+    margin-top: 0;
+  }
+  .ppname {
+    flex: 1 1 0;
+    max-width: none;
+  }
+  .ppscroll {
+    order: 5;
+    flex-basis: 100%;
+  }
+}
 
 /* ---------- Controls below the neck, scale info, tooltips ---------- */
 .tip {

@@ -5,7 +5,7 @@ import { model, boxIdx, boxAllowed, boxFit, cagedWindows, boxPair, boxShown, pai
 import { $, esc, menu, tipOff } from './ui-kit.js';
 import { st, rt, save } from './state.js';
 import { L } from './i18n.js';
-import { set, draw } from './app.js';
+import { set, draw, ui } from './app.js';
 import { legend } from './neck.js';
 import { toolbar } from './toolbar.js';
 export const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox) || (S.view === 'prog' && S.pbox);
@@ -28,15 +28,17 @@ export function boxUi(m) {
     ' ' +
     L('t_box_two');
   bsw.onclick = () => {
-    if (st.view === 'prog') return set({ pbox: !st.pbox });
+    // Neck map: Play plays the box, so a change stops it. Progression and Diagonal run only draw the box: playback
+    // goes on (Maciej, 21 Dec 2026).
+    if (st.view === 'prog') return liveBox({ pbox: !st.pbox });
     if (st.view !== 'run') return set({ mbox: !st.mbox });
-    if (st.rbox) return set({ rbox: false });
+    if (st.rbox) return liveBox({ rbox: false });
     // turning the box on in Diagonal run: two boxes kept come back when both are along the run; else the allowed
     // shape nearest the nut for an up run, nearest the bridge going down
     const m2 = model(st),
       ok = boxAllowed(st, m2);
-    if (boxPair({ ...st, rbox: true }, m2).j != null) return set({ rbox: true });
-    set({ rbox: true, cg: st.rdir === 'down' ? ok[ok.length - 1] : ok[0] });
+    if (boxPair({ ...st, rbox: true }, m2).j != null) return liveBox({ rbox: true });
+    liveBox({ rbox: true, cg: st.rdir === 'down' ? ok[ok.length - 1] : ok[0] });
   };
   const W = cagedWindows(st.t, st.sc),
     P = boxPair(st, m),
@@ -82,6 +84,14 @@ export function boxUi(m) {
 const pairKept = () => pairJ(cagedWindows(st.t, st.sc).length, boxIdx(st), st.cgd) != null;
 // A change of the two boxes. In Neck map Play plays the boxes: it stops (set). Elsewhere the boxes are only shown:
 // what plays goes on (the beat and the chart of a progression, a run).
+// The Box switch in Progression and Diagonal run: saved and redrawn, playback goes on.
+function liveBox(p) {
+  cancelDrag();
+  if ('cg' in p && st.cgd) p = { ...p, cgd: pairFix(cagedWindows(st.t, st.sc).length, p.cg, st.cgd) };
+  Object.assign(st, p);
+  save();
+  ui();
+}
 function pairSet(p) {
   if (st.view === 'map') return set(p);
   cancelDrag();
@@ -157,11 +167,11 @@ function navBox(d) {
     ok = boxAllowed(st, m);
   if (P.j != null) {
     if (!ok.includes(P.i + d) || !ok.includes(P.j + d)) return;
-    set({ cg: P.i + d });
+    pairSet({ cg: P.i + d });
   } else {
     const c = ok.filter(j => (d < 0 ? j < P.i : j > P.i));
     if (!c.length) return;
-    set({ cg: d < 0 ? c[c.length - 1] : c[0] });
+    pairSet({ cg: d < 0 ? c[c.length - 1] : c[0] });
   }
   showBox();
 }

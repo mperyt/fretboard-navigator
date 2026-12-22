@@ -1156,6 +1156,93 @@ export function progBeat(b, from, total, loop) {
   if (!loop && x >= total) return -1;
   return x % total;
 }
+// ---------- The progression's timeline ----------
+// One reading of where a progression is, shared by the chip strip, the Practice strip and the playback cursor (and,
+// later, the phone layout and Focus). Built from chipEvents() (or parseChart()); nothing here keeps time: the
+// scheduler (prog-play.js) gives a position in beats and these helpers say what it means. Positions count beats from
+// the start of the chart; bars and beats shown to the user count from 1.
+const fl = x => Math.floor(x + 1e-9); // fractional beats (three chords in a 4/4 bar) floor as the user counts them
+// The timeline of progression p (from chipEvents or parseChart) in bars of bpb beats, or null when p has no
+// events. Each event is one occurrence (a chord repeated later is a new event): k its index, id the chip's index
+// (e.i, the same as k for chips), the chord c, its symbol, numeral (chips only) and notes, start, beats and end in
+// beats, and the bar and beat it starts on.
+export function timeline(p, bpb) {
+  if (!p || p.err || !p.events || !p.events.length) return null;
+  const events = p.events.map((e, k) => ({
+    k,
+    id: e.i ?? k,
+    c: e.c,
+    sym: e.c.sym,
+    rn: e.c.rn ?? '',
+    notes: e.c.notes,
+    start: e.start,
+    beats: e.beats,
+    end: e.start + e.beats,
+    bar: fl(e.start / bpb) + 1,
+    beat: fl(e.start - fl(e.start / bpb) * bpb) + 1,
+  }));
+  return { events, total: p.total, bpb, bars: Math.max(1, Math.ceil(p.total / bpb - 1e-9)) };
+}
+// Where position pos (in beats, 0 = the first beat) falls: the event k sounding there, its bar and beat (from 1),
+// the meter, the number of bars, the progress through the chart and through the event (0 to 1), and whether the
+// event was held over from an earlier bar. null before the start (count-in) or past the end.
+export function tlAt(tl, pos) {
+  if (!tl || pos < 0 || pos >= tl.total) return null;
+  const ev = tl.events.find(e => pos >= e.start && pos < e.end);
+  if (!ev) return null;
+  const bar = fl(pos / tl.bpb) + 1;
+  return {
+    k: ev.k,
+    ev,
+    bar,
+    beat: fl(pos - (bar - 1) * tl.bpb) + 1,
+    bpb: tl.bpb,
+    bars: tl.bars,
+    progress: pos / tl.total,
+    inEvent: (pos - ev.start) / ev.beats,
+    held: bar > ev.bar,
+  };
+}
+// The occurrence after (or before) event k as playback reaches it: the next one in the chart, or with loop the
+// first (the last) one again; null at the end of the chart (the start) without loop. A chord that goes on over a
+// bar line is still the same event: only a new event is a new attack.
+export function tlNext(tl, k, loop) {
+  if (!tl || !tl.events[k]) return null;
+  return tl.events[k + 1] || (loop ? tl.events[0] : null);
+}
+export function tlPrev(tl, k, loop) {
+  if (!tl || !tl.events[k]) return null;
+  return tl.events[k - 1] || (loop ? tl.events[tl.events.length - 1] : null);
+}
+// The chart bar by bar: for each bar (n from 1), its range in beats (the last bar may be short) and its segments,
+// one per event that sounds in it: the event (k, id), where the segment starts in the bar (at, in beats from the
+// bar line), how long it is, how far into its event it starts (offset), and whether it is held over (the event
+// started in an earlier bar: no new attack).
+export function tlBars(tl) {
+  if (!tl) return [];
+  const out = [];
+  for (let b = 0; b < tl.bars; b++) {
+    const b0 = b * tl.bpb,
+      b1 = Math.min(b0 + tl.bpb, tl.total),
+      segs = [];
+    tl.events.forEach(e => {
+      const s = Math.max(e.start, b0),
+        x = Math.min(e.end, b1);
+      if (x - s > 1e-9)
+        segs.push({ k: e.k, id: e.id, at: s - b0, beats: x - s, offset: s - e.start, held: e.start < b0 });
+    });
+    out.push({ n: b + 1, start: b0, end: b1, beats: b1 - b0, segs });
+  }
+  return out;
+}
+// Selecting (seeking) at position pos: the event that holds it and where that event really starts. Playback
+// starts on an event's first beat (progFrom), never inside it, so a position inside an event selects the event.
+export function tlSeek(tl, pos) {
+  if (!tl) return null;
+  const p = Math.max(0, Math.min(pos, tl.total - 1e-9)),
+    a = tlAt(tl, p);
+  return a ? { k: a.k, start: a.ev.start, bar: a.ev.bar, beat: a.ev.beat } : null;
+}
 // Sharing a progression by link: the link's hash is `#p=` and a code, a versioned JSON array in base64url:
 // [version, tonic, scale, beats per bar, tempo, [[degree, shift, quality, beats], ...], name].
 export const SHARE_V = 1;

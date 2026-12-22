@@ -9,6 +9,7 @@ import { boxSw } from './box.js';
 import { stop } from './view-scale.js';
 import { progEv, chipEditor, markStrip, renderStrip } from './view-prog.js';
 import { draw } from './app.js';
+import { practicePlay, practiceTick } from './prog-practice.js';
 // Progression: one scheduler event per beat; one bar of count-in (always clicked) if st.pcount, then the chart,
 // looped if st.ploop. It starts on the selected chip (rt.progSel); the loop goes back to the first chord. Stop
 // selects the chord that was playing. Backing: a strum (bass and soft chord) or, with st.pmode 'arp', the chord tones as an arpeggio
@@ -34,6 +35,7 @@ export function progPlay() {
     idx: -1,
     last: false,
   };
+  practicePlay();
   rt.P.sched = startScheduler({ lead: 0.12, step: progStep, show: progShow, done: () => progStop(true) });
   if (!rt.P.sched) {
     rt.P = null;
@@ -87,6 +89,7 @@ function progStep(time) {
 function progShow(mk, now, t) {
   if (mk.b < 0) {
     $('pstat').textContent = L('countin', { a: mk.b + st.bpb + 1, b: st.bpb });
+    practiceTick(null, { a: mk.b + st.bpb + 1, b: st.bpb });
     return;
   }
   const pos = mk.pos + Math.min(0.999, (now - t) / mk.spb);
@@ -107,6 +110,7 @@ function progShow(mk, now, t) {
   }
   const card = document.querySelector('#bars .card[data-ci="' + i + '"] .pr');
   if (card) card.style.width = Math.round(((pos - e.start) / e.beats) * 100) + '%';
+  practiceTick(pos);
 }
 // ended: the chart came to its end (no loop): the selection stays where Play started.
 export function progStop(ended) {

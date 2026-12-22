@@ -2,7 +2,7 @@
 // The page is fetched from the network first, so a new version is picked up as soon as you are online;
 // the cached copy is used when offline. Fonts are cached the first time they load.
 // Renamed from fretnav-* with the move to Neckster; activate removes every other cache, old names included.
-const CACHE = 'neckster-v7';
+const CACHE = 'neckster-v8';
 const CORE = [
   './',
   './index.html',
@@ -22,6 +22,7 @@ const CORE = [
   './js/view-run.js',
   './js/view-prog.js',
   './js/prog-play.js',
+  './js/prog-practice.js',
   './js/icons.js',
   './js/ui-kit.js',
   './js/musicxml.js',

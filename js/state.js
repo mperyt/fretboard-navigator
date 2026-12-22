@@ -42,6 +42,7 @@ export const DEF = {
   pcount: true,
   pmode: 'chord',
   psel: 0,
+  pview: '', // Progression: 'practice' or 'edit' once chosen (Edit chart, Back to practice); '' opens Practice
   pbase: null, // a built-in preset: {id, sc, bpb, bpm} when it was picked (presetModified)
   presets: [{ name: 'Christmas Canon (A major)', chips: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
 };
@@ -69,6 +70,7 @@ try {
     .filter(Boolean);
 } catch (e) {}
 if (!Array.isArray(st.chips)) st.chips = CANON;
+if (st.pview !== 'edit' && st.pview !== 'practice') st.pview = '';
 if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed (December 2026)
 // a run direction or strategy this version does not know (a saved state edited by hand, or from a newer version)
 if (!['up', 'down', 'both'].includes(st.rdir)) st.rdir = 'up';

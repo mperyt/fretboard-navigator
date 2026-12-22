@@ -17,9 +17,37 @@ const running = new Set();
 // The last timer tick before a tab is hidden can come late: plan ahead at once.
 document.addEventListener('visibilitychange', () => {
   for (const s of running) s.tick();
-  if (!document.hidden) fresh();
+  if (!document.hidden) {
+    fresh();
+    awake(); // the browser lets the screen lock go while the page is hidden: take it again
+  }
 });
 window.addEventListener('focus', fresh);
+// While something plays, the screen stays on (Screen Wake Lock, where the browser has it; Maciej, 21 Dec 2026).
+// Taken when playback starts, let go when nothing plays any more.
+let lock = null,
+  asking = false;
+function awake() {
+  const wl = navigator.wakeLock;
+  if (running.size && !lock && !asking && wl && !document.hidden) {
+    asking = true;
+    wl.request('screen').then(
+      l => {
+        asking = false;
+        lock = l;
+        l.addEventListener('release', () => {
+          if (lock === l) lock = null;
+        });
+        if (!running.size) awake();
+      },
+      () => (asking = false),
+    );
+  } else if (!running.size && lock) {
+    const l = lock;
+    lock = null;
+    l.release().catch(() => {});
+  }
+}
 // After the user has been in another tab or app, Safari can leave the AudioContext saying 'running'
 // while it stays silent; a new one plays. So when the page comes back with nothing playing, the
 // next sound starts a new context.
@@ -159,6 +187,7 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
     if (s.stopped) return;
     s.stopped = true;
     running.delete(s);
+    awake();
     clearInterval(s.timer);
     cancelAnimationFrame(s.raf);
     if (ac)
@@ -230,6 +259,7 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
   };
   s.tick = tick;
   running.add(s);
+  awake();
   s.timer = setInterval(tick, TICK_MS);
   tick();
   s.raf = requestAnimationFrame(frame);
