@@ -8,6 +8,8 @@ import { $, esc, menu } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { L } from './i18n.js';
 import { ui } from './app.js';
+import { compact } from './pan.js';
+import { arrange, phoneStrip, phoneTick, chartUi } from './prog-phone.js';
 import { selectChord, chartDraft, beatsText, presetItems, pickPreset, transposeMenu } from './view-prog.js';
 // The timeline drawn in the strip; follow: the strip keeps the chord playing in view (browsing the strip sideways by
 // hand while playing stops it, Follow current chord brings it back); shownK: the chord last kept in view.
@@ -21,7 +23,7 @@ export function pview() {
   return st.pview === 'edit' ? 'edit' : 'practice';
 }
 // The chart's name: the chosen preset (with an asterisk once changed), else "Chord chart".
-function chartName() {
+export function chartName() {
   const mine = st.presets[st.psel],
     b = BUILTIN.find(x => 'b:' + x.id === st.psel),
     name = mine ? mine.name : b ? L('pr_' + b.id) : '';
@@ -35,6 +37,9 @@ function where(e) {
   if (endBar > e.bar) return L('pp_bars', { a: e.bar, b: endBar });
   return e.beat === 1 ? L('pp_bar', { a: e.bar }) : L('pp_barbeat', { a: e.bar, b: e.beat });
 }
+// An event said in full: its number, numeral, symbol, length, place and notes (n: how many there are).
+export const cellLabel = (e, n) =>
+  L('pp_cell', { n: e.k + 1, m: n, rn: e.rn, c: e.sym, b: beatsText(e.beats), at: where(e), notes: e.notes.join(' ') });
 // Called by progUi() on every ui(): the switch, then Practice or the editor, and the strip (not on every beat).
 export function practiceUi() {
   if (!st.chips.length) st.pview = 'edit'; // an empty chart opens in Edit, and stays there once chords come
@@ -43,6 +48,7 @@ export function practiceUi() {
     eb = $('pmedit');
   $('stripwrap').classList.toggle('practice', pr);
   $('prac').hidden = !pr;
+  arrange();
   pb.setAttribute('aria-pressed', String(pr));
   eb.setAttribute('aria-pressed', String(!pr));
   // an empty chart cannot be practised: the button says why (it stays focusable, so its tooltip can be read)
@@ -77,21 +83,14 @@ export function practiceUi() {
     n = TL.events.length;
   $('pprow').innerHTML = TL.events
     .map(e => {
-      const label = L('pp_cell', {
-        n: e.k + 1,
-        m: n,
-        rn: e.rn,
-        c: e.sym,
-        b: beatsText(e.beats),
-        at: where(e),
-        notes: e.notes.join(' '),
-      });
+      const label = cellLabel(e, n);
       const dur = Math.abs(e.beats - st.bpb) > 1e-9 ? `<small>${esc(beatsText(e.beats))}</small>` : '';
       return `<button type="button" class="pc${e.beat === 1 ? ' bs' : ''}" data-k="${e.k}" style="--g:${+e.beats.toFixed(3)}" tabindex="-1" aria-pressed="false" aria-label="${esc(label)}"><span class="pc-top"><span class="pc-at">${e.beat === 1 ? e.bar : e.bar + '.' + e.beat}</span><span class="pc-rn">${esc(e.rn)}</span></span><span class="pc-sym">${esc(e.sym)}${dur}</span><span class="pc-pr"></span></button>`;
     })
     .join('');
   shownK = null;
   markPractice();
+  chartUi();
   if (had) {
     const c = cell(+had.dataset.k) || cell(rt.progSel);
     if (c) c.focus({ preventScroll: true });
@@ -121,6 +120,7 @@ export function markPractice() {
     c.tabIndex = k === focusK ? 0 : -1;
     if (!on || !P) c.querySelector('.pc-pr').style.width = '0';
   });
+  phoneStrip(TL, cur, nk);
   $('ppfollow').setAttribute('aria-pressed', String(follow));
   $('ppfollow').hidden = !P; // only while playing
   // keep the chord in view when it changes (playing: only while following)
@@ -153,6 +153,7 @@ export function practiceTick(pos, cnt) {
   }
   const a = tlAt(TL, pos);
   if (!a) return;
+  phoneTick(a);
   setPos(L('pp_play', { a: a.bar, b: a.bars, c: a.beat }));
   const c = cell(a.k);
   if (c) c.querySelector('.pc-pr').style.width = Math.round(a.inEvent * 100) + '%';
@@ -300,11 +301,15 @@ $('pprow').addEventListener('keydown', e => {
 });
 // The switch: Practice and Edit, native buttons with aria-pressed. The current mode does nothing; only the
 // presentation changes (saved), playback goes on, the focus stays on the button.
-function setView(v) {
+// On a phone the switch shows in Edit only: the focus goes to the control that leads back.
+export function setView(v) {
   if (pview() === v) return;
   st.pview = v;
   save();
   ui();
+  if (!compact()) return;
+  $(v === 'edit' ? 'pmedit' : 'pchart').focus({ preventScroll: true });
+  $('hd').scrollIntoView({ block: 'start' });
 }
 $('pmedit').onclick = () => setView('edit');
 $('pmprac').onclick = () => {

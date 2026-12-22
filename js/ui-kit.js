@@ -166,10 +166,12 @@ function place(panel) {
 // opts.focus() gives the element to focus once shown. Esc closes and puts the focus back on the button; Tab out of
 // the panel closes it. The panel keeps every key it gets: the page's shortcuts never see them.
 export function popover(btn, panel, wrap, opts = {}) {
-  const isOpen = () => !panel.hidden;
+  // opts.cls: open is this class on the panel, not hidden (a panel that is part of the page on a desktop)
+  const isOpen = () => (opts.cls ? panel.classList.contains(opts.cls) : !panel.hidden),
+    show = on => (opts.cls ? panel.classList.toggle(opts.cls, on) : (panel.hidden = !on));
   const close = (focus = true) => {
     if (!isOpen()) return;
-    panel.hidden = true;
+    show(false);
     btn.setAttribute('aria-expanded', 'false');
     if (openPop && openPop.panel === panel) openPop = null;
     if (focus) btn.focus();
@@ -177,7 +179,7 @@ export function popover(btn, panel, wrap, opts = {}) {
   const open = () => {
     if (openPop && openPop.panel !== panel) openPop.close(false);
     if (opts.onOpen) opts.onOpen();
-    panel.hidden = false;
+    show(true);
     btn.setAttribute('aria-expanded', 'true');
     openPop = { panel, close };
     place(panel);

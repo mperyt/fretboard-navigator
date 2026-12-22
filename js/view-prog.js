@@ -55,7 +55,7 @@ function renderStrip() {
     by
       .map(g =>
         g
-          ? `<div class="bar" style="grid-column:span ${Math.min(16, Math.max(4, Math.round(g.reduce((a, e) => a + e.beats, 0))))}">${g.map(chip).join('')}</div>`
+          ? `<div class="bar${g.reduce((a, e) => a + e.beats, 0) > 8 ? ' wide' : ''}" style="grid-column:span ${Math.min(16, Math.max(4, Math.round(g.reduce((a, e) => a + e.beats, 0))))}">${g.map(chip).join('')}</div>`
           : '',
       )
       .join('') +
@@ -576,6 +576,10 @@ function openSave(name) {
   ui();
   $('pname').focus();
   $('pname').select();
+}
+// Both forms closed (Chart options on a phone is closing): nothing of them stays above the neck.
+export function closeForms() {
+  saveOpen = shareOpen = false;
 }
 function closeSave() {
   saveOpen = false;

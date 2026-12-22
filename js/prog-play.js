@@ -9,6 +9,7 @@ import { boxSw } from './box.js';
 import { stop } from './view-scale.js';
 import { progEv, chipEditor, markStrip, renderStrip } from './view-prog.js';
 import { draw } from './app.js';
+import { progStart } from './pan.js';
 import { practicePlay, practiceTick } from './prog-practice.js';
 // Progression: one scheduler event per beat; one bar of count-in (always clicked) if st.pcount, then the chart,
 // looped if st.ploop. It starts on the selected chip (rt.progSel); the loop goes back to the first chord. Stop
@@ -36,6 +37,7 @@ export function progPlay() {
     last: false,
   };
   practicePlay();
+  progStart();
   rt.P.sched = startScheduler({ lead: 0.12, step: progStep, show: progShow, done: () => progStop(true) });
   if (!rt.P.sched) {
     rt.P = null;

@@ -200,7 +200,8 @@ export function fitHeader(force) {
   // one row when the summaries fit there whole. The phone's classes are never taken off to measure: the desktop header
   // is wider than a phone, and the browser would then move the page back to its top.
   if (document.documentElement.classList.contains('cmp')) {
-    const land = document.documentElement.classList.contains('cmp-l');
+    const land =
+      document.documentElement.classList.contains('cmp-l') && !document.documentElement.classList.contains('pside');
     hd.classList.add('cmpnav');
     hd.classList.toggle('row', land);
     if (!land) return;

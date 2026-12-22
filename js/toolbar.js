@@ -48,7 +48,7 @@ function toolbar(bon) {
   // on a phone the playback group and the tempo sit in a bar at the bottom of the window, when they show
   const dock = [...$('tbdock').children].some(g => !g.hidden);
   $('tbdock').classList.toggle('empty', !dock);
-  document.documentElement.classList.toggle('docked', dock && st.view !== 'prog');
+  document.documentElement.classList.toggle('docked', dock);
   document.documentElement.dataset.view = st.view;
   chordMenu();
   const tog = (id, on, k, key, tip) => {
@@ -62,6 +62,13 @@ function toolbar(bon) {
   tog('pguide', st.pguide, 'pguide', 'G');
   tog('pnext', st.pnext, 'pnext', 'N');
   ['ptones', 'pguide', 'pnext'].forEach(id => ($(id).dataset.tip += '. ' + L('t_' + id)));
+  for (const [id, k] of [
+    ['pfretbtn', 'fb_btn'],
+    ['psoundbtn', 'snd_btn'],
+  ]) {
+    $(id).setAttribute('aria-label', L(k));
+    $(id).dataset.tip = L('t_' + k);
+  }
   tog('pick', rt.picking, 'pick', 'S');
   $('export').setAttribute('aria-label', L('export'));
   $('export').dataset.tip = L('kt', { t: L('export'), k: 'E' });
