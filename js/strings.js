@@ -278,7 +278,7 @@ export const STR = {
     fn_9: 'ninth',
     pnext: 'Next chord',
     t_pnext: 'Show the next chord’s notes as dashed rings during the whole chord. Off: on its last beat only',
-    guidetones: 'Guide tone (3rd, 7th)',
+    guidetones: 'Guide tone (3rd or 7th of the chord)',
     ks_tones: 'Chord tones only (Progression)',
     ks_guide: 'Guide tones (Progression)',
     ks_next: 'Next chord all the time (Progression)',
@@ -724,7 +724,7 @@ export const STR = {
     pnext: 'Accord suivant',
     t_pnext:
       'Afficher les notes de l’accord suivant en cercles pointillés pendant tout l’accord. Désactivé : sur son dernier temps seulement',
-    guidetones: 'Note guide (tierce, septième)',
+    guidetones: 'Note guide (tierce ou septième de l’accord)',
     ks_tones: 'Notes de l’accord seulement (Grille)',
     ks_guide: 'Notes guides (Grille)',
     ks_next: 'Accord suivant tout le temps (Grille)',
