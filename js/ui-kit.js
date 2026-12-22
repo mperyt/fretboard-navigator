@@ -19,6 +19,7 @@ let uid = 0;
 //   button's name before the value); text: the button's text (default: the selected item's text); short: a
 //   shorter text shown instead at 700 px wide and below;
 //   tip: tooltip of the button; chip: draw the button as a chip; onSelect(value): called when a new value is picked
+//   icon, on, title: a round icon button instead of a text one (toolbar; filled when on) and a heading in the list;
 //   (always: also when the selected one is picked again); mark: {icon, label}: an icon before the button's text,
 //   which turns italic (class mk-marked); label is added to the button's name in brackets (e.g. a modified preset).
 // Mouse: click the button, then an item; a click outside closes it. Keyboard: ↓ ↑ Enter or Space open the list on
@@ -43,12 +44,14 @@ function makeMenu(host) {
   const isOpen = () => !list.hidden;
   const render = () => {
     list.setAttribute('aria-label', o.label || '');
-    list.innerHTML = o.items
-      .map(
-        ([v, t, sep], i) =>
-          `<li role="option" id="${id}-${i}" tabindex="-1" data-v="${esc(v)}"${sep ? ' class="mk-sep"' : ''} aria-selected="${String(v) === String(o.value)}">${icon('check')}<span>${esc(t)}</span></li>`,
-      )
-      .join('');
+    list.innerHTML =
+      (o.title ? `<li role="presentation" class="mk-title">${esc(o.title)}</li>` : '') +
+      o.items
+        .map(
+          ([v, t, sep], i) =>
+            `<li role="option" id="${id}-${i}" tabindex="-1" data-v="${esc(v)}"${sep ? ' class="mk-sep"' : ''} aria-selected="${String(v) === String(o.value)}">${icon('check')}<span>${esc(t)}</span></li>`,
+        )
+        .join('');
   };
   const open = (at = 'sel') => {
     if (!o.items.length) return;
@@ -59,8 +62,9 @@ function makeMenu(host) {
     // open upwards when there is no room below; move left when it would leave the window on the right
     host.classList.remove('up');
     list.style.left = '';
-    const r = list.getBoundingClientRect();
-    if (r.right > innerWidth - 8) list.style.left = `${Math.min(0, innerWidth - 8 - r.right)}px`;
+    const r = list.getBoundingClientRect(),
+      W = document.documentElement.clientWidth; // phones widen innerWidth when the list leaves the window
+    if (r.right > W - 8) list.style.left = `${Math.min(0, W - 8 - r.right)}px`;
     if (r.bottom > innerHeight - 8 && btn.getBoundingClientRect().top > r.height + 8) host.classList.add('up');
     const it = opts();
     (at === 'last' ? it[it.length - 1] : it.find(x => x.getAttribute('aria-selected') === 'true') || it[0]).focus();
@@ -132,12 +136,15 @@ function makeMenu(host) {
         text = o.text != null ? o.text : cur ? cur[1] : '';
       btn.classList.toggle('mk-chipbtn', !!o.chip);
       btn.classList.toggle('mk-marked', !!o.mark);
+      btn.classList.toggle('mk-iconbtn', !!o.icon);
+      btn.classList.toggle('on', !!o.on);
       // a short text, if given, replaces the text on narrow screens (style.css)
-      btn.querySelector('.mk-mval').innerHTML =
-        (o.mark ? `<span class="mk-mark">${icon(o.mark.icon)}</span>` : '') +
-        (o.short != null
-          ? `<span class="mk-long">${esc(text)}</span><span class="mk-short">${esc(o.short)}</span>`
-          : esc(text));
+      btn.querySelector('.mk-mval').innerHTML = o.icon
+        ? icon(o.icon)
+        : (o.mark ? `<span class="mk-mark">${icon(o.mark.icon)}</span>` : '') +
+          (o.short != null
+            ? `<span class="mk-long">${esc(text)}</span><span class="mk-short">${esc(o.short)}</span>`
+            : esc(text));
       const name = o.mark ? `${text} (${o.mark.label})` : text;
       btn.setAttribute('aria-label', o.label ? `${o.label}: ${name}` : name);
       if (o.tip) btn.dataset.tip = o.tip;

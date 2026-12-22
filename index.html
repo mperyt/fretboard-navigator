@@ -136,6 +136,7 @@
     <div id="pvoice" data-for="prog"></div>
     <div id="pset" data-for="prog" data-triad></div>
     <button type="button" class="tb-btn tb-tog" id="pguide" data-for="prog" aria-pressed="false" aria-keyshortcuts="G"><span data-ic="conversion_path"></span></button>
+    <div id="pbend" data-for="prog"></div>
     <button type="button" class="tb-btn tb-tog" id="pnext" data-for="prog" aria-pressed="true" aria-keyshortcuts="N"><span data-ic="double_arrow"></span></button>
   </div>
   <div class="tb-g"><div class="tb-seg" id="str" role="group" data-for="one" data-i-aria="string"></div></div>
@@ -171,6 +172,7 @@
 <div class="neckwrap"><div class="neckbox"><svg class="neck" id="neck" viewBox="0 0 1240 240" role="img" data-i-aria="neckaria"></svg>
 <div class="bxears" id="bxears" hidden><div class="bxear" id="bxe1" data-tip-wait="800" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><b>1</b></div><div class="bxear" id="bxe2" data-tip-wait="800" role="slider" tabindex="0" aria-orientation="horizontal" aria-keyshortcuts="ArrowLeft ArrowRight Home End"><b>2</b></div></div>
 </div></div>
+<div class="bendinfo" id="bendinfo" role="group" hidden><span id="bendtext" aria-live="off"></span><button type="button" class="bendmore" id="bendmore" aria-expanded="false" aria-controls="bendtext" hidden data-i="gold_more">Details</button></div>
 <div class="legend" id="legend"></div>
 <p class="err" id="sndmsg" hidden style="padding:6px max(4vw,16px) 0;margin:0;font-size:15px" data-i="snd"></p>
 
@@ -182,7 +184,7 @@
     <p class="mute" id="steps" style="margin:12px 0 0"></p>
   </div>
   <div>
-    <h2 data-i="chords_h">Chords in the key</h2>
+    <div class="chordhead"><h2 data-i="chords_h">Chords in the key</h2><button type="button" class="tb-btn tb-tog tb-lab" id="mbend" aria-pressed="false" hidden><span data-ic="bend"></span><span class="tb-t" data-i="bends">Bend targets</span></button></div>
     <p class="mute" style="margin:0 0 10px" id="chordhelp"></p>
     <div class="seg" id="chords"></div>
     <p id="chordnotes" style="margin:12px 0 0;font-size:17px"></p>
