@@ -4,7 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 22 December 2026
 
-- #37 Bend targets (Progression and Neck map, off by default): a ½ or 1 beside a note says how far to bend it to land on a note of the current chord, with the reason under the neck.
+- #37 Bend targets (Progression and Neck map, off by default): a ½ or 1 beside a note says how far to bend it to land on a note of the current chord, with the reason under the neck. Golden bend (Progression) shows the one bend to start before the change and land on the next chord.
 
 ## 21 December 2026
 

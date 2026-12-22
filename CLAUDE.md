@@ -15,7 +15,7 @@ Guitar fretboard trainer for one learner (Maciej) and his teacher's students. Sc
 - `js/header.js`: the header: view tabs, the Tonic, Scale or mode, Show on fretboard and Measure intervals from fields, Preferences (`headerUi`, `labUi`, `refUi`, `toggleLab`), its layout (`fitHeader`), and the scale degrees and chords under the neck (`scaleInfo`).
 - `js/neck.js`: the neck drawing (`drawNeck`, `shownBoxes`, colours `COL`, `SHAPECOL`), the legend, clicks on the neck.
 - `js/box.js`: the Box toggle and ◀ shape ▶ (`boxOn`, `boxSw`, `boxUi`, `showBox`), Add box and the two boxes' labels, and the boxes' draggable ears above the neck (`earsUi`, `cancelDrag`).
-- `js/bends.js`: Bend targets: the two toggles (`#pbend`, `#mbend`) and the line under the neck that explains one cue (`#bendinfo`); see "Bend targets".
+- `js/bends.js`: Bend targets and Golden bend: their controls (`#pbend`, `#mbend`) and the line under the neck that explains one cue (`#bendinfo`); see "Bend targets".
 - `js/toolbar.js`: `toolbar()`, `syncPlay()`, the Play, Loop and tempo controls.
 - `js/keys.js`: the keyboard shortcuts (`initKeys`) and their list in the ? dialog (`keyList`).
 - `js/view-scale.js`: Neck map and One string: string and direction (`scaleUi`), playback of runs, strings and the box (`play`, `stop`, `startSteps`), the MusicXML export.
@@ -187,13 +187,21 @@ The current chord is ringed in white (its root thicker), the next chord in dashe
 
 ### Bend targets (Progression and Neck map)
 
-Maciej's brief, 22 Dec 2026 (prototype). One setting, `st.bends`, off by default: from the notes shown, how far to bend to land on a tone of the current chord. FR « Bends ».
+Maciej's briefs, 22 Dec 2026 (prototype; Golden bend below). One setting, `st.bends` (`off`, `cur`, `gold`, `both`; older `true`/`false` load as `cur`/`off`), off by default: from the notes shown, how far to bend to land on a tone of the current chord. FR « Bends ».
 
 - The rule is pure, in `js/music.js`: `bendsAt(s, f, c)` (one and two semitones up, kept when the pitch is a tone of the chord, whatever the key, the box or the last fret; a slash bass outside the chord is no target) and `bendTargets(st, m, c, box, shown)` (which notes get a cue: fretted scale notes on `BEND_STRINGS`, strings 1 to 3, inside the box or boxes, and with Chord tones only just the notes shown).
 - The chord: the one playing or selected (as the solid rings), in the count-in the chord Play starts on (fainter); in Neck map the one selected in Chords in the key. Never the next chord.
 - Drawing (`#bends`, last in `drawNeck`, `bendMark`): a dark badge right of the note, centred on its string (Maciej, 22 Dec 2026), with a rising arrow and ½ (cyan `#40d8e8`) or 1 (orange `#ff9852`), both in one badge of two rows. The bars of shared positions are taller with the cues on, so they show above and below a cue. No line to the target fret (it would look like a slide). The dots, rings and lines do not change.
 - `drawNeck` leaves `rt.bends` (`{c, list, filter}`); `bendInfo()` (every `draw()`) writes `#bendinfo`: the note pointed at, tapped or reached with ← → when the line has the focus, else why there is no cue. It keeps its height and is not announced when the chord changes.
-- The toggle is in the toolbar in Progression and beside Chords in the key in Neck map; it only redraws (playback goes on). Its icon `bend` is our own, not a Material Symbol.
+- The control: in Progression an icon button in the toolbar that opens the four modes (`#pbend`, a `menu()` with `icon`, `on` and `title`, the size of the old button); in Neck map an on/off button beside Chords in the key (`#mbend`), always the current chord's cues, which comes back to the last mode (`st.bendm`). `bendMode(S)` says what a view shows. It only redraws (playback goes on). Its icon `bend` is our own, not a Material Symbol.
+
+**Golden bend** (Progression only, modes `gold` and `both`; FR « Bend doré »): at most one bend to start now and land on the next chord as it starts.
+
+- Pure, in `js/music.js`: `goldenBends(st, m, cur, next, box, drawn, only)` lists the candidates (from a fretted note of the current chord that shows, strings 1 to 3, inside the box or boxes; ½ and 1 both tried against the next chord, whose tones may be outside the scale or the box; nothing between the same harmonies, `sameHarmony`), `goldenPick(list, box, lo, hi)` the winner: the next chord's third or seventh, then its root or altered fifth, then its fifth, then other tones; then a pitch the old chord does not have; the half step; nearest the middle of the box or boxes in view; string, fret. No candidate: nothing shows.
+- When: stopped, at once for the selected chord; playing, on the last `goldenBeats(beats, bpm)` beats (two, or 1.2 s at fast tempi, at most the whole chord), a flag `rt.P.gold` set by `progShow` from the playback's own clock, so it goes exactly at the change. Not in the count-in. The successor follows Loop, as the strip; a held chord is one event.
+- The winner stays (`rt.gold`) until the chord, box or filter changes or its badge leaves the window: a pan or a resize picks again after 150 ms, among the frets in view (`viewFrets`), and never moves the neck.
+- Drawing: `goldMark`, a gold badge with a dark arrow and a pointed right edge, in the usual place; it replaces the cue on its note, the other cues are softer and those on notes of the next chord only (dashed) go while it shows. No second badge, no line to a fret. It does not depend on Next chord or Guide tones.
+- The line under the neck (`goldText`): what to do in bold, then why (behind Details, `#bendmore`, at 700 px and below); another cue looked at takes its place until the mouse or the focus leaves, or a tap elsewhere.
 
 ### Playback
 

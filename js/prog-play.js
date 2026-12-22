@@ -1,5 +1,5 @@
 // Neckster: Progression playback: one scheduler event per beat, count-in, click and backing.
-import { arpNotes, progFrom, progBeat } from './music.js';
+import { arpNotes, progFrom, progBeat, goldenBeats } from './music.js';
 import { pluck, clickAt, backAt, startScheduler } from './audio.js';
 import { $ } from './ui-kit.js';
 import { st, save, rt } from './state.js';
@@ -34,6 +34,7 @@ export function progPlay() {
     first: p.events[rt.progSel] ? rt.progSel : 0,
     idx: -1,
     last: false,
+    gold: false,
   };
   practicePlay();
   rt.P.sched = startScheduler({ lead: 0.12, step: progStep, show: progShow, done: () => progStop(true) });
@@ -43,6 +44,8 @@ export function progPlay() {
   }
   syncPlay();
   markStrip();
+  // the Golden bend waits for its chord: gone during the count-in
+  if (st.pcount && rt.bends && rt.bends.gold) draw();
 }
 // The backing of chord event e from audio time t0: a strum (bass and soft chord) or, with st.pmode 'arp', its
 // arpeggio in eighth notes, over its beats (spb: seconds per beat).
@@ -96,15 +99,18 @@ function progShow(mk, now, t) {
   const i = rt.PROG.events.findIndex(e => pos >= e.start && pos < e.start + e.beats);
   if (i < 0) return;
   const e = rt.PROG.events[i],
-    last = e.start + e.beats - pos <= 1 && rt.PROG.events.length > 1;
+    left = e.start + e.beats - pos,
+    last = left <= 1 && rt.PROG.events.length > 1,
+    gold = left <= goldenBeats(e.beats, 60 / mk.spb); // time to prepare the Golden bend
   $('pstat').textContent = L('barbeat', {
     a: Math.floor(pos / st.bpb) + 1,
     b: rt.PROG.bars,
     c: Math.floor(pos % st.bpb) + 1,
   });
-  if (i !== rt.P.idx || last !== rt.P.last) {
+  if (i !== rt.P.idx || last !== rt.P.last || gold !== rt.P.gold) {
     rt.P.idx = i;
     rt.P.last = last;
+    rt.P.gold = gold;
     markStrip();
     draw();
   }

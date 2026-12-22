@@ -1350,3 +1350,67 @@ test('bend targets: every bend of every chord quality lands on a chord tone with
   const slash = F.parseChord('Am/F#');
   assert.ok(!F.bendsAt(0, 0, slash).some(b => b.pc === 6), 'a bass note outside the chord is no target');
 });
+
+// ---------- Golden bend ----------
+// 'string-fret distance target function' of the winner, in A natural minor's E box (frets 5 to 8) unless o says so.
+const goldAt = (a, b, o = {}, lo = 0, hi = 22) => {
+  const S = { t: 9, sc: 'min', view: 'prog', cg: 2, cgd: 0, ...o },
+    m = F.model(S),
+    W = F.cagedWindows(S.t, S.sc),
+    box = o.free ? null : S.cgd ? F.dualSel(S, m, W[S.cg], W[S.cg + S.cgd]) : F.boxSel(S, m),
+    c = F.parseChord(a),
+    drawn = box ? F.tonesInBox(c, box) : F.tonesIn(c, 0, 22),
+    list = F.goldenBends(S, m, c, F.parseChord(b), box, drawn, !!o.only),
+    w = F.goldenPick(list, box, lo, hi);
+  return w ? `${w.s}-${w.f} ${w.to.d} ${w.to.name} ${w.to.fn}` : '';
+};
+
+test('golden bend: the choice, for the brief\u2019s examples', () => {
+  assert.equal(goldAt('E7', 'Am7'), '0-7 1 C b3');
+  assert.equal(goldAt('Am7', 'D'), '1-5 2 F# 3', 'a target outside the scale');
+  assert.equal(goldAt('Am7', 'E7'), '1-8 1 G# 3');
+  assert.equal(goldAt('E7', 'Am7', { cgd: 1 }), '0-7 1 C b3', 'one winner in two boxes, shared positions once');
+  assert.equal(goldAt('E7', 'Am7', { only: true }), '0-7 1 C b3');
+  // the same harmony, also with another bass note
+  assert.equal(goldAt('Am7', 'Am7'), '');
+  assert.equal(goldAt('Am', 'Am/G'), '');
+  // no box: nearest to the middle of the frets in view, never outside them
+  assert.equal(goldAt('E7', 'Am7', { free: true }), '1-12 1 C b3');
+  assert.equal(goldAt('E7', 'Am7', { free: true }, 14, 22), '0-19 1 C b3');
+  assert.equal(goldAt('E7', 'Am7', {}, 10, 22), '', 'the box is out of view');
+});
+
+test('golden bend: every winner starts on a shown note of the first chord and lands on the next one', () => {
+  const Q = ['maj', 'm', '7', 'm7', 'maj7', 'm7b5', 'dim7', 'aug', 'sus4', '5', '9'].filter(q => F.QM[q]);
+  assert.ok(Q.length > 5);
+  const S = { t: 9, sc: 'min', view: 'prog', cg: 2, cgd: 0 },
+    m = F.model(S);
+  for (const q of Q)
+    for (const r of Q)
+      for (const [x, y] of [
+        ['E', 'A'],
+        ['A', 'D'],
+        ['B', 'E'],
+        ['A', 'F'],
+      ]) {
+        const a = F.buildChord(x, q, null),
+          b = F.buildChord(y, r, null),
+          L = F.goldenBends(S, m, a, b, null, F.tonesIn(a, 0, 22), false),
+          w = F.goldenPick(L, null);
+        for (const g of L) {
+          assert.ok(g.s <= 2 && g.f >= 1);
+          assert.ok(a.pcs.includes((OPEN[g.s] + g.f) % 12) && b.pcs.includes(g.to.pitch % 12));
+          assert.ok(STR.en['fn_' + g.from.fn] && STR.fr['fn_' + g.to.fn]);
+          assert.ok(w.tier <= g.tier);
+        }
+        assert.deepEqual(F.goldenPick([...L].reverse(), null), w, 'the order of the candidates does not matter');
+      }
+});
+
+test('golden bend: when it shows', () => {
+  assert.equal(F.goldenBeats(4, 90), 2);
+  assert.equal(F.goldenBeats(8, 90), 2);
+  assert.equal(F.goldenBeats(1, 90), 1);
+  assert.ok(Math.abs(F.goldenBeats(8, 200) - 4) < 1e-9, '1.2 s at a fast tempo');
+  assert.equal(F.goldenBeats(3, 240), 3);
+});

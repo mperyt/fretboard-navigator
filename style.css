@@ -716,6 +716,43 @@ input[type='range'] {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--focus);
 }
+/* a round icon button with a list (toolbar), the size of the other icon buttons; a small corner arrow says it opens */
+.mk-mbtn.mk-iconbtn {
+  position: relative;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: 22px;
+  background: none;
+}
+.mk-iconbtn:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.mk-iconbtn.on,
+.mk-iconbtn.on:hover {
+  background: var(--sel);
+  color: var(--onsel);
+}
+.mk-iconbtn .mk-mval {
+  display: flex;
+}
+.mk-iconbtn .mk-mval .ic {
+  transform: none !important;
+}
+.mk-iconbtn > .ic {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 16px;
+  height: 16px;
+}
+.mk-title {
+  padding: 8px 16px 4px;
+  color: var(--mute);
+  font-size: 14px;
+}
 /* a marked menu button (a modified preset): an asterisk before the text, in italics */
 .mk-marked .mk-mval {
   font-style: italic;
@@ -1006,6 +1043,9 @@ input[type='range'] {
 .legshared .larr {
   vertical-align: -3px;
 }
+.leggold .larr {
+  vertical-align: -5px;
+}
 
 /* Keyboard shortcut list */
 #keys {
@@ -1108,10 +1148,54 @@ kbd {
 .bendref {
   color: var(--mute);
 }
+/* Golden bend: what to do, then why, on two lines; the height is kept when the text changes */
+.bendinfo.golden {
+  min-height: 52px;
+}
+.goldline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.goldline svg {
+  flex: none;
+}
+.goldwhy {
+  display: block;
+}
+.bendmore {
+  display: none;
+}
 @media (max-width: 700px) {
   .bendinfo {
     min-height: 84px;
     font-size: 15px;
+  }
+  .bendinfo.golden {
+    min-height: 84px;
+    gap: 8px;
+  }
+  .bendinfo.golden.more {
+    min-height: 156px;
+  }
+  .bendinfo:not(.more) .goldwhy {
+    display: none;
+  }
+  .golden #bendtext {
+    flex: 1;
+  }
+  .bendmore:not([hidden]) {
+    display: block;
+    flex: none;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: none;
+    color: var(--ink);
+    font-size: 15px;
+    cursor: pointer;
   }
 }
 /* the box's handles: a thin line under the fret numbers, from edge to edge of the box, with a handle at each end
