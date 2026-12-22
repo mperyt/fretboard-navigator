@@ -2508,12 +2508,10 @@ html.cmp .legend .pickmsg {
   order: 2;
   flex: 1 0 100%;
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
   gap: 4px;
 }
-.pside .tb .tb-dock .tb-tempo {
-  order: 0;
+.pside .tb-tempo {
   flex: 1 1 0;
   min-width: 0;
   gap: 4px;

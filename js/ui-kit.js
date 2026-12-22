@@ -224,7 +224,9 @@ export function popover(btn, panel, wrap, opts = {}) {
     if (openPop && openPop.panel === panel) openPop = null;
     if (focus) btn.focus({ preventScroll: true });
   };
-  const again = () => isOpen() && place(panel, btn);
+  // opts.anchor: the panel is anchored to the button on a phone too (true, or a function that says when)
+  const at = () => (typeof opts.anchor === 'function' ? opts.anchor() : !!opts.anchor);
+  const again = () => isOpen() && at() && place(panel, btn);
   if (opts.anchor) {
     addEventListener('scroll', again, { passive: true });
     addEventListener('resize', again);
@@ -236,7 +238,8 @@ export function popover(btn, panel, wrap, opts = {}) {
     show(true);
     btn.setAttribute('aria-expanded', 'true');
     openPop = { panel, close };
-    place(panel, opts.anchor ? btn : null);
+    panel.classList.remove('at');
+    place(panel, at() ? btn : null);
     const f = opts.focus ? opts.focus() : panel.querySelector('button');
     if (f) {
       f.focus({ preventScroll: true });

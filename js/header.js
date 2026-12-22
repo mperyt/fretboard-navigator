@@ -36,7 +36,11 @@ $('view').addEventListener('keydown', e => {
   T[j].focus();
 });
 // Preferences: the gear opens a small panel with the language and the note names.
-popover($('prefsbtn'), $('prefs'), $('prefwrap'), { focus: () => $('prefs').querySelector('[aria-pressed=true]') });
+// In Progression's short landscape column the header scrolls: the panel is placed over it.
+popover($('prefsbtn'), $('prefs'), $('prefwrap'), {
+  focus: () => $('prefs').querySelector('[aria-pressed=true]'),
+  anchor: () => document.documentElement.classList.contains('pside'),
+});
 
 // The note the two label menus show as an example: the current chord's third (else its second tone), with no chord
 // the scale's third. name: as drawn on the neck.
