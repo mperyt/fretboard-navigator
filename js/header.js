@@ -166,6 +166,8 @@ function openSum(k) {
   f.classList.toggle('open', !!k);
   $('keysum').setAttribute('aria-expanded', String(k === 'key'));
   $('labsum').setAttribute('aria-expanded', String(k === 'lab'));
+  // short landscape in Progression: the header scrolls in its column, the fields just opened are brought into view
+  if (k && document.documentElement.classList.contains('pside')) $('hd').scrollTop = $('hd').scrollHeight;
 }
 openSum('');
 $('keysum').onclick = () => openSum($('fields').dataset.open === 'key' ? '' : 'key');

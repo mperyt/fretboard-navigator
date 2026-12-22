@@ -9,7 +9,7 @@ import { $, esc, popover } from './ui-kit.js';
 import { st, rt } from './state.js';
 import { L } from './i18n.js';
 import { ui } from './app.js';
-import { compact } from './pan.js';
+import { compact, refit } from './pan.js';
 import { fitHeader } from './header.js';
 import { pview, setView, chartName } from './prog-practice.js';
 import { selectChord, beatsText, chartKeyName, closeForms } from './view-prog.js';
@@ -62,13 +62,15 @@ export function arrange() {
   if (html.className !== was) fitHeader(true);
 }
 
-if (typeof ResizeObserver === 'function')
-  new ResizeObserver(() => html.style.setProperty('--striph', $('stripwrap').offsetHeight + 'px')).observe(
-    $('stripwrap'),
-    {
-      box: 'border-box',
-    },
-  );
+// The heights the short landscape grid needs: the chords' (--striph), and the tools' with Play (--tbh).
+if (typeof ResizeObserver === 'function') {
+  const ro = new ResizeObserver(() => {
+    html.style.setProperty('--striph', $('stripwrap').offsetHeight + 'px');
+    html.style.setProperty('--tbh', $('tbar').offsetHeight + 'px');
+    refit();
+  });
+  for (const id of ['stripwrap', 'tbar']) ro.observe($(id), { box: 'border-box' });
+}
 
 // ---------- The Fretboard and Sound sheets ----------
 const sheet = (btn, panel) =>

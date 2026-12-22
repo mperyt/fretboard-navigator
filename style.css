@@ -2452,6 +2452,31 @@ html.cmp .legend .pickmsg {
   border: 0;
   background: none;
 }
+.pside #keysbtn,
+.pside .tb-keys {
+  display: none !important; /* the ? key still opens the list */
+}
+/* the tools and Play keep their room (--tbh, their height: js/prog-phone.js); the setup above them scrolls in what
+   is left when it does not fit */
+.pside body > .hd {
+  max-height: calc(100dvh - var(--tbh, 96px) - 4px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* very low: a value may take two lines, its caption then gives way (still read by a screen reader) */
+@media (max-height: 340px) {
+  .pside .hd.cmpnav .sum .pk-cap {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .pside .hd.cmpnav .sum-v {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+}
 .pside body > .strip {
   grid-area: 1 / 2;
 }
@@ -2483,10 +2508,12 @@ html.cmp .legend .pickmsg {
   order: 2;
   flex: 1 0 100%;
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px;
 }
-.pside .tb-tempo {
+.pside .tb .tb-dock .tb-tempo {
+  order: 0;
   flex: 1 1 0;
   min-width: 0;
   gap: 4px;

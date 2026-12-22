@@ -343,6 +343,10 @@ function settle() {
   if (!paged) fitLand();
   reaim();
 }
+// The chords above the neck changed height (the fonts, the layout of Practice): in short landscape the neck fits again.
+export function refit() {
+  if (view !== null && side() && sizeNeck(true)) keepPan();
+}
 function keepPan() {
   const g = G(),
     v = st.view;
