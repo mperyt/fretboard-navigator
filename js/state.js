@@ -1,6 +1,6 @@
 // Neckster: the app state. Defaults, loading and mending the saved settings, saving them, and the flags of
 // what is playing or being picked, which several parts of the page share.
-import { chartChips, cagedWindows, pairJ, SC } from './music.js';
+import { chartChips, cagedWindows, pairJ, SC, PAR } from './music.js';
 const CANON = chartChips('A | E | F#m | C#m | D | A | D | E', 4, 9, 'maj');
 export const DEF = {
   lang: 'en',
@@ -28,6 +28,8 @@ export const DEF = {
   bhint: false, // the Both hint under the neck was seen (after a first Play in Both)
   loop: false,
   chips: CANON,
+  csc: 'maj', // the chart's own key scale (maj, min, hmin): what its chips are read in; sc is the scale practised
+  ct: 9, // the tonic the chart was opened in (Original key)
   bpb: 4,
   pbpm: 90,
   pclick: true,
@@ -43,13 +45,14 @@ export const DEF = {
   pmode: 'chord',
   psel: 0,
   pview: '', // Progression: 'practice' or 'edit' once chosen (Edit chart, Back to practice); '' opens Practice
-  pbase: null, // a built-in preset: {id, sc, bpb, bpm} when it was picked (presetModified)
-  presets: [{ name: 'Christmas Canon (A major)', chips: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
+  pbase: null, // a built-in preset: {id, bpb, bpm} when it was picked (presetModified)
+  presets: [{ name: 'Christmas Canon', chips: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
 };
 export const st = Object.assign({}, DEF);
+let loaded = DEF; // the saved state as found, before mending
 try {
   const s = JSON.parse(localStorage.getItem('fretnav.v1') || 'null');
-  if (s) Object.assign(st, s);
+  if (s) Object.assign(st, (loaded = s));
   delete st.add; // the Added notes switch is gone: older saved states may still hold add: false
   delete st.chain; // the run chain is gone (December 2026): saved chains are dropped
   delete st.setup; // the setup panel (only in a preview, December 2026) is gone
@@ -70,6 +73,17 @@ try {
     .filter(Boolean);
 } catch (e) {}
 if (!Array.isArray(st.chips)) st.chips = CANON;
+// Until 22 December 2026 the chart was read in the scale being practised: an older state keeps the chords it had.
+if (!loaded.csc) {
+  const p = st.presets[st.psel];
+  st.csc = SC[st.sc] ? SC[st.sc].par : 'maj';
+  st.ct = p ? p.t : st.t;
+  // the first preset's name held its key, which stayed wrong once transposed
+  const old = st.presets.find(x => x.name === 'Christmas Canon (A major)');
+  if (old && !st.presets.some(x => x.name === 'Christmas Canon')) old.name = 'Christmas Canon';
+}
+if (!PAR[st.csc]) st.csc = 'maj';
+if (!Number.isInteger(st.ct) || st.ct < 0 || st.ct > 11) st.ct = st.t;
 if (st.pview !== 'edit' && st.pview !== 'practice') st.pview = '';
 if (st.pvoice === 'arp') st.pvoice = 'all'; // the Arpeggio voicing was removed (December 2026)
 // a run direction or strategy this version does not know (a saved state edited by hand, or from a newer version)

@@ -543,7 +543,7 @@ test('Christmas Canon: the same dot reads 3 of E, then 7 of A; F♯m has A as it
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await goView(page, 'prog');
-  assert.match(await page.innerText('#preset .mk-mbtn'), /Christmas Canon \(A major\)/);
+  assert.match(await page.innerText('#preset .mk-mbtn'), /Christmas Canon/);
   await page.click('#ptones');
   await page.click('#pguide');
   await pickLab(page, 'b');
@@ -1532,15 +1532,19 @@ test('progression presets and transpose', async () => {
   await pickScale(page, 'min');
   await page.click('#preset button');
   await page.click('#preset [role=option][data-v="b:iiVI"]');
-  assert.equal(await page.getAttribute('#scale', 'data-v'), 'maj', 'major preset switches to major');
-  assert.equal(await page.textContent('#pnote'), 'This preset is written for another scale: switched to A major.');
+  assert.equal(await page.getAttribute('#scale', 'data-v'), 'min', 'the practised scale stays');
+  assert.match(await page.textContent('#pnote'), /^The chords are in A major; you still practise A natural minor\./);
   await page.click('#bars .ced[data-ci="0"]');
-  assert.equal(await page.textContent('#pnote'), 'This preset is written for another scale: switched to A major.');
+  assert.match(await page.textContent('#pnote'), /A major/);
   await page.click('#cebeats button[data-v="2"]');
   assert.equal(await page.textContent('#pnote'), '', 'the notice goes at the next change');
   await page.click('#preset button');
   await page.click('#preset [role=option][data-v="b:iiVI"]');
-  assert.equal(await page.textContent('#pnote'), '', 'no notice when the scale stays');
+  await page.click('#pusescale');
+  assert.equal(await page.getAttribute('#scale', 'data-v'), 'maj', 'the suggested scale, when asked');
+  await page.click('#preset button');
+  await page.click('#preset [role=option][data-v="b:iiVI"]');
+  assert.equal(await page.textContent('#pnote'), '', 'no notice when both are major');
   const syms = () => page.$$eval('#bars .card .cs', b => b.map(x => x.firstChild.textContent).join(' '));
   assert.equal(await syms(), 'Bm7 E7 Amaj7');
   await page.click('#ptrans button');
@@ -1595,14 +1599,14 @@ test('a preset changed since it was picked shows an asterisk and italics; pickin
   // picking it again brings it back
   await pick('b:blues');
   assert.equal(await marked(), false);
-  // tempo and the scale count
+  // tempo counts
   await page.fill('#pbpm', '120');
   await page.dispatchEvent('#pbpm', 'input');
   assert.equal(await marked(), true, 'tempo');
   await pick('b:blues');
   assert.equal(await marked(), false);
   await pickScale(page, 'mpent');
-  assert.equal(await marked(), true, 'scale');
+  assert.equal(await marked(), false, 'the practised scale does not');
   // removing a chip, then French
   await pick('b:blues');
   await page.click('#bars .cx[data-ci="0"]');
@@ -3298,7 +3302,7 @@ test('Progression opens in Practice; one Practice / Edit switch in the same plac
   assert.equal(await mode(page), 'practice');
   assert.ok(await page.isVisible('#prac'));
   for (const id of ['#bars', '#preset', '#pchartbtn', '#chipedit']) assert.ok(await page.isHidden(id), id);
-  assert.equal(await page.innerText('#pppick .mk-mval'), 'Christmas Canon (A major)');
+  assert.equal(await page.innerText('#pppick .mk-mval'), 'Christmas Canon');
   assert.equal(await page.innerText('#pppos'), '8 bars · 4/4');
   assert.equal(await page.locator('#pprow .pc').count(), 8);
   assert.ok(await page.isHidden('#ppfollow'), 'Follow current chord shows while playing only');
@@ -3570,7 +3574,7 @@ test('Practice strip: 32 bars in one row; arrow keys select and sound; only side
 });
 
 test('Follow stays on when sideways browsing cannot move the strip: at either end, or when every chord fits', async () => {
-  const ctx = await seeded(acceptState({ pbpm: 60, pback: false }), { viewport: { width: 1024, height: 800 } });
+  const ctx = await seeded(acceptState({ pbpm: 60, pback: false }), { viewport: { width: 1152, height: 800 } });
   const { page, errors } = await openPage(ctx);
   const follow = () => page.getAttribute('#ppfollow', 'aria-pressed');
   const wheel = d => page.dispatchEvent('#ppscroll', 'wheel', d);
@@ -3579,9 +3583,9 @@ test('Follow stays on when sideways browsing cannot move the strip: at either en
       const sc = document.getElementById('ppscroll');
       return { left: sc.scrollLeft, right: sc.scrollWidth - sc.clientWidth - sc.scrollLeft };
     });
-  // the reviewer's case: G7 (bar 6) at 1024 px, the strip at its start; towards earlier chords nothing can move
+  // the reviewer's case: G7 (bar 6) at 1152 px, the strip at its start; towards earlier chords nothing can move
   await page.click('#pprow .pc[data-k="4"]');
-  assert.ok((await room()).right > 1, 'the acceptance chart does not fit at 1024 px');
+  assert.ok((await room()).right > 1, 'the acceptance chart does not fit at 1152 px');
   await page.evaluate(() => (document.getElementById('ppscroll').scrollLeft = 0));
   await page.click('#play');
   await pos(page, /^Bar 6\/16/);
@@ -3888,6 +3892,217 @@ test('Practice and Edit at 390 px: the switch keeps its labels and place, nothin
   await page.click('#pmedit');
   sameRects(sw, await switchRects(page), '390 px');
   assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// Progression, Edit: the chords as symbols, and choosing a preset.
+const symsOf = page => page.$$eval('#bars .card .cs', b => b.map(x => x.firstChild.textContent).join(' '));
+const pickPre = async (page, v) => {
+  await page.click('#preset button');
+  await page.click(`#preset [role=option][data-v="${v}"]`);
+};
+const savedState = page => page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
+
+test('the practised scale never changes the chords: 7 presets, loaded in 5 scales, seen in 5, in A, B♭ and F♯', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await goView(page, 'prog');
+  // clicks inside the page, so that the 525 combinations take seconds
+  const got = await page.evaluate(() => {
+    const opt = (id, v) => {
+      document.querySelector(`#${id} button`).click();
+      document.querySelector(`#${id} [role=option][data-v="${v}"]`).click();
+    };
+    const chart = () =>
+      [...document.querySelectorAll('#bars .card')]
+        .map(c => {
+          const s = c.querySelector('.cs');
+          return s.firstChild.textContent + '/' + parseFloat(s.querySelector('small').textContent);
+        })
+        .join(' ');
+    const marked = () => !!document.querySelector('#preset .mk-marked');
+    const SCS = ['maj', 'Mpent', 'min', 'mpent', 'hmin'],
+      out = {},
+      bad = [];
+    for (const p of ['0', 'b:iiVI', 'b:IVviIV', 'b:IviiiV', 'b:blues', 'b:iiVi', 'b:mblues'])
+      for (const t of [9, 10, 6]) {
+        let ref = null;
+        for (const a of SCS) {
+          opt('scale', a);
+          opt('preset', p);
+          opt('tonic', t);
+          for (const b of SCS) {
+            opt('scale', b);
+            const now = chart();
+            ref = ref ?? now;
+            if (now !== ref || marked()) bad.push([p, t, a, b, now, marked()]);
+          }
+        }
+        out[p + ' ' + t] = ref;
+      }
+    return { out, bad };
+  });
+  assert.deepEqual(got.bad, []);
+  assert.equal(got.out['b:iiVi 9'], 'Bm7♭5/4 E7/4 Am7/8');
+  assert.equal(got.out['b:IVviIV 9'], 'A/4 E/4 F♯m/4 D/4');
+  assert.equal(got.out['b:IVviIV 10'], 'B♭/4 F/4 Gm/4 E♭/4');
+  assert.equal(got.out['b:mblues 9'], 'Am7/4 Am7/4 Am7/4 Am7/4 Dm7/4 Dm7/4 Am7/4 Am7/4 Em7/4 Dm7/4 Am7/4 Em7/4');
+  assert.equal(got.out['b:blues 10'], 'B♭7/4 B♭7/4 B♭7/4 B♭7/4 E♭7/4 E♭7/4 B♭7/4 B♭7/4 F7/4 E♭7/4 B♭7/4 F7/4');
+  assert.equal(got.out['0 9'], 'A/4 E/4 F♯m/4 C♯m/4 D/4 A/4 D/4 E/4');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('A blues with A minor pentatonic: the backing plays E G♯ B D, and a new scale does not stop it', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await goView(page, 'prog');
+  await pickScale(page, 'mpent');
+  await pickPre(page, 'b:blues');
+  await page.click('#pguide');
+  for (const bar of [8, 11]) {
+    await page.click(`#bars .card[data-ci="${bar}"]`);
+    assert.deepEqual([...new Set(await guideLabels(page))].sort(), ['D', 'G♯'], 'guide tones of E7');
+  }
+  // play from bar 9, no count-in: the pitch classes the backing sounds
+  await page.click('#bars .card[data-ci="8"]');
+  await page.click('#pcount');
+  const pcs = () =>
+    page.evaluate(() =>
+      [
+        ...new Set(
+          window.__osc
+            .filter(x => x.type === 'triangle')
+            .map(x => (Math.round(12 * Math.log2(x.o.frequency.value / 440)) + 69 + 1200) % 12),
+        ),
+      ].sort((a, b) => a - b),
+    );
+  await page.evaluate(() => (window.__osc.length = 0));
+  await page.click('#play');
+  await page.waitForFunction(() => window.__osc.filter(x => x.type === 'triangle').length >= 5);
+  assert.deepEqual(await pcs(), [2, 4, 8, 11]);
+  // another scale while it plays: the scale on the neck changes, the music goes on
+  await pickScale(page, 'maj');
+  assert.equal(await playing(page), true);
+  assert.equal(await page.getAttribute('#scale', 'data-v'), 'maj');
+  await page.waitForFunction(() => /Bar 10 of 12/.test(document.getElementById('pstat').textContent));
+  const t = await clicks(page);
+  for (let i = 1; i < t.length; i++) assert.ok(Math.abs(t[i] - t[i - 1] - 60 / 90) < 0.001, 'the beat holds');
+  await page.click('#play');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Tonic and Transpose do the same; Original key goes back, in Edit and in Practice', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await goView(page, 'prog');
+  assert.equal(await page.innerText('#ptrans .mk-mval'), 'Transpose: A major');
+  const a = await symsOf(page);
+  await pickTonic(page, 10);
+  const viaTonic = await symsOf(page);
+  assert.equal(viaTonic, 'B♭ F Gm Dm E♭ B♭ E♭ F');
+  assert.equal(await page.innerText('#ptrans .mk-mval'), 'Transpose: B♭ major (+1)');
+  await page.click('#ptrans button');
+  await page.click('#ptrans [role=option]:has-text("Original key: A major")');
+  assert.equal(await symsOf(page), a);
+  await page.click('#ptrans button');
+  await page.click('#ptrans [role=option][data-v="1"]');
+  assert.equal(await symsOf(page), viaTonic);
+  assert.equal(await page.innerText('#preset .mk-mval'), 'Christmas Canon');
+  await page.reload();
+  await page.click('#pmprac');
+  assert.equal(await page.innerText('#ppkey .mk-mval'), 'B♭ major (+1)');
+  await page.click('#ppkey button');
+  await page.click('#ppkey [role=option]:has-text("Original key")');
+  assert.equal(await page.innerText('#ppkey .mk-mval'), 'A major');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Reharmonise from scale: a preview, Cancel, Apply and Undo', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await goView(page, 'prog');
+  await pickPre(page, 'b:IVviIV');
+  // F♯m written out as a chromatic chord
+  await page.click('#bars .card[data-ci="2"]');
+  await page.click('#bars .ced[data-ci="2"]');
+  await page.click('#cekind button[data-v="chr"]');
+  await page.click('#ceclose');
+  await pickScale(page, 'mpent');
+  const before = await savedState(page);
+  assert.equal(await symsOf(page), 'A E F♯m D');
+  await page.click('#preharm');
+  assert.equal(await page.innerText('#rhparent'), 'Chords of its parent key, A minor');
+  assert.match(await page.innerText('#rhsum'), /^3 of 4/);
+  await page.click('#rhfit button[data-v="1"]');
+  assert.match(await page.innerText('#rhsum'), /^4 of 4/);
+  assert.deepEqual(await savedState(page), before, 'the preview changes nothing');
+  await page.click('#rhcancel');
+  assert.equal(await page.isVisible('#prhbox'), false);
+  assert.equal(await symsOf(page), 'A E F♯m D');
+  await page.click('#preharm');
+  await page.click('#rhapply');
+  assert.equal(await symsOf(page), 'Am Em F♯m Dm', 'the borrowed F♯m stays');
+  assert.ok(await page.locator('#preset .mk-marked').count(), 'marked as changed');
+  // a scale and a new tonic later, Undo still brings the chords back, in the new key
+  await pickScale(page, 'hmin');
+  await pickTonic(page, 10);
+  await page.click('#prhundo');
+  assert.equal(await symsOf(page), 'B♭ F Gm E♭');
+  assert.equal(await page.isVisible('#prhundo'), false);
+  assert.equal(await page.locator('#preset .mk-marked').count(), 0);
+  // chord edits after Apply: nothing to undo any more
+  await page.click('#preharm');
+  await page.click('#rhapply');
+  await page.click('#bars .cx[data-ci="0"]');
+  assert.equal(await page.isVisible('#prhundo'), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('an older state keeps the chords it had; saved and shared charts open under another scale unchanged', async () => {
+  // before: a blues whose V7 was a scale seventh, seen in A minor pentatonic, sounded Em7
+  const blues = [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4].map(d => ({ d, a: 0, q: d === 4 ? '7th' : '7', b: 4 }));
+  const canon = M.chartChips(CANON_CHART, 4, 9, 'maj');
+  const ctx = await seeded({
+    view: 'prog',
+    pview: 'edit',
+    t: 9,
+    sc: 'mpent',
+    bpb: 4,
+    pbpm: 90,
+    chips: blues,
+    psel: 'b:blues',
+    pbase: { id: 'b:blues', sc: 'maj', bpb: 4, bpm: 90 },
+    presets: [
+      { name: 'Christmas Canon (A major)', chips: canon, bpb: 4, bpm: 90, t: 9, sc: 'maj' },
+      { name: 'Mine', chips: blues, bpb: 4, bpm: 100, t: 4, sc: 'Mpent' },
+    ],
+  });
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await symsOf(page), 'A7 A7 A7 A7 D7 D7 A7 A7 Em7 D7 A7 Em7', 'as it was heard');
+  await pickPre(page, 'b:blues');
+  assert.match(await symsOf(page), /E7 D7 A7 E7$/, 'picked again: the blues as written');
+  await pickPre(page, 1);
+  assert.equal(await symsOf(page), 'E7 E7 E7 E7 A7 A7 E7 E7 B7 A7 E7 B7', 'in its saved key and scale');
+  assert.equal(await page.getAttribute('#scale', 'data-v'), 'mpent', 'the practised scale stays');
+  await pickPre(page, 0);
+  assert.equal(await page.innerText('#preset .mk-mval'), 'Christmas Canon');
+  // saved and shared while practising minor pentatonic, then opened again in harmonic minor
+  await savePreset(page, 'Again');
+  await page.click('#psharebtn');
+  const link = await page.inputValue('#plink');
+  await pickScale(page, 'hmin');
+  await pickPre(page, 2);
+  assert.equal(await symsOf(page), 'A E F♯m C♯m D A D E');
+  await page.goto(link);
+  await editChart(page);
+  assert.equal(await symsOf(page), 'A E F♯m C♯m D A D E');
+  assert.equal(await page.getAttribute('#scale', 'data-v'), 'hmin');
+  assert.match(await page.innerText('#pnote'), /Opened a shared progression.*you still practise A harmonic minor/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });

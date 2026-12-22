@@ -98,7 +98,8 @@ export function set(p) {
   rt.picking = false;
   rt.runnote = '';
   stop();
-  if (rt.P) progStop();
+  // another practice scale leaves the chords alone, so the progression plays on (Maciej's brief, 22 Dec 2026)
+  if (rt.P && !(st.view === 'prog' && 'sc' in p && !['t', 'chips', 'csc', 'bpb', 'view'].some(k => k in p))) progStop();
   ui();
 }
 function sndMsg(on) {

@@ -4,6 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 22 December 2026
 
+- #39 Progression: choosing another scale changes only the notes you practise; the backing keeps its chords (and plays on), whatever the scale a preset was opened in. Transpose shows the key and goes back to the original one; Reharmonise from scale… in Edit changes the chords on purpose, with a preview and undo.
 - #38 The legend now says a guide tone is the 3rd or 7th of the chord, so it is not mistaken for a scale degree.
 
 ## 21 December 2026
