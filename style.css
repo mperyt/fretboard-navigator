@@ -2060,8 +2060,7 @@ html:not(.cmp) .cmp-only {
 .cmp-l #str > button {
   min-width: 44px;
 }
-/* portrait: Play, Loop, Follow, Export and the tempo in a bar at the bottom, within the thumb's reach (not in
-   Progression, which stage 02B lays out) */
+/* portrait: Play, Loop, Follow, Export and the tempo in a bar at the bottom, within the thumb's reach */
 html.cmp-p.docked body {
   padding-bottom: calc(var(--dockh, 68px) + 8px);
 }
@@ -2452,7 +2451,7 @@ html.cmp .legend .pickmsg {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 4px;
+  gap: 4px 2px;
   margin: 0 8px 0 max(8px, env(safe-area-inset-left));
   padding: 0;
 }
@@ -2783,15 +2782,17 @@ html.cmp .legend .pickmsg {
   }
 }
 /* two boxes: the tools still fit on one row, so Play stays in the shortest window */
-.pside .tb {
-  gap: 4px 2px;
+.pside #pguide {
+  width: 44px;
+  padding: 0;
 }
 .pside .tb-cg.two .cgbox {
   gap: 2px;
   padding-left: 3px;
 }
-.pside .tb-cg.two .cgbox .cgx {
+html.pside .tb-cg.two .cgbox .cgx {
   width: 36px;
+  min-width: 36px;
 }
 .pside #pfretbtn {
   padding: 0 9px;

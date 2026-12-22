@@ -198,7 +198,7 @@ export function popover(btn, panel, wrap, opts = {}) {
     }
   });
   panel.addEventListener('keydown', e => {
-    if (e.key === 'Tab') return;
+    if (e.key === 'Tab' || !isOpen()) return; // closed: part of the page (opts.cls), its keys are the page's
     e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
