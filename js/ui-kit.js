@@ -2,7 +2,7 @@
 // section "Building blocks"). No DOM outside the element passed in; no state of the app.
 // - menu(host, opts): a button that opens a list of choices (role="listbox"); it replaces a native <select>.
 // - picker(host, opts): a captioned field (caption above the value, one button) that opens a popover of choices
-//   (role="listbox"), in groups, as a list or a grid; a sheet at the bottom of the window on a phone.
+//   (role="listbox"), in groups, as a list or a grid, right under the field on a phone too.
 // - popover(btn, panel, opts): the open/close behaviour of any panel opened by a button (Preferences).
 // - seg(id, items, value, on): a row of toggle buttons (segmented buttons).
 // - tooltips(): the one tooltip box (#tipbox) for every element with data-tip.
@@ -58,18 +58,28 @@ function makeMenu(host) {
     btn.setAttribute('aria-expanded', 'true');
     // open upwards when there is no room below; move left when it would leave the window on the right
     host.classList.remove('up');
-    list.style.left = '';
+    list.style.left = list.style.maxHeight = '';
     const r = list.getBoundingClientRect();
     if (r.right > innerWidth - 8) list.style.left = `${Math.min(0, innerWidth - 8 - r.right)}px`;
-    if (r.bottom > innerHeight - 8 && btn.getBoundingClientRect().top > r.height + 8) host.classList.add('up');
+    const b = btn.getBoundingClientRect(),
+      under = innerHeight - b.bottom - 12;
+    if (r.bottom > innerHeight - 8 && b.top > r.height + 8) host.classList.add('up');
+    else if (phone() && r.bottom > innerHeight - 8) {
+      // no room for the whole list on either side: the side with more of it, the list scrolls inside
+      const up = b.top - 12 > under;
+      host.classList.toggle('up', up);
+      list.style.maxHeight = Math.max(96, up ? b.top - 12 : under) + 'px';
+    }
     const it = opts();
-    (at === 'last' ? it[it.length - 1] : it.find(x => x.getAttribute('aria-selected') === 'true') || it[0]).focus();
+    const f = at === 'last' ? it[it.length - 1] : it.find(x => x.getAttribute('aria-selected') === 'true') || it[0];
+    f.focus({ preventScroll: phone() });
+    if (phone()) showIn(list, f);
   };
   const close = (focus = true) => {
     if (!isOpen()) return;
     list.hidden = true;
     btn.setAttribute('aria-expanded', 'false');
-    if (focus) btn.focus();
+    if (focus) btn.focus({ preventScroll: phone() });
   };
   const pick = li => {
     close();
@@ -156,11 +166,49 @@ function makeMenu(host) {
 // the window). 600 px wide and below: a sheet at the bottom of the window (style.css). One is open at a time.
 const SHEET = '(max-width: 600px)';
 let openPop = null;
-function place(panel) {
+// btn: the panel is anchored to it (opts.anchor), on a phone too, where the other panels are sheets at the bottom.
+function place(panel, btn) {
   panel.style.left = '';
+  if (btn) {
+    anchored(panel, btn);
+    if (panel.classList.contains('at')) return;
+  }
   if (matchMedia(SHEET).matches) return;
   const r = panel.getBoundingClientRect();
   if (r.right > innerWidth - 8) panel.style.left = `${Math.max(8 - r.left, innerWidth - 8 - r.right)}px`;
+}
+// A phone: the panel right under its button (above it when there is clearly more room there), inside the part of the
+// window in view, scrolling inside when it is higher than the room. Placed again when the page scrolls or its size
+// changes, so it stays with its button.
+const phone = () => document.documentElement.classList.contains('cmp') || matchMedia(SHEET).matches;
+function anchored(panel, btn) {
+  const on = phone();
+  panel.classList.toggle('at', on);
+  for (const p of ['top', 'left', 'maxHeight', 'minWidth']) panel.style[p] = '';
+  if (!on) return;
+  const v = window.visualViewport,
+    x0 = v ? v.offsetLeft : 0,
+    y0 = v ? v.offsetTop : 0,
+    vw = v ? v.width : innerWidth,
+    vh = v ? v.height : innerHeight,
+    r = btn.getBoundingClientRect(),
+    under = y0 + vh - r.bottom - 12,
+    over = r.top - y0 - 12;
+  panel.style.minWidth = Math.min(r.width, vw - 16) + 'px';
+  const h = panel.offsetHeight,
+    up = h > under && under < 180 && over > under,
+    room = Math.max(96, up ? over : under),
+    ph = Math.min(h, room);
+  panel.style.maxHeight = room + 'px';
+  panel.style.left = Math.max(x0 + 8, Math.min(r.left, x0 + vw - panel.offsetWidth - 8)) + 'px';
+  panel.style.top = Math.max(y0 + 8, Math.min(up ? r.top - 4 - ph : r.bottom + 4, y0 + vh - ph - 8)) + 'px';
+}
+// Shows el inside box without moving the page (scrollIntoView would move it too).
+function showIn(box, el) {
+  const b = box.getBoundingClientRect(),
+    r = el.getBoundingClientRect();
+  if (r.top < b.top + 4) box.scrollTop -= b.top + 4 - r.top;
+  else if (r.bottom > b.bottom - 4) box.scrollTop += r.bottom - b.bottom + 4;
 }
 // btn opens panel; wrap holds both (a click outside it closes the panel). opts.onOpen() before showing,
 // opts.focus() gives the element to focus once shown. Esc closes and puts the focus back on the button; Tab out of
@@ -174,19 +222,26 @@ export function popover(btn, panel, wrap, opts = {}) {
     show(false);
     btn.setAttribute('aria-expanded', 'false');
     if (openPop && openPop.panel === panel) openPop = null;
-    if (focus) btn.focus();
+    if (focus) btn.focus({ preventScroll: true });
   };
+  const again = () => isOpen() && place(panel, btn);
+  if (opts.anchor) {
+    addEventListener('scroll', again, { passive: true });
+    addEventListener('resize', again);
+    if (window.visualViewport) for (const ev of ['scroll', 'resize']) visualViewport.addEventListener(ev, again);
+  }
   const open = () => {
     if (openPop && openPop.panel !== panel) openPop.close(false);
     if (opts.onOpen) opts.onOpen();
     show(true);
     btn.setAttribute('aria-expanded', 'true');
     openPop = { panel, close };
-    place(panel);
+    place(panel, opts.anchor ? btn : null);
     const f = opts.focus ? opts.focus() : panel.querySelector('button');
     if (f) {
       f.focus({ preventScroll: true });
-      if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
+      if (panel.classList.contains('at')) showIn(panel, f);
+      else if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
     }
   };
   btn.addEventListener('click', () => (isOpen() ? close() : open()));
@@ -263,6 +318,7 @@ function makePicker(host) {
     foot.hidden = !o.foot;
   };
   const P = popover(btn, pop, host, {
+    anchor: true,
     onOpen: () => {
       typed = '';
       render();
@@ -290,8 +346,13 @@ function makePicker(host) {
       go = j => {
         e.preventDefault();
         const el = it[Math.max(0, Math.min(it.length - 1, j))];
-        el.focus();
-        el.scrollIntoView({ block: 'nearest' });
+        if (pop.classList.contains('at')) {
+          el.focus({ preventScroll: true });
+          showIn(pop, el);
+        } else {
+          el.focus();
+          el.scrollIntoView({ block: 'nearest' });
+        }
       };
     if (k === 'ArrowDown') go(i + c);
     else if (k === 'ArrowUp') go(i - c);

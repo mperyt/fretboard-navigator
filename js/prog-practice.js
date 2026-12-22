@@ -61,6 +61,7 @@ export function practiceUi() {
   pb.dataset.w = L('pp_practice');
   eb.dataset.w = L('pm_edit');
   $('ppfollow').dataset.tip = L('pp_follow');
+  $('pedit').dataset.tip = L('ch_edit');
   $('pprow').setAttribute('aria-description', L('pp_hint'));
   if (!pr) {
     TL = null;
@@ -338,16 +339,25 @@ $('pprow').addEventListener('keydown', e => {
 });
 // The switch: Practice and Edit, native buttons with aria-pressed. The current mode does nothing; only the
 // presentation changes (saved), playback goes on, the focus stays on the button.
-// On a phone the switch shows in Edit only: the focus goes to the control that leads back.
+// On a phone the switch shows in Edit only: the focus goes to the control that leads back. Edit opens at the chord
+// selected (or playing); Practice comes back to it too, following again.
 export function setView(v) {
   if (pview() === v) return;
   st.pview = v;
+  if (compact()) follow = true;
   save();
   ui();
   if (!compact()) return;
-  $(v === 'edit' ? 'pmedit' : 'pchart').focus({ preventScroll: true });
+  $(v === 'edit' ? 'pmedit' : 'pedit').focus({ preventScroll: true });
   $('hd').scrollIntoView({ block: 'start' });
+  if (v !== 'edit') return;
+  const k = rt.P ? (rt.P.idx >= 0 ? rt.P.idx : rt.P.first) : rt.progSel,
+    c = document.querySelector(`#bars .chip[data-ci="${k}"]`),
+    // the bar with Play covers the bottom of the window in portrait
+    low = innerHeight - (document.documentElement.classList.contains('cmp-p') ? $('tbdock').offsetHeight : 0);
+  if (c && c.getBoundingClientRect().bottom > low - 8) c.scrollIntoView({ block: 'center' });
 }
+$('pedit').onclick = () => setView('edit');
 $('pmedit').onclick = () => setView('edit');
 $('pmprac').onclick = () => {
   if (pview() === 'practice') return;

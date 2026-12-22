@@ -969,6 +969,21 @@ input[type='range'] {
       0 10px 30px rgb(0 0 0 / 0.3);
   }
 }
+/* a phone: a header field's choices right under it (js/ui-kit.js places them), not at the bottom of the window */
+.pk-pop.at {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 10px 30px rgb(0 0 0 / 0.35);
+}
+/* the four views: a short menu, its caption is on the button above it */
+#viewpick .pk-pop.at .pk-head {
+  display: none;
+}
 /* a menu button drawn as a chip (in the toolbar) */
 .mk-mbtn.mk-chipbtn {
   height: 44px;
@@ -1635,7 +1650,13 @@ kbd {
   mask-image: linear-gradient(to right, transparent, #000 var(--fade, 36px));
 }
 .ppscroll.fl.fr {
-  mask-image: linear-gradient(to right, transparent, #000 var(--fade, 36px), #000 calc(100% - var(--fade, 36px)), transparent);
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade, 36px),
+    #000 calc(100% - var(--fade, 36px)),
+    transparent
+  );
 }
 .pprow {
   display: flex;
@@ -2318,6 +2339,12 @@ html.cmp .legend .pickmsg {
   order: 2;
   flex: none;
 }
+.pprac #pedit {
+  order: 3;
+  flex: none;
+  width: 44px;
+  margin-left: -4px;
+}
 .pprac .ppscroll {
   order: 4;
   flex: 1 1 100%;
@@ -2528,6 +2555,9 @@ html.cmp .legend .pickmsg {
 }
 .pside #pchart {
   order: 5;
+}
+.pside #pedit {
+  order: 6;
 }
 .pside .ppscroll {
   order: 7;
