@@ -1629,13 +1629,13 @@ kbd {
   scrollbar-width: thin;
 }
 .ppscroll.fr {
-  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade, 36px)), transparent);
 }
 .ppscroll.fl {
-  mask-image: linear-gradient(to right, transparent, #000 36px);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade, 36px));
 }
 .ppscroll.fl.fr {
-  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade, 36px), #000 calc(100% - var(--fade, 36px)), transparent);
 }
 .pprow {
   display: flex;
@@ -2326,6 +2326,7 @@ html.cmp .legend .pickmsg {
   padding: 2px 0;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
+  --fade: 24px;
 }
 .pprac .ppscroll::-webkit-scrollbar {
   display: none;

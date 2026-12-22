@@ -182,15 +182,16 @@ function revealTo(k, nk) {
     w = sc.clientWidth,
     x = sc.scrollLeft;
   let to = x;
+  const pad = compact() ? 28 : 8; // clear of the fade at the strip's end
   if (rt.P && compact()) {
     // a phone, playing: once this chord or the one written after it is not whole in view, this one goes near the
     // left edge, so the room is for what comes; the last chord stays at the right end, whatever the loop does next
     const c = cell(k + 1) || a;
-    if (l < x || c.offsetLeft + c.offsetWidth > x + w) to = l - 16;
+    if (l < x || c.offsetLeft + c.offsetWidth > x + w) to = l - pad;
   } else if (r - l <= w - 16) {
-    if (l < x + 8) to = l - 8;
-    else if (r > x + w - 8) to = r - w + 8;
-  } else if (l < x + 8 || l + a.offsetWidth > x + w - 8) to = l - 8;
+    if (l < x + 8) to = l - pad;
+    else if (r > x + w - 8) to = r - w + pad;
+  } else if (l < x + 8 || l + a.offsetWidth > x + w - 8) to = l - pad;
   to = Math.max(0, Math.min(to, sc.scrollWidth - w));
   return Math.abs(to - x) < 1 ? null : to;
 }
