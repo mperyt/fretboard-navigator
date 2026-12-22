@@ -5,7 +5,7 @@ import { model, pretty } from './music.js';
 import { $, esc } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { L, strLab } from './i18n.js';
-import { legend, bendMark, bendW } from './neck.js';
+import { legend, bendMark } from './neck.js';
 import { draw } from './app.js';
 export const bendsOn = S => !!S.bends && (S.view === 'prog' || S.view === 'map');
 // The note explained, 'string-fret' or null, and the chord it was chosen for: a new chord clears it.
@@ -40,8 +40,7 @@ function explain(b, c) {
     from = pretty(m.deg[(b.to[0].pitch - b.to[0].d) % 12].name);
   return b.to
     .map(t => {
-      const w = bendW([t.d]) + 2,
-        text = L('bend_say', {
+      const text = L('bend_say', {
           a: from,
           b: pretty(t.name),
           d: L('bend_d' + t.d),
@@ -49,7 +48,7 @@ function explain(b, c) {
           c: c.sym || c.name,
         }),
         ref = b.f + t.d <= 22 ? ' ' + L('bend_ref', { n: b.f + t.d }) : '';
-      return `<span class="bendopt"><svg width="${w}" height="18" viewBox="-1 -1 ${w} 18" aria-hidden="true">${bendMark(0, 0, [t.d])}</svg><span>${esc(text)}<span class="bendref">${esc(ref)}</span></span></span>`;
+      return `<span class="bendopt"><svg width="24" height="18" viewBox="-1 -1 24 18" aria-hidden="true">${bendMark(0, 8, [t.d])}</svg><span>${esc(text)}<span class="bendref">${esc(ref)}</span></span></span>`;
     })
     .join('');
 }

@@ -85,20 +85,20 @@ export function dotMark(x, y, LB, name, iv, c) {
   return h;
 }
 // A bend cue (Bend targets): a dark badge with a curved arrow going up and ½ (cyan, a half step) or 1 (orange, a whole
-// step), or both in one split badge. x, y: its top left corner; ds: the distances in semitones, [1], [2] or [1, 2].
+// step); with both, one badge of two rows, ½ over 1. x: its left edge, cy: its middle; ds: the distances in semitones,
+// [1], [2] or [1, 2]. 22 wide: it fits between a note and the ring of the note one fret higher.
 export const BEND = { 1: ['½', '#40d8e8'], 2: ['1', '#ff9852'] };
-export const bendW = ds => 13 + 9 * ds.length;
-export function bendMark(x, y, ds) {
-  const w = bendW(ds),
-    ac = ds.length > 1 ? '#efe6d2' : BEND[ds[0]][1];
+export function bendMark(x, cy, ds) {
+  const rh = ds.length > 1 ? 14 : 16, // two rows stay inside the string spacing
+    top = cy - (rh * ds.length) / 2;
   return (
-    `<rect x="${x}" y="${y}" width="${w}" height="16" rx="4" fill="#120b08" stroke="${ac}" stroke-width="1.3"/>` +
-    `<path d="M${x + 3} ${y + 12.5}Q${x + 8} ${y + 12.5} ${x + 8} ${y + 6.5}" fill="none" stroke="${ac}" stroke-width="1.7" stroke-linecap="round"/><path d="M${x + 5} ${y + 7}L${x + 8} ${y + 2.8}L${x + 11} ${y + 7}Z" fill="${ac}"/>` +
+    `<rect x="${x}" y="${top}" width="22" height="${rh * ds.length}" rx="4" fill="#120b08" stroke="${ds.length > 1 ? '#efe6d2' : BEND[ds[0]][1]}" stroke-width="1.3"/>` +
     ds
-      .map(
-        (d, i) =>
-          `<text x="${x + 16.5 + 8.5 * i}" y="${y + 12.5}" font-size="13" font-weight="700" text-anchor="middle" fill="${BEND[d][1]}">${BEND[d][0]}</text>`,
-      )
+      .map((d, i) => {
+        const [n, col] = BEND[d],
+          c = top + rh * (i + 0.5);
+        return `<path d="M${x + 3} ${c + 4.5}Q${x + 8} ${c + 4.5} ${x + 8} ${c - 1.5}" fill="none" stroke="${col}" stroke-width="1.7" stroke-linecap="round"/><path d="M${x + 5} ${c - 1}L${x + 8} ${c - 5.2}L${x + 11} ${c - 1}Z" fill="${col}"/><text x="${x + 16.5}" y="${c + 4.5}" font-size="13" font-weight="700" text-anchor="middle" fill="${col}">${n}</text>`;
+      })
       .join('')
   );
 }
@@ -336,8 +336,9 @@ export function drawNeck(st) {
       // a position both boxes share: a small bar on each side of the note, in each shape's colour (the lower box on
       // the left), edged in white, so the pair reads even without colour
       if (SH && SH.has(k)) {
-        const [cl, cr] = (BW2.lo < BW.lo ? [BW2, BW] : [BW, BW2]).map(w => SHAPECOL[w.shape]);
-        h += `<g class="shmark" style="pointer-events:none"><rect x="${fx(f) - 23.5}" y="${sy(s) - 7}" width="3" height="14" rx="1" fill="${cl}" stroke="#ffffff" stroke-width=".8"/><rect x="${fx(f) + 20.5}" y="${sy(s) - 7}" width="3" height="14" rx="1" fill="${cr}" stroke="#ffffff" stroke-width=".8"/></g>`;
+        const [cl, cr] = (BW2.lo < BW.lo ? [BW2, BW] : [BW, BW2]).map(w => SHAPECOL[w.shape]),
+          bh = bendsOn(st) ? 25 : 14; // taller with Bend targets, to show above and below a cue
+        h += `<g class="shmark" style="pointer-events:none"><rect x="${fx(f) - 23.5}" y="${sy(s) - bh / 2}" width="3" height="${bh}" rx="1" fill="${cl}" stroke="#ffffff" stroke-width=".8"/><rect x="${fx(f) + 20.5}" y="${sy(s) - bh / 2}" width="3" height="${bh}" rx="1" fill="${cr}" stroke="#ffffff" stroke-width=".8"/></g>`;
       }
       if (pk != null)
         h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5"/>`;
@@ -370,9 +371,8 @@ export function drawNeck(st) {
     h += `<g id="bends" style="pointer-events:none"${pre ? ' opacity=".65"' : ''}>${list
       .map(({ s, f, to }) => {
         const ds = to.map(b => b.d);
-        // up and to the right of the note, in the gap between the notes around it; on string 1 a little lower, clear
-        // of the boxes' ears
-        return `<g class="bend" data-k="${s}-${f}" data-d="${ds.join(' ')}">${bendMark(fx(f) + 12.5, sy(s) - (s === 0 ? 8 : 21), ds)}</g>`;
+        // right of the note, centred on its string
+        return `<g class="bend" data-k="${s}-${f}" data-d="${ds.join(' ')}">${bendMark(fx(f) + 12.5, sy(s), ds)}</g>`;
       })
       .join('')}</g>`;
   }
@@ -531,7 +531,7 @@ export function legend(m, seven) {
     lh += [1, 2]
       .map(
         d =>
-          `<span class="legbend"><svg class="larr" width="26" height="18" viewBox="-1 -1 26 18" aria-hidden="true">${bendMark(0, 0, [d])}</svg>${esc(L('bend_leg' + d))}</span>`,
+          `<span class="legbend"><svg class="larr" width="24" height="18" viewBox="-1 -1 24 18" aria-hidden="true">${bendMark(0, 8, [d])}</svg>${esc(L('bend_leg' + d))}</span>`,
       )
       .join('');
   // with the box on: the key's box shown, in its colour, so it is told apart from a chord's form

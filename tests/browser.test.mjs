@@ -4137,6 +4137,16 @@ test('Bend targets: the cues fit in the neck and clear of the boxes’ ears; no 
       ]);
     });
     assert.deepEqual(bad, [], `${width} px`);
+    // each cue is centred on its note's string, right of the dot
+    const off = await page.$$eval('#bends .bend', b =>
+      b.map(x => {
+        const [s, f] = x.dataset.k.split('-'),
+          d = document.querySelector(`#neck g[data-s="${s}"][data-f="${f}"] > circle:last-of-type`).getBBox(),
+          r = x.querySelector('rect').getBBox();
+        return [r.y + r.height / 2 - d.y - d.height / 2, r.x > d.x + d.width / 2];
+      }),
+    );
+    assert.ok(off.length && off.every(([dy, right]) => Math.abs(dy) < 0.5 && right), `${width} px: ${off}`);
     if (width === 1280) {
       await page.click('#boxsw');
       assert.ok((await page.$eval('#tbar', e => e.offsetHeight)) <= 60, 'one row with the box off');
