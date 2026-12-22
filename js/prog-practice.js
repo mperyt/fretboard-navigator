@@ -9,13 +9,14 @@ import { st, save, rt } from './state.js';
 import { L } from './i18n.js';
 import { ui } from './app.js';
 import { compact } from './pan.js';
-import { arrange, phoneStrip, phoneTick, chartUi } from './prog-phone.js';
+import { arrange, phoneMark, phoneTick, chartUi } from './prog-phone.js';
 import { selectChord, chartDraft, beatsText, presetItems, pickPreset, transposeMenu } from './view-prog.js';
 // The timeline drawn in the strip; follow: the strip keeps the chord playing in view (browsing the strip sideways by
 // hand while playing stops it, Follow current chord brings it back); shownK: the chord last kept in view.
 let TL = null,
   follow = true,
-  shownK = null;
+  shownK = null,
+  drawn = ''; // the chart the strip was last drawn for
 // The presentation shown: an empty chart is always edited; else the choice made with the switch (st.pview),
 // Practice when none was made yet.
 export function pview() {
@@ -38,14 +39,15 @@ function where(e) {
   return e.beat === 1 ? L('pp_bar', { a: e.bar }) : L('pp_barbeat', { a: e.bar, b: e.beat });
 }
 // An event said in full: its number, numeral, symbol, length, place and notes (n: how many there are).
-export const cellLabel = (e, n) =>
+const cellLabel = (e, n) =>
   L('pp_cell', { n: e.k + 1, m: n, rn: e.rn, c: e.sym, b: beatsText(e.beats), at: where(e), notes: e.notes.join(' ') });
 // Called by progUi() on every ui(): the switch, then Practice or the editor, and the strip (not on every beat).
 export function practiceUi() {
   if (!st.chips.length) st.pview = 'edit'; // an empty chart opens in Edit, and stays there once chords come
   const pr = pview() === 'practice',
     pb = $('pmprac'),
-    eb = $('pmedit');
+    eb = $('pmedit'),
+    back = $('prac').hidden;
   $('stripwrap').classList.toggle('practice', pr);
   $('prac').hidden = !pr;
   arrange();
@@ -84,11 +86,17 @@ export function practiceUi() {
   $('pprow').innerHTML = TL.events
     .map(e => {
       const label = cellLabel(e, n);
-      const dur = Math.abs(e.beats - st.bpb) > 1e-9 ? `<small>${esc(beatsText(e.beats))}</small>` : '';
+      const dur =
+        Math.abs(e.beats - st.bpb) > 1e-9
+          ? `<small><span class="du-l">${esc(beatsText(e.beats))}</span><span class="du-s">${+e.beats.toFixed(2)}♩</span></small>`
+          : '';
       return `<button type="button" class="pc${e.beat === 1 ? ' bs' : ''}" data-k="${e.k}" style="--g:${+e.beats.toFixed(3)}" tabindex="-1" aria-pressed="false" aria-label="${esc(label)}"><span class="pc-top"><span class="pc-at">${e.beat === 1 ? e.bar : e.bar + '.' + e.beat}</span><span class="pc-rn">${esc(e.rn)}</span></span><span class="pc-sym">${esc(e.sym)}${dur}</span><span class="pc-pr"></span></button>`;
     })
     .join('');
-  shownK = null;
+  // a phone: another control leaves the strip where the player browsed it; a new chart, or coming back to it, does not
+  const key = JSON.stringify([st.chips, st.t, st.csc, st.bpb]);
+  if (!compact() || back || key !== drawn) shownK = null;
+  drawn = key;
   markPractice();
   chartUi();
   if (had) {
@@ -120,11 +128,12 @@ export function markPractice() {
     c.tabIndex = k === focusK ? 0 : -1;
     if (!on || !P) c.querySelector('.pc-pr').style.width = '0';
   });
-  phoneStrip(TL, cur, nk);
+  phoneMark(TL, cur);
   $('ppfollow').setAttribute('aria-pressed', String(follow));
   $('ppfollow').hidden = !P; // only while playing
   // keep the chord in view when it changes (playing: only while following)
-  if (focusK !== shownK && (!P || follow)) reveal(focusK, nk);
+  // on a phone the loop's return to the start is a jump, not a ride back across the chart
+  if (focusK !== shownK && (!P || follow)) reveal(focusK, nk, compact() && !!P && shownK != null && focusK < shownK);
   shownK = focusK;
   if (!P) setPos(idleText());
   edges();
@@ -154,7 +163,9 @@ export function practiceTick(pos, cnt) {
   const a = tlAt(TL, pos);
   if (!a) return;
   phoneTick(a);
-  setPos(L('pp_play', { a: a.bar, b: a.bars, c: a.beat }));
+  // "Mes." for "Mesure" where the room is short
+  const s = compact() && ($('prac').clientWidth < 340 || document.documentElement.classList.contains('pside'));
+  setPos(L(s ? 'pp_play_s' : 'pp_play', { a: a.bar, b: a.bars, c: a.beat }));
   const c = cell(a.k);
   if (c) c.querySelector('.pc-pr').style.width = Math.round(a.inEvent * 100) + '%';
 }
@@ -171,18 +182,23 @@ function revealTo(k, nk) {
     w = sc.clientWidth,
     x = sc.scrollLeft;
   let to = x;
-  if (r - l <= w - 16) {
+  if (rt.P && compact()) {
+    // a phone, playing: once this chord or the one written after it is not whole in view, this one goes near the
+    // left edge, so the room is for what comes; the last chord stays at the right end, whatever the loop does next
+    const c = cell(k + 1) || a;
+    if (l < x || c.offsetLeft + c.offsetWidth > x + w) to = l - 16;
+  } else if (r - l <= w - 16) {
     if (l < x + 8) to = l - 8;
     else if (r > x + w - 8) to = r - w + 8;
   } else if (l < x + 8 || l + a.offsetWidth > x + w - 8) to = l - 8;
   to = Math.max(0, Math.min(to, sc.scrollWidth - w));
   return Math.abs(to - x) < 1 ? null : to;
 }
-function reveal(k, nk) {
+function reveal(k, nk, jump) {
   const to = revealTo(k, nk);
   if (to == null) return;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  $('ppscroll').scrollTo({ left: to, behavior: still ? 'auto' : 'smooth' });
+  $('ppscroll').scrollTo({ left: to, behavior: still || jump ? 'auto' : 'smooth' });
 }
 // The chord to keep in view now, and its next one: playing, the one heard (or the start in the count-in); stopped,
 // the selected one.
@@ -236,38 +252,58 @@ sc.addEventListener(
   },
   { passive: true },
 );
+// A touch drag counts once the strip has really scrolled the way the finger pulls it (a vertical swipe, or a pull past
+// an end, moves nothing).
 let touch = null,
   bar = false;
+const touchFrom = t => (touch = { x: t.clientX, y: t.clientY, s: sc.scrollLeft, dx: 0 });
+function dragged() {
+  if (!touch || Math.abs(touch.dx) <= 10) return;
+  const dir = -Math.sign(touch.dx); // a finger moving right brings earlier chords in
+  if ((sc.scrollLeft - touch.s) * dir <= 2) return;
+  touch = null;
+  browsed();
+}
 sc.addEventListener(
   'touchstart',
-  e => (touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null),
+  e => {
+    if (e.touches.length === 1) touchFrom(e.touches[0]);
+    else touch = null;
+  },
   { passive: true },
 );
 sc.addEventListener(
   'touchmove',
   e => {
     if (!touch || !e.touches.length) return;
-    const x = e.touches[0].clientX,
-      y = e.touches[0].clientY,
-      dx = x - touch.x,
-      dy = y - touch.y;
-    if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-      // a finger moving right brings earlier chords in (dir -1); at that end it moves nothing: measure afresh
-      if (canMove(-Math.sign(dx))) {
-        touch = null;
-        browsed(-Math.sign(dx));
-      } else touch = { x, y };
-    }
+    const t = e.touches[0],
+      dx = t.clientX - touch.x;
+    touch.dx = Math.abs(dx) > Math.abs(t.clientY - touch.y) ? dx : 0;
+    dragged();
+    // at that end it moves nothing: measure afresh, the finger may turn back
+    if (touch && Math.abs(touch.dx) > 10 && !canMove(-Math.sign(dx))) touchFrom(t);
   },
   { passive: true },
 );
-sc.addEventListener('touchend', () => (touch = null), { passive: true });
+// a quick flick may only scroll after the finger has left
+for (const ev of ['touchend', 'touchcancel'])
+  sc.addEventListener(
+    ev,
+    () => {
+      const t = touch;
+      setTimeout(() => {
+        if (touch === t) touch = null;
+      }, 200);
+    },
+    { passive: true },
+  );
 // the scrollbar: a press on the strip itself (not on a chord), then the strip scrolls
 sc.addEventListener('pointerdown', e => (bar = e.target === sc && e.pointerType !== 'touch'));
 addEventListener('pointerup', () => (bar = false));
 addEventListener('pointercancel', () => (bar = false));
 sc.addEventListener('scroll', () => {
   edges();
+  dragged();
   if (bar) browsed();
 });
 $('ppfollow').onclick = () => {

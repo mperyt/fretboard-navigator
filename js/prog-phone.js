@@ -1,18 +1,17 @@
 // Neckster: Progression on a phone (brief 02B; the layouts themselves come from js/pan.js: html.cmp, .cmp-p, .cmp-l).
-// Practice shows three chords (previous, current, next) with the beats of the bar instead of the scrolling strip, a
-// Chart button that opens the whole chart as a sheet, bar by bar, and the less used controls in two sheets,
-// Fretboard and Sound. It is the desktop's chart, selection, player and editor: no second copy of any control. The
+// Practice keeps the strip of js/prog-practice.js, with smaller chords, and adds the beats of the bar, a Chart button
+// that opens the whole chart as a sheet, bar by bar, and two sheets for the less used controls, Fretboard and Sound. It is the desktop's chart, selection, player and editor: no second copy of any control. The
 // same elements are placed elsewhere in the page (park), and go back when the layout changes.
 // Classes on <html>: pgph (Progression on a phone), pprac (its Practice), pside (its Practice in short landscape: the
 // setup and the controls in a column on the left, the chords and the neck on the right).
-import { tlNext, tlPrev, tlBars, tlSeek } from './music.js';
+import { tlBars, tlSeek } from './music.js';
 import { $, esc, popover } from './ui-kit.js';
 import { st, rt } from './state.js';
 import { L } from './i18n.js';
 import { ui } from './app.js';
 import { compact } from './pan.js';
 import { fitHeader } from './header.js';
-import { pview, setView, chartName, cellLabel } from './prog-practice.js';
+import { pview, setView, chartName } from './prog-practice.js';
 import { selectChord, beatsText, chartKeyName, closeForms } from './view-prog.js';
 
 const html = document.documentElement,
@@ -76,46 +75,19 @@ const sheet = (btn, panel) =>
   popover($(btn), $(panel), { contains: n => $(btn).contains(n) || $(panel).contains(n) }, { cls: 'open' });
 const sheets = { pfret: sheet('pfretbtn', 'pfret'), psound: sheet('psoundbtn', 'psound') };
 
-// ---------- Previous, current and next chord, and the beats of the bar ----------
+// ---------- The beats of the bar, and where playback is ----------
+// The chords themselves are the strip of js/prog-practice.js, the same as on a desktop.
 let TL = null,
   now = null, // what sounds: {k, bar, beat}; null when stopped or in the count-in
   shown = '';
 const at = e => (e.beat === 1 ? String(e.bar) : e.bar + '.' + e.beat);
-function fill(id, e, where, kind) {
-  const b = $(id),
-    k = e ? String(e.k) : '',
-    h = e
-      ? `<span class="pn-top"><span class="pn-at">${where}</span> · ${esc(e.rn)}</span><b class="pn-sym${e.sym.length > 7 ? ' long' : ''}">${esc(e.sym)}</b>`
-      : kind === 'next'
-        ? `<b class="pn-end">${esc(L('pn_end'))}</b>`
-        : '';
-  if (b._h !== h) b.innerHTML = b._h = h;
-  b.dataset.k = k;
-  b.disabled = !e;
-  b.setAttribute(
-    'aria-label',
-    e ? L('pn_' + kind, { x: cellLabel(e, TL.events.length) }) : kind === 'next' ? L('pn_end') : L('pn_none'),
-  );
-}
-// Called by markPractice(): tl the timeline, cur the chord playing or selected (-1 in the count-in), nk the next chord
-// when the neck previews it (st.pnext), else -1.
-export function phoneStrip(tl, cur, nk) {
+// Called by markPractice(): tl the timeline, cur the chord playing or selected (-1 in the count-in).
+export function phoneMark(tl, cur) {
   TL = tl;
   if (!TL) return;
-  const P = rt.P,
-    k = cur >= 0 ? cur : P.first,
-    e = TL.events[k];
-  if (!P || cur < 0) now = null;
-  else if (!now || now.k !== k) now = { k, bar: e.bar, beat: e.beat };
-  let pv = cur < 0 ? null : tlPrev(TL, k, st.ploop);
-  if (pv && pv.k === k) pv = null; // one chord only: it follows itself, there is no other before it
-  const nx = tlNext(TL, k, st.ploop);
-  fill('pnprev', pv, pv && at(pv), 'prev');
-  fill('pncur', e, now && now.bar !== e.bar ? now.bar : at(e), cur < 0 ? 'first' : 'cur');
-  fill('pnnext', nx, nx && at(nx), 'next');
-  $('pncur').classList.toggle('on', cur >= 0);
-  $('pncur').classList.toggle('nx', cur < 0); // the count-in: the chord to come, not the one sounding
-  $('pnnext').classList.toggle('nx', cur >= 0 && !!nx && nk === nx.k);
+  const e = TL.events[cur];
+  if (!rt.P || !e) now = null;
+  else if (!now || now.k !== cur) now = { k: cur, bar: e.bar, beat: e.beat };
   shown = '';
   beats();
 }
@@ -130,12 +102,6 @@ function beats() {
   [...box.children].forEach((x, i) => {
     x.className = !now || i + 1 > now.beat ? '' : i + 1 === now.beat ? 'on' : 'done';
   });
-  if (now) {
-    const e = TL.events[now.k],
-      el = $('pncur').querySelector('.pn-at'),
-      t = now.bar !== e.bar ? String(now.bar) : at(e);
-    if (el && el.textContent !== t) el.textContent = t; // a held chord: the bar moves on, the chord stays
-  }
   chartMark();
 }
 // Every frame while it plays: a = tlAt() of the position heard. The page changes only on a new beat.
@@ -144,11 +110,6 @@ export function phoneTick(a) {
   now = { k: a.k, bar: a.bar, beat: a.beat };
   beats();
 }
-// As the strip on a desktop: stopped, a tap selects the chord and sounds it; while it plays, taps change nothing.
-$('pnow').addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (b && b.dataset.k && !rt.P) selectChord(+b.dataset.k, e.detail < 2);
-});
 
 // ---------- The chart, bar by bar ----------
 // A sheet over the page. Portrait: above the bar with Play, which keeps working. Short landscape: over the neck, the
