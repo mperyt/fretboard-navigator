@@ -133,8 +133,9 @@ export function markPractice() {
   $('ppfollow').setAttribute('aria-pressed', String(follow));
   $('ppfollow').hidden = !P; // only while playing
   // keep the chord in view when it changes (playing: only while following)
-  // on a phone the loop's return to the start is a jump, not a ride back across the chart
-  if (focusK !== shownK && (!P || follow)) reveal(focusK, nk, compact() && !!P && shownK != null && focusK < shownK);
+  // on a phone the loop's return to the start is a jump, not a ride back across the chart; so is coming from Edit
+  if (focusK !== shownK && (!P || follow))
+    reveal(focusK, nk, compact() && (shownK == null || (!!P && focusK < shownK)));
   shownK = focusK;
   if (!P) setPos(idleText());
   edges();

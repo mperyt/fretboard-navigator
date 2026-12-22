@@ -74,11 +74,10 @@ export const goView = async (page, v, { practice = false } = {}) => {
   if (v === 'prog' && !practice) await editChart(page);
 };
 // Progression: the switch to Edit (nothing to do when the editor shows already).
-// On a phone the switch shows in Edit only: Edit chart is in the Chart sheet.
+// On a phone the switch shows in Edit only: the pencil beside Chart goes there.
 export const editChart = async page => {
-  if (await page.isVisible('#pchart')) {
-    await page.click('#pchart');
-    await page.click('#chedit');
+  if (await page.isVisible('#pedit')) {
+    await page.click('#pedit');
     return;
   }
   if ((await page.getAttribute('#pmedit', 'aria-pressed')) !== 'true') await page.click('#pmedit');

@@ -3773,39 +3773,20 @@ test('Practice: the chart name opens the presets; picking one loads it and stays
 });
 
 test('touch: a sideways drag on the strip stops following, a tap or a vertical drag does not', async () => {
-  // a tablet: a phone has three chords instead of the strip (brief 02B)
-  const ctx = await seeded(acceptState({ pbpm: 120 }), {
+  const ctx = await seeded(acceptState({ pbpm: 60 }), {
     viewport: { width: 768, height: 1024 },
     hasTouch: true,
     isMobile: true,
   });
   const { page, errors } = await openPage(ctx);
-  const drag = (dx, dy) =>
-    page.evaluate(
-      ([dx, dy]) => {
-        const sc = document.getElementById('ppscroll'),
-          r = sc.getBoundingClientRect(),
-          t = (x, y) => new Touch({ identifier: 1, target: sc, clientX: x, clientY: y }),
-          ev = (type, x, y) =>
-            sc.dispatchEvent(
-              new TouchEvent(type, {
-                touches: type === 'touchend' ? [] : [t(x, y)],
-                changedTouches: [t(x, y)],
-                bubbles: true,
-              }),
-            ),
-          x = r.left + r.width / 2,
-          y = r.top + r.height / 2;
-        ev('touchstart', x, y);
-        if (dx || dy) ev('touchmove', x + dx, y + dy);
-        ev('touchend', x + dx, y + dy);
-      },
-      [dx, dy],
-    );
+  const r = await page.locator('#ppscroll').boundingBox(),
+    x = r.x + r.width / 2,
+    y = r.y + 28;
+  const drag = (dx, dy) => finger(page, line([x, y], [x + dx, y + dy]));
   const follow = () => page.getAttribute('#ppfollow', 'aria-pressed');
   await page.tap('#play');
   assert.equal(await follow(), 'true');
-  await drag(0, 0);
+  await page.touchscreen.tap(x, y);
   await drag(4, 60);
   assert.equal(await follow(), 'true', 'a tap and a vertical drag leave it on');
   await drag(80, 6);
@@ -5004,19 +4985,28 @@ const phoneChart = (extra = {}, opts = PHONE) => {
   );
 };
 const landscape = (w, h) => ({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
-// The three chords: [place, symbol, its state], '' when there is none.
-const three = page =>
-  page.$$eval('#pnow button', b =>
+// The strip: [place, symbol, its state] of every chord; the state is 'on' (playing or selected) or 'next' (dashed).
+const strip = page =>
+  page.$$eval('#pprow .pc', b =>
     b.map(x =>
-      x.disabled
-        ? x.innerText.trim()
-        : [
-            x.querySelector('.pn-at').textContent,
-            x.querySelector('.pn-sym').textContent,
-            x.classList.contains('on') ? 'on' : x.classList.contains('nx') ? 'next' : '',
-          ].join(' '),
+      [
+        x.querySelector('.pc-at').textContent,
+        x.querySelector('.pc-sym').firstChild.textContent,
+        x.classList.contains('on') ? 'on' : x.classList.contains('nx') ? 'next' : '',
+      ]
+        .join(' ')
+        .trim(),
     ),
   );
+const lit = async page => (await strip(page)).filter(x => / (on|next)$/.test(x));
+const scrolled = page => page.evaluate(() => document.getElementById('ppscroll').scrollLeft);
+// A finger drag on the strip, from its middle.
+const swipe = async (page, dx, dy = 0) => {
+  const r = await page.locator('#ppscroll').boundingBox(),
+    x = r.x + r.width / 2 - dx / 2,
+    y = r.y + 26;
+  await finger(page, line([x, y], [x + dx, y + dy], 8));
+};
 const visible = (page, ids) =>
   page.evaluate(
     ids =>
@@ -5041,6 +5031,7 @@ test('phone, Progression: chords, six strings, the whole box and Play on the fir
     [430, 932],
     [667, 375],
     [844, 390],
+    [844, 281],
     [852, 283], // an iPhone in Safari with its bars
   ];
   for (const [w, h] of sizes)
@@ -5048,7 +5039,7 @@ test('phone, Progression: chords, six strings, the whole box and Play on the fir
       const ctx = await phoneChart(x, landscape(w, h)),
         { page, errors } = await openPage(ctx),
         at = `${w}×${h} ${JSON.stringify(x)}`;
-      const ids = ['pncur', 'pnnext', 'pchart', 'pfretbtn', 'pguide', 'play', 'loop', 'pbpm', 'psoundbtn'];
+      const ids = ['ppscroll', 'pchart', 'pedit', 'pfretbtn', 'pguide', 'play', 'loop', 'pbpm', 'psoundbtn'];
       // Fretboard and Guide tones may be a scroll away on the shortest portrait phone with long texts
       const must = h === 667 && x.lang ? ids.filter(i => !['pfretbtn', 'pguide'].includes(i)) : ids;
       const seen = await visible(page, ids);
@@ -5059,7 +5050,7 @@ test('phone, Progression: chords, six strings, the whole box and Play on the fir
       );
       const neck = await page.locator('#neck').boundingBox();
       assert.ok(neck.y >= 0 && neck.y + neck.height <= h, `${at}: the neck ends at ${neck.y + neck.height}`);
-      if (w === 390 && !x.lang) assert.ok(neck.y <= 300, `${at}: the neck starts at ${neck.y}`);
+      if (w === 390 && !x.lang) assert.ok(neck.y <= 266, `${at}: the neck starts at ${neck.y}`);
       if (!x.cgd) {
         const [a, b] = await visFrets(page);
         assert.ok(a <= 11 && b >= 15, `${at}: frets ${a} to ${b}`); // the A box, frets 12 to 15
@@ -5078,67 +5069,409 @@ test('phone, Progression: chords, six strings, the whole box and Play on the fir
     }
 });
 
-test('phone, Progression: the three chords follow the chart through a held chord, a split bar and the end', async () => {
+test('phone, strip: A♭ ii–V–I in score order with and without loop, compact, no blank or repeated chord', async () => {
+  const ctx = await phoneChart({ t: 8, ct: 8, sc: 'maj', csc: 'maj', psel: null, ploop: false, cg: 2 });
+  const { page, errors } = await openPage(ctx);
+  await page.tap('#pppick button');
+  await page.tap('#pppick [role=option][data-v="b:iiVI"]');
+  for (const loop of [false, true]) {
+    if (loop) await page.tap('#loop');
+    assert.deepEqual(await strip(page), ['1 B♭m7 on', '2 E♭7 next', '3 A♭maj7'], `loop ${loop}`);
+    const [box, cs] = [
+      await page.locator('#ppscroll').boundingBox(),
+      await page.$$eval('#pprow > *', c =>
+        c.map(x => [x.getBoundingClientRect().left, x.getBoundingClientRect().right]),
+      ),
+    ];
+    assert.equal(cs.length, 3);
+    near(cs[0][0], box.x, 1, 'the first chord at the left edge');
+    assert.ok(cs[2][1] < box.x + box.width * 0.75, 'together at the left, not stretched');
+  }
+  // the last chord: loop on previews the first one, off nothing (on the strip and on the neck)
+  await page.tap('#pprow .pc[data-k="2"]');
+  assert.deepEqual(await lit(page), ['1 B♭m7 next', '3 A♭maj7 on']);
+  const dashed = () => page.locator('#neck circle[stroke-dasharray]').count();
+  assert.ok((await dashed()) > 0);
+  await page.tap('#loop');
+  assert.deepEqual(await lit(page), ['3 A♭maj7 on']);
+  assert.equal(await dashed(), 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  // one chord follows itself; its neighbours are not invented
+  const c1 = await phoneChart({ chips: [{ d: 0, a: 0, q: 'tri', b: 4 }], psel: null }),
+    p1 = await openPage(c1);
+  assert.deepEqual(await strip(p1.page), ['1 Am on']);
+  assert.deepEqual(p1.errors, []);
+  await c1.close();
+});
+
+test('phone, strip: chords at least 62 × 46 px, four to six in view, every name whole, a long hold not wider', async () => {
+  for (const [w, x, min] of [
+    [390, {}, 4],
+    [430, {}, 5],
+    [343, { lang: 'fr', nn: 'solf' }, 3],
+  ]) {
+    const ctx = await phoneChart(x, landscape(w, 844)),
+      { page, errors } = await openPage(ctx);
+    const m = await page.evaluate(() => {
+      const s = document.getElementById('ppscroll').getBoundingClientRect(),
+        c = [...document.querySelectorAll('.pc')],
+        r = c.map(e => e.getBoundingClientRect());
+      return {
+        whole: r.filter(q => q.right <= s.right + 0.5).length,
+        size: r.every(q => q.width >= 60 && q.height >= 46 && q.height <= 50),
+        cut: c.filter(e => e.scrollWidth > e.clientWidth).length,
+        hold: r[2].width,
+        end: document.getElementById('pprow').scrollWidth - r[15].right + r[0].left,
+      };
+    });
+    assert.ok(m.whole >= min, `${w}: ${m.whole} chords whole`);
+    assert.ok(m.size && !m.cut && m.hold < 110 && Math.abs(m.end) <= 1, JSON.stringify(m));
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('phone, strip: real touch, stopped: a swipe browses without a sound or a choice, a tap sounds once', async () => {
+  const chips = M.chartChips(CANON_CHART, 4, 9, 'maj');
+  const ctx = await phoneChart(
+    { chips, t: 8, ct: 8, sc: 'maj', csc: 'maj', psel: null, pback: true },
+    landscape(390, 650),
+  );
+  const { page, errors } = await openPage(ctx);
+  const osc = () => page.evaluate(() => window.__osc.length);
+  assert.equal((await strip(page))[0], '1 A♭ on');
+  assert.equal(await scrolled(page), 0);
+  await swipe(page, -180);
+  await page.waitForTimeout(300);
+  assert.ok((await scrolled(page)) > 100, 'the strip scrolled');
+  assert.equal(await osc(), 0, 'no sound');
+  assert.equal((await strip(page))[0], '1 A♭ on', 'the same chord selected');
+  // another control leaves the strip where it was browsed to
+  const s = await scrolled(page);
+  await page.tap('#boxsw');
+  near(await scrolled(page), s, 1);
+  await swipe(page, 300);
+  await page.waitForTimeout(300);
+  assert.equal(await scrolled(page), 0);
+  assert.equal(await osc(), 0);
+  // up and down: the page scrolls, not the strip
+  await swipe(page, 4, -90);
+  assert.ok((await page.evaluate(() => scrollY)) > 40);
+  assert.equal(await scrolled(page), 0);
+  assert.equal(await osc(), 0);
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.tap('#pprow .pc[data-k="2"]');
+  const one = await osc();
+  assert.ok(one > 0);
+  assert.deepEqual(await lit(page), ['3 Fm on', '4 Cm next']);
+  // the same chord heard on its own again takes as many sounds: a tap sounds it once
+  await page.waitForTimeout(400);
+  await page.tap('#pprow .pc[data-k="2"]');
+  assert.equal(await osc(), 2 * one);
+  assert.equal(await playing(page), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone, strip: real touch, playing: only a swipe that moves it holds Follow, through the loop; Follow resumes', async () => {
+  const ctx = await phoneChart({ pbpm: 240 }, landscape(390, 650));
+  const { page, errors } = await openPage(ctx);
+  const follow = () => page.getAttribute('#ppfollow', 'aria-pressed');
+  assert.equal(await page.isVisible('#ppfollow'), false, 'only while playing');
+  await page.tap('#play');
+  await page.tap('#pprow .pc[data-k="2"]');
+  assert.ok(await playing(page));
+  assert.equal((await lit(page))[0].startsWith('3 '), false, 'a tap does not move playback');
+  await swipe(page, 120); // already at the start
+  await swipe(page, 3, -80);
+  assert.equal(await follow(), 'true');
+  await page.evaluate(() => scrollTo(0, 0));
+  await swipe(page, -200);
+  assert.equal(await follow(), 'false');
+  await page.waitForTimeout(400);
+  const s = await scrolled(page);
+  // it stays there while the chords change and the loop wraps
+  await pos(page, /^Bar 16\/16/);
+  await pos(page, /^Bar 1\/16/);
+  near(await scrolled(page), s, 1, 'browsing is respected through the loop');
+  // the button that resumes takes no row of its own and is big enough
+  const f = await page.locator('#ppfollow').boundingBox(),
+    p = await page.locator('#pppos').boundingBox();
+  assert.ok(f.height >= 44 && f.width >= 44);
+  near(f.y + f.height / 2, p.y + p.height / 2, 3);
+  await page.tap('#ppfollow');
+  assert.equal(await follow(), 'true');
+  await page.waitForFunction(() => {
+    const c = document.querySelector('.pc.on').getBoundingClientRect(),
+      r = document.getElementById('ppscroll').getBoundingClientRect();
+    return c.left >= r.left - 1 && c.right <= r.right + 1;
+  });
+  assert.deepEqual(errors, []);
+  await ctx.close();
+  // a chart that fits: a swipe moves nothing, Follow stays
+  const c2 = await phoneChart({ chips: M.chartChips('Am | F', 4, 9, 'min'), psel: null, pbpm: 120 }),
+    q = await openPage(c2);
+  await q.page.tap('#play');
+  await swipe(q.page, -150);
+  await swipe(q.page, 150);
+  assert.equal(await q.page.getAttribute('#ppfollow', 'aria-pressed'), 'true');
+  assert.deepEqual(q.errors, []);
+  await c2.close();
+});
+
+test('phone, strip: it follows a held chord, a split bar and the end with room ahead, and jumps back when it loops', async () => {
   const ctx = await phoneChart({ pbpm: 400 }); // faster than the slider goes: 64 beats in 10 s
   const { page, errors } = await openPage(ctx);
-  assert.deepEqual(await three(page), ['16.3 B♭°7 ', '1 Bm7♭5 on', '2 E7 next'], 'stopped, loop on');
-  // a neighbour is selected with a tap, and does not start playback
-  await page.tap('#pnnext');
-  assert.deepEqual(await three(page), ['1 Bm7♭5 ', '2 E7 on', '3 Am7 next']);
-  assert.equal(await playing(page), false);
-  // every state seen while it plays, by bar and beat
   await page.evaluate(() => {
     window.__log = {};
+    window.__path = [];
+    const sc = document.getElementById('ppscroll');
     const f = () => {
-      const m = /^Bar (\d+)\/16 · Beat (\d)/.exec(document.getElementById('pppos').textContent);
-      if (m)
+      const m = /^Bar (\d+)\/16 · Beat (\d)/.exec(document.getElementById('pppos').textContent),
+        c = document.querySelector('.pc.on');
+      if (m && c)
         window.__log[m[1] + '.' + m[2]] ??= [
-          ...[...document.querySelectorAll('#pnow button')].map(b => b.innerText.replace(/\s+/g, ' ').trim()),
+          c.querySelector('.pc-at').textContent,
           [...document.querySelectorAll('#pbeats i')].map(i => i.className[0] || '-').join(''),
           document.querySelector('.neckwrap').scrollLeft,
+          document.getElementById('neck').getBoundingClientRect().top,
         ];
+      if (m) window.__path.push([+m[1], Math.round(sc.scrollLeft)]);
       requestAnimationFrame(f);
     };
     f();
   });
   await page.tap('#play');
-  await page.tap('#pnprev'); // while it plays, a tap changes nothing
-  await pos(page, /^Bar 16\/16 · Beat 4/);
-  await page.tap('#loop'); // off: nothing comes after the last chord
-  assert.deepEqual(await three(page), ['15 Am7 ', '16.3 B♭°7 on', 'End']);
-  await page.waitForFunction(() => document.getElementById('play').dataset.state === 'play');
-  const log = await page.evaluate(() => window.__log);
-  const is = (k, v) => assert.deepEqual(log[k].slice(0, 4), v, 'bar.beat ' + k);
-  is('3.2', ['2 · V7 E7', '3 · i7 Am7', '5 · iv7 Dm7', 'do--']);
-  is('4.1', ['2 · V7 E7', '4 · i7 Am7', '5 · iv7 Dm7', 'o---']); // held: the bar moves on, the next change is Dm7
-  is('8.2', ['7 · IIImaj7 Cmaj7', '8 · VImaj7 Fmaj7', '9 · iiø7 Bm7♭5', 'do--']);
-  assert.match(log['14.2'].join('|'), /14 · .* Esus4\|14\.3 · V7 E7\|do--/);
-  assert.match(log['14.3'].join('|'), /14\.3 · V7 E7\|15 · i7 Am7\|ddo-/);
-  assert.match(log['16.2'].join('|'), /16 · i7 Am7\|16\.3 · .*B♭°7\|do--/);
-  assert.equal(new Set(Object.values(log).map(x => x[4])).size, 1, 'the neck stays where it is as the chords change');
+  await pos(page, /^Bar 8\/16/);
+  assert.equal((await lit(page))[0], '8 Fmaj7 on');
+  await pos(page, /^Bar 16\/16 · Beat 3/);
+  assert.deepEqual(await lit(page), ['1 Bm7♭5 next', '16.3 B♭°7 on']);
+  const [end, max] = await page.evaluate(() => {
+    const s = document.getElementById('ppscroll');
+    return [
+      document.querySelector('.pc.on').getBoundingClientRect().right - s.getBoundingClientRect().right,
+      s.scrollWidth,
+    ];
+  });
+  assert.ok(end <= 1 && max > 0, 'the sounding last chord stays in view, whatever comes next');
+  await pos(page, /^Bar 2\/16/);
+  await page.tap('#loop');
+  const { log, path } = await page.evaluate(() => ({ log: window.__log, path: window.__path }));
+  const is = (k, v) => assert.deepEqual(log[k].slice(0, 2), v, 'bar.beat ' + k);
+  is('3.2', ['3', 'do--']);
+  is('4.1', ['3', 'o---']); // held: the bar moves on, the chord stays
+  is('14.3', ['14.3', 'ddo-']);
+  is('16.2', ['15', 'do--']);
+  is('16.3', ['16.3', 'ddo-']);
+  assert.equal(new Set(Object.values(log).map(x => x[2] + '/' + x[3])).size, 1, 'the neck stays where it is');
+  // the loop: from the end straight to the start, no position in between
+  const i = path.findIndex((p, k) => k && p[0] === 1 && path[k - 1][0] === 16),
+    top = path[i - 1][1];
+  assert.ok(top > 500);
+  assert.deepEqual(
+    [...new Set(path.slice(i - 1).map(p => p[1]))].filter(x => x > 0 && x < top - 20 && x > 120),
+    [],
+  );
+  await page.waitForFunction(() => document.getElementById('play').dataset.state === 'play', null, { timeout: 15000 });
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('phone, Progression: the three chords in the count-in, with Next chord off, and with a single chord', async () => {
-  let ctx = await phoneChart({ pcount: true, pnext: false, pbpm: 120 });
-  let { page, errors } = await openPage(ctx);
-  assert.deepEqual(await three(page), ['16.3 B♭°7 ', '1 Bm7♭5 on', '2 E7 '], 'the name stays, without the emphasis');
+test('phone, strip: the count-in shows the chord to come; Next chord off shows it on the last beat only', async () => {
+  const ctx = await phoneChart({ pcount: true, pnext: false, pbpm: 120 });
+  const { page, errors } = await openPage(ctx);
+  assert.deepEqual(await lit(page), ['1 Bm7♭5 on']);
   await page.tap('#play');
   await pos(page, /^Count-in 2\/4/);
-  assert.deepEqual(await three(page), ['', '1 Bm7♭5 next', '2 E7 '], 'the first chord is to come, not sounding');
+  assert.deepEqual(await lit(page), ['1 Bm7♭5 next']);
   assert.equal(await page.locator('#pbeats .on').count(), 0);
   await pos(page, /^Bar 1\/16 · Beat 2/);
-  assert.deepEqual(await three(page), ['16.3 B♭°7 ', '1 Bm7♭5 on', '2 E7 ']);
+  assert.deepEqual(await lit(page), ['1 Bm7♭5 on']);
+  await pos(page, /^Bar 1\/16 · Beat 4/);
+  await page.waitForFunction(() => document.querySelector('.pc.nx')?.dataset.k === '1');
   assert.deepEqual(errors, []);
   await ctx.close();
-  ctx = await phoneChart({ chips: [{ d: 0, a: 0, q: 'tri', b: 4 }], psel: null, ploop: false });
-  ({ page, errors } = await openPage(ctx));
-  assert.deepEqual(await three(page), ['', '1 Am on', 'End']);
-  await page.tap('#loop');
-  assert.deepEqual(await three(page), ['', '1 Am on', '1 Am next']);
+});
+
+test('phone: the pencil beside Chart goes to the editor and Practice comes back, stopped, counting in and playing', async () => {
+  const ctx = await phoneChart(
+    {
+      pcount: true,
+      pbpm: 100,
+      presets: [
+        {
+          name: 'A minor after hours, the long version for Sundays',
+          chips: M.chartChips(ACCEPT_CHART, 4, 9, 'min'),
+          bpb: 4,
+          bpm: 90,
+          t: 9,
+          sc: 'min',
+        },
+      ],
+    },
+    landscape(320, 568),
+  );
+  const { page, errors } = await openPage(ctx);
+  const [n, c, e] = await Promise.all(['#pppick', '#pchart', '#pedit'].map(s => page.locator(s).boundingBox()));
+  assert.ok(e.width >= 44 && e.height >= 44 && e.x + e.width <= 320);
+  assert.ok(n.x + n.width <= c.x && c.x + c.width <= e.x + 0.5, 'name, Chart, pencil');
+  near(c.y + c.height / 2, e.y + e.height / 2, 2, 'on one row');
+  assert.equal(await page.getAttribute('#pedit', 'aria-label'), 'Edit chart');
+  assert.equal(await page.getAttribute('#pedit', 'data-tip'), 'Edit chart');
+  // stopped: the editor at the chord selected, and back
+  await page.evaluate(() => document.querySelector('#pprow .pc[data-k="13"]').click());
+  await page.waitForTimeout(400);
+  const f = await midFret(page);
+  await page.tap('#pedit');
+  assert.equal(await mode(page), 'edit');
+  assert.equal(await page.getAttribute('#bars .chip.sel', 'data-ci'), '13');
+  const inWin = await page.$eval('#bars .chip.sel', x => {
+    const r = x.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= document.getElementById('tbdock').getBoundingClientRect().top;
+  });
+  assert.ok(inWin, 'the selected chord is in view');
+  assert.equal(await playing(page), false);
+  await page.evaluate(() => document.getElementById('pmprac').click());
+  assert.equal(await mode(page), 'practice');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'pedit');
+  assert.equal((await lit(page))[0], '14.3 E7 on');
+  assert.ok(await inView(page, 13));
+  near(await midFret(page), f, 0.1, 'the neck stays');
+  // counting in, then playing: nothing starts, stops or starts again
+  await page.evaluate(() => document.querySelector('#pprow .pc[data-k="4"]').click());
+  await page.tap('#play');
+  await pos(page, /^Count-in/);
+  const ac = await page.evaluate(() => window.__ac.currentTime);
+  await page.tap('#pedit');
+  await page.evaluate(() => document.getElementById('pmprac').click());
+  assert.ok(await playing(page));
+  await pos(page, /^Bar 6\/16/);
+  await swipe(page, 200);
+  await page.tap('#pedit');
+  assert.ok(await playing(page));
+  await page.waitForFunction(() => /7\/16|7 of 16|Bar 7/.test(document.getElementById('pstat').textContent));
+  await page.evaluate(() => document.getElementById('pmprac').click());
+  const k = await page.$eval('.pc.on', x => +x.dataset.k);
+  assert.ok(k >= 5 && (await inView(page, k)), 'back at the chord sounding');
+  assert.ok((await page.evaluate(() => window.__ac.currentTime)) - ac > 4, 'the same playback');
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+test('phone: View, the key and label fields and the presets open at their button, inside the window, the page still', async () => {
+  const check = async (page, btn, list, at) => {
+    const y = await page.evaluate(() => scrollY);
+    await page.tap(btn);
+    const m = await page.evaluate(
+      ([btn, list]) => {
+        const b = document.querySelector(btn).getBoundingClientRect(),
+          e = document.querySelector(list),
+          p = e.getBoundingClientRect(),
+          s = e.querySelector('[aria-selected=true]')?.getBoundingClientRect();
+        return {
+          gap: Math.min(Math.abs(p.top - b.bottom), Math.abs(b.top - p.bottom)),
+          under: p.top >= b.bottom - 1,
+          fits: p.left >= 0 && p.right <= innerWidth && p.top >= 0 && p.bottom <= innerHeight,
+          sel: !s || (s.top >= p.top - 1 && s.bottom <= p.bottom + 1),
+          focus: e.contains(document.activeElement),
+          h: p.height,
+        };
+      },
+      [btn, list],
+    );
+    assert.ok(m.gap <= 8 && m.fits && m.sel && m.focus && m.h >= 90, `${at} ${btn}: ${JSON.stringify(m)}`);
+    if (btn.startsWith('#viewpick')) assert.ok(m.under, `${at}: View opens under its button`);
+    assert.equal(await page.evaluate(() => scrollY), y, `${at} ${btn}: the page stays`);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.isVisible(list), false);
+    assert.ok(await page.evaluate(b => document.activeElement === document.querySelector(b), btn));
+    assert.equal(await page.evaluate(() => scrollY), y, `${at} ${btn}: nor on closing`);
+  };
+  for (const [w, h] of [
+    [320, 480],
+    [390, 844],
+    [844, 281],
+  ])
+    for (const view of ['map', 'one', 'run', 'prog']) {
+      const ctx = await phoneChart({ view, lang: w === 320 ? 'fr' : 'en', lab: 'b' }, landscape(w, h)),
+        { page, errors } = await openPage(ctx),
+        at = `${w}×${h} ${view}`;
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(50);
+      await check(page, '#viewpick .pk-btn', '#viewpick .pk-pop', at);
+      if (view === 'prog' || view === 'map') {
+        await page.tap('#keysum');
+        await check(page, '#tonic .pk-btn', '#tonic .pk-pop', at);
+        await check(page, '#scale .pk-btn', '#scale .pk-pop', at);
+        await page.tap('#labsum');
+        await check(page, '#labsel .pk-btn', '#labsel .pk-pop', at);
+        await check(page, '#refsel .pk-btn', '#refsel .pk-pop', at);
+        await page.tap('#labsum');
+      }
+      if (view === 'prog') await check(page, '#pppick button', '#pppick .mk-list', at);
+      // a tap outside closes it; a choice opens the view
+      await page.tap('#viewpick .pk-btn');
+      await page.touchscreen.tap(w - 4, h - 4);
+      assert.equal(await page.isVisible('#viewpick .pk-pop'), false, `${at}: a tap outside`);
+      const to = view === 'map' ? 'one' : 'map';
+      await page.tap('#viewpick .pk-btn');
+      await page.tap(`#viewpick [role=option][data-v=${to}]`);
+      assert.equal(await page.isVisible('#viewpick .pk-pop'), false);
+      assert.equal((await saved(page)).view, to);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+});
+
+test('short landscape: all of Play and all six strings stay in view, with a mouse too; Play and Stop move nothing', async () => {
+  for (const touch of [true, false])
+    for (const [w, h] of [
+      [667, 375],
+      [844, 390],
+      [844, 281],
+      [740, 320],
+    ])
+      for (const x of [{ cgd: -1 }, { cgd: -1, lang: 'fr', nn: 'solf', lab: 'b', ref: 'chord' }]) {
+        const ctx = await phoneChart(x, touch ? landscape(w, h) : { viewport: { width: w, height: h } }),
+          { page, errors } = await openPage(ctx),
+          at = `${w}×${h} ${x.lang || 'en'} ${touch ? 'touch' : 'mouse'}`;
+        const look = () =>
+          page.evaluate(() => {
+            const r = id => document.getElementById(id).getBoundingClientRect(),
+              n = r('neck'),
+              p = r('play');
+            return {
+              play: [Math.round(p.top), Math.round(p.bottom)],
+              strip: Math.round(r('ppscroll').top),
+              hi: Math.round(n.top),
+              lo: Math.round(n.top + (n.height * 200) / 240),
+              y: scrollY,
+            };
+          });
+        const a = await look();
+        assert.ok(a.play[0] >= 0 && a.play[1] <= h, `${at}: Play ${a.play}`);
+        assert.ok(a.strip >= 0 && a.hi >= 0 && a.lo <= h, `${at}: ${JSON.stringify(a)}`);
+        assert.equal(await page.isVisible('#keysbtn'), false);
+        await page.click('#play');
+        await page.waitForTimeout(250);
+        assert.deepEqual(await look(), a, `${at}: playing`);
+        await page.click('#play');
+        await page.waitForTimeout(100);
+        assert.deepEqual(await look(), a, `${at}: stopped`);
+        // the shortcuts still work, the list of them too
+        await page.evaluate(() => document.activeElement.blur());
+        await page.keyboard.press('l');
+        assert.equal((await saved(page)).ploop, false);
+        await page.keyboard.press('?');
+        assert.ok(await page.isVisible('#keys'));
+        await page.keyboard.press('Escape');
+        // the setup opened: it scrolls in its column, Play stays
+        await page.click('#keysum');
+        assert.deepEqual((await look()).play[1] <= h, true, `${at}: with the key fields open`);
+        assert.deepEqual(errors, []);
+        await ctx.close();
+      }
 });
 
 test('phone, Chart sheet: real bars, held and split ones; a tap selects the real start; the rest of the page is out of reach', async () => {
@@ -5270,8 +5603,8 @@ test('phone, Chart options and Edit chart: the same presets, transpose, meter, s
   await page.fill('#chart', 'Am | F');
   await page.tap('#pmprac');
   assert.equal(await mode(page), 'practice');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'pchart');
-  assert.deepEqual(await three(page), ['2 F ', '1 Am on', '2 F next']);
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'pedit');
+  assert.deepEqual(await strip(page), ['1 Am on', '2 F next']);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -5341,7 +5674,7 @@ test('phone, Progression: Play brings the chords and the neck above the bottom b
   await page.tap('#play');
   await page.waitForFunction(() => {
     const r = id => document.getElementById(id).getBoundingClientRect();
-    return r('pncur').top >= 0 && r('neck').bottom <= r('tbdock').top + 1;
+    return r('ppscroll').top >= 0 && r('neck').bottom <= r('tbdock').top + 1;
   });
   assert.deepEqual(errors, []);
   await ctx.close();
