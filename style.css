@@ -1327,11 +1327,18 @@ kbd {
   margin-bottom: 10px;
 }
 /* the strip's head: Preset, Transpose, Beats per bar, Edit as text; the panels it opens sit right under it */
-#pchartbtn {
+#pchartbtn,
+#preharm,
+#prhundo {
   border: 0;
 }
+#prhundo[hidden] {
+  display: none;
+}
 #pchartbtn[aria-expanded='true'],
-#pchartbtn[aria-expanded='true']:hover {
+#preharm[aria-expanded='true'],
+#pchartbtn[aria-expanded='true']:hover,
+#preharm[aria-expanded='true']:hover {
   background: var(--sel);
   color: var(--onsel);
 }
@@ -1349,7 +1356,30 @@ kbd {
   color: var(--mute);
 }
 .spanel .row {
+  align-items: center;
   gap: 8px;
+}
+.spanel .row[hidden] {
+  display: none;
+}
+/* Reharmonise: the chords before and after, those that change in full ink */
+.rhlist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rhlist li {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--mute);
+}
+.rhlist .ch {
+  border-color: var(--ink);
+  color: var(--ink);
 }
 #pname {
   width: min(100%, 260px);
@@ -1529,11 +1559,14 @@ kbd {
   align-items: center;
   gap: 4px;
 }
-/* the notice after a preset changed the scale */
+/* the notice after a preset was opened, with the button that takes its scale */
 .pnote {
   margin: 10px 0 0;
   font-size: 15px;
   font-weight: 600;
+}
+.pnote .btn {
+  margin-left: 6px;
 }
 .pnote:empty,
 #perr:empty {
@@ -1570,6 +1603,7 @@ kbd {
    state is kept). The row keeps its height whatever the chart's length. */
 .strip.practice .striphead,
 .strip.practice > #chartbox,
+.strip.practice > #prhbox,
 .strip.practice > #bars,
 .strip.practice > #chipedit {
   display: none;
@@ -1798,6 +1832,9 @@ kbd {
 }
 .pc.on:focus-visible {
   outline-color: var(--onsel);
+}
+.ppkey {
+  flex: none;
 }
 #ppfollow {
   flex: none;
