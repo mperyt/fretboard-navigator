@@ -8,7 +8,7 @@ import { $, esc, menu } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { L } from './i18n.js';
 import { ui } from './app.js';
-import { selectChord, chartDraft, beatsText, presetItems, pickPreset } from './view-prog.js';
+import { selectChord, chartDraft, beatsText, presetItems, pickPreset, transposeMenu } from './view-prog.js';
 // The timeline drawn in the strip; follow: the strip keeps the chord playing in view (browsing the strip sideways by
 // hand while playing stops it, Follow current chord brings it back); shownK: the chord last kept in view.
 let TL = null,
@@ -72,6 +72,7 @@ export function practiceUi() {
     always: true, // the same preset again brings it back as saved
     onSelect: v => pickPreset(v),
   });
+  transposeMenu($('ppkey'));
   const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('#pprow'),
     n = TL.events.length;
   $('pprow').innerHTML = TL.events

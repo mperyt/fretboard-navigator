@@ -14,8 +14,12 @@ import {
   buildChord,
   QPICK,
   BUILTIN,
-  presetScale,
-  presetChips,
+  SC,
+  tonicScale,
+  chromatic,
+  reharmonise,
+  typedKey,
+  shiftOf,
   shareCode,
   shareRead,
   presetModified,
@@ -33,7 +37,7 @@ export const beatsText = b => L(b === 1 ? 'beats_1' : 'beats_n', { n: +b.toFixed
 let chartOpen = false,
   saveOpen = false,
   shareOpen = false;
-export const progEv = () => chipEvents(st.chips, st.t, st.sc, st.bpb);
+export const progEv = () => chipEvents(st.chips, st.t, st.csc, st.bpb);
 export // The chord chips above the neck, grouped in bars by where they start; + adds one at the end.
 function renderStrip() {
   const p = progEv();
@@ -66,24 +70,24 @@ function chipEditor() {
     ch = st.chips[rt.edit];
   box.hidden = !ch || !!rt.P;
   if (box.hidden) return;
-  const chrom = ch.a !== 0 || (ch.q !== 'tri' && ch.q !== '7th'),
-    c = chipChord(ch, st.t, st.sc);
+  const chrom = chromatic(ch),
+    c = chipChord(ch, st.t, st.csc);
   $('cehead').textContent = L('chip_n', { n: rt.edit + 1, m: st.chips.length }) + ': ' + c.rn + ' · ' + c.sym;
   seg(
     'cedeg',
-    [0, 1, 2, 3, 4, 5, 6].map(d => [d, esc(chipRN(Object.assign({}, ch, { d }), st.sc))]),
+    [0, 1, 2, 3, 4, 5, 6].map(d => [d, esc(chipRN(Object.assign({}, ch, { d }), st.csc))]),
     ch.d,
     v => chipSet({ d: +v }),
   );
   seg(
     'cekind',
     [
-      ['tri', esc(L('ck_tri'))],
-      ['7th', esc(L('ck_7th'))],
+      ['tri', esc(L('ck_tri')), L('t_own', { k: chartKeyName() })],
+      ['7th', esc(L('ck_7th')), L('t_own', { k: chartKeyName() })],
       ['chr', esc(L('ck_chr')), L('t_chr')],
     ],
     chrom ? 'chr' : ch.q,
-    v => chipSet(v === 'chr' ? { q: chipQ(ch, st.sc) } : { q: v, a: 0 }),
+    v => chipSet(v === 'chr' ? { q: chipQ(ch, st.csc) } : { q: v, a: 0 }),
   );
   $('cechr').hidden = !chrom;
   seg(
@@ -94,12 +98,12 @@ function chipEditor() {
       [1, '♯', '', L('acc_sharp')],
     ],
     ch.a,
-    v => chipSet({ a: +v, q: chipQ(ch, st.sc) }),
+    v => chipSet({ a: +v, q: chipQ(ch, st.csc) }),
   );
-  const root = chipRoot(ch, st.t, st.sc);
+  const root = chipRoot(ch, st.t, st.csc);
   menu($('ceq'), {
     items: QPICK.map(q => [q, buildChord(root, q, null).sym + '  ' + L('q_' + (q || 'maj'))]),
-    value: chipQ(ch, st.sc),
+    value: chipQ(ch, st.csc),
     label: L('quality'),
     onSelect: v => chipSet({ q: v }),
   });
@@ -186,23 +190,12 @@ export function progUi() {
   sb.dataset.tip = L('t_share');
   $('psharebox').hidden = !shareOpen;
   if (shareOpen) $('plink').value = shareLink();
-  if (document.activeElement !== $('chart')) chartRead = $('chart').value = chipsChart(st.chips, st.t, st.sc, st.bpb);
+  if (document.activeElement !== $('chart')) chartRead = $('chart').value = chipsChart(st.chips, st.t, st.csc, st.bpb);
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
   presetMenu();
-  // Transpose: move the tonic (the chips follow it) by -5 to +6 semitones.
-  menu($('ptrans'), {
-    items: [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(k => [
-      k,
-      L('tr_item', { k: (k > 0 ? '+' : '−') + Math.abs(k), n: pretty(tonicName((st.t + k + 12) % 12, st.sc)) }),
-    ]),
-    value: null,
-    text: L('transpose'),
-    label: L('transpose'),
-    chip: true,
-    tip: L('t_transpose'),
-    onSelect: k => set({ t: (st.t + +k + 12) % 12, start: 0, chord: -1 }),
-  });
+  transposeMenu($('ptrans'), L('transpose') + ': ');
+  reharmUi();
   $('stripwrap').style.display = st.view === 'prog' ? '' : 'none';
   renderStrip();
   practiceUi();
@@ -245,12 +238,12 @@ $('chart').oninput = e => {
     return;
   }
   chartRead = e.target.value;
-  st.chips = chartChips(e.target.value, st.bpb, st.t, st.sc);
+  st.csc = typedKey(p.events, st.t, st.csc, st.sc);
+  st.chips = chartChips(e.target.value, st.bpb, st.t, st.csc);
   save();
   rt.progSel = 0;
   rt.edit = -1;
-  renderStrip();
-  draw();
+  ui();
 };
 $('pbpm').oninput = e => {
   st.pbpm = +e.target.value;
@@ -302,7 +295,8 @@ $('bars').addEventListener('click', e => {
       ch = base ? Object.assign({}, base) : { d: 0, a: 0, q: 'tri', b: st.bpb };
     if (!base) ch.b = st.bpb;
     rt.edit = rt.progSel = st.chips.length;
-    set({ chips: st.chips.concat([ch]) });
+    // a new chart takes the key of the scale being practised
+    set({ chips: st.chips.concat([ch]), ...(st.chips.length ? {} : { csc: SC[st.sc].par, ct: st.t }) });
     return;
   }
   const x = e.target.closest('.cx');
@@ -420,8 +414,8 @@ $('ceclose').onclick = () => {
   renderStrip();
   focusChip(i, '.ced');
 };
-// A built-in preset keeps the tonic (and the scale when it is of the preset's family); a saved one brings back
-// its key, beats per bar and tempo.
+// Picking a preset never changes the scale being practised: a preset brings its own key scale (csc). A built-in one
+// keeps the tonic; a saved one brings back its key, beats per bar and tempo.
 export function pickPreset(v) {
   if (v === 'save') return openSave(null);
   if (v === 'del') return delPreset();
@@ -429,18 +423,150 @@ export function pickPreset(v) {
   rt.edit = -1;
   if (String(v).startsWith('b:')) {
     const b = BUILTIN.find(x => 'b:' + x.id === v);
-    if (b) {
-      const sc = presetScale(b, st.sc),
-        was = st.sc;
-      set({ psel: v, pbase: { id: v, sc, bpb: st.bpb, bpm: st.pbpm }, chips: presetChips(b, sc), sc, chord: -1 });
-      // say so when the preset changed the scale (a minor preset in a major scale, or the other way round)
-      if (sc !== was) $('pnote').textContent = L('pr_scale', { s: pretty(tonicName(st.t, sc)) + ' ' + L('scl_' + sc) });
-    }
+    if (!b) return;
+    set({ psel: v, pbase: { id: v, bpb: st.bpb, bpm: st.pbpm }, chips: b.chips, csc: b.sc, ct: st.t, chord: -1 });
+    suggestScale(b.sc);
     return;
   }
   const p = st.presets[+v];
-  if (p) set({ psel: +v, chips: p.chips, bpb: p.bpb, pbpm: p.bpm, t: p.t, sc: p.sc, chord: -1 });
+  if (!p) return;
+  set({ psel: +v, chips: p.chips, bpb: p.bpb, pbpm: p.bpm, t: p.t, csc: SC[p.sc].par, ct: p.t, chord: -1 });
+  suggestScale(p.sc);
 }
+// After a chart was opened: when it is major and the scale being practised minor, or the other way round, the note
+// says that the scale stays and offers the chart's (sc). before: a text to show first.
+function suggestScale(sc, before = '') {
+  const el = $('pnote'),
+    major = k => SC[k].par === 'maj';
+  el.textContent = before;
+  if (major(sc) === major(st.sc)) return;
+  const name = k => pretty(tonicName(st.t, tonicScale(st))) + ' ' + L('scl_' + k);
+  el.textContent = (before ? before + ' ' : '') + L('sc_kept', { k: chartKeyName(), s: name(st.sc) }) + ' ';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn';
+  b.id = 'pusescale';
+  b.textContent = L('sc_use', { s: name(sc) });
+  b.onclick = () => {
+    set({ sc, chord: -1 });
+    $('scale').querySelector('button').focus();
+  };
+  el.append(b);
+}
+// The chart's key: "B♭ major".
+export const chartKeyName = (t = st.t, sc = st.csc) => pretty(tonicName(t, sc)) + ' ' + L('key_' + sc);
+// The chart's key and how far it is from the one it was opened in ("B♭ major (+1)"), in Edit and in Practice: a menu
+// that moves the tonic (the chips follow it) by -5 to +6 semitones, or back to the original key.
+export function transposeMenu(host, before = '') {
+  const sh = shiftOf(st.ct, st.t),
+    sg = k => (k > 0 ? '+' : '−') + Math.abs(k),
+    items = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(k => [
+      k,
+      L('tr_item', { k: sg(k), n: pretty(tonicName((st.t + k + 12) % 12, st.csc)) }),
+    ]);
+  if (sh) items.push([-sh, L('tr_orig', { k: chartKeyName(st.ct) }), true]);
+  menu(host, {
+    items,
+    value: null,
+    text: before + chartKeyName() + (sh ? ` (${sg(sh)})` : ''),
+    label: before ? undefined : L('transpose'),
+    chip: true,
+    tip: L('t_transpose'),
+    onSelect: k => set({ t: (st.t + +k + 12) % 12, start: 0, chord: -1 }),
+  });
+}
+// Reharmonise from scale…: the one way a scale changes the chords, asked for in Edit. rh: the open panel's choices
+// (the scale, and whether chromatic chords are fitted to it), null when closed; the chart is untouched until Apply.
+// undo: the chart before the last Apply ({chips, csc}), usable while the chips are still the ones it made (now).
+let rh = null,
+  undo = null;
+const rhChips = () => reharmonise(st.chips, st.csc, SC[rh.sc].par, rh.fit);
+function reharmUi() {
+  const btn = $('preharm');
+  btn.setAttribute('aria-expanded', String(!!rh));
+  btn.setAttribute('aria-label', L('rh_btn'));
+  btn.dataset.tip = L('t_rh');
+  btn.disabled = !st.chips.length;
+  if (!st.chips.length) rh = null;
+  $('prhundo').hidden = !undo || undo.now !== st.chips;
+  $('prhundo').setAttribute('aria-label', L('rh_undo'));
+  $('prhundo').dataset.tip = L('rh_undo');
+  $('prhbox').hidden = !rh;
+  if (!rh) return;
+  const par = SC[rh.sc].par;
+  menu($('rhscale'), {
+    items: Object.keys(SC).map(k => [k, L('sc_' + k)]),
+    value: rh.sc,
+    label: L('scalemode'),
+    chip: true,
+    onSelect: v => {
+      rh.sc = v;
+      reharmUi();
+    },
+  });
+  seg(
+    'rhfit',
+    [
+      ['', esc(L('rh_keep'))],
+      ['1', esc(L('rh_fit'))],
+    ],
+    rh.fit ? '1' : '',
+    v => {
+      rh.fit = !!v;
+      reharmUi();
+      $('rhfit').querySelector('[aria-pressed=true]').focus();
+    },
+  );
+  $('rhchr').hidden = !st.chips.some(chromatic);
+  $('rhparent').textContent = L(par === rh.sc ? 'rh_from' : 'rh_parent', { k: chartKeyName(st.t, par) });
+  const was = progEv().events,
+    now = chipEvents(rhChips(), st.t, par, st.bpb).events,
+    diff = was.map((e, i) => e.c.root !== now[i].c.root || e.c.q !== now[i].c.q),
+    n = diff.filter(Boolean).length;
+  $('rhlist').innerHTML = was
+    .map((e, i) =>
+      diff[i]
+        ? `<li class="ch"><span>${esc(e.c.sym)}</span> <span aria-hidden="true">→</span><span class="vh">${esc(L('rh_to'))}</span> <b>${esc(now[i].c.sym)}</b></li>`
+        : `<li>${esc(e.c.sym)}</li>`,
+    )
+    .join('');
+  $('rhsum').textContent = n ? L('rh_n', { n, m: was.length }) : L('rh_none');
+  $('rhapply').disabled = !n;
+}
+function closeReharm() {
+  rh = null;
+  reharmUi();
+  $('preharm').focus();
+}
+$('preharm').onclick = () => {
+  rh = rh ? null : { sc: st.sc, fit: false };
+  reharmUi();
+};
+$('rhcancel').onclick = closeReharm;
+$('rhapply').onclick = () => {
+  const csc = SC[rh.sc].par,
+    chips = rhChips();
+  undo = { chips: st.chips, csc: st.csc, now: chips };
+  rh = null;
+  set({ chips, csc });
+  $('pnote').textContent = L('rh_done', { k: chartKeyName() });
+  $('prhundo').focus();
+};
+$('prhundo').onclick = () => {
+  const u = undo;
+  undo = null;
+  set({ chips: u.chips, csc: u.csc });
+  $('pnote').textContent = L('rh_undone');
+  $('preharm').focus();
+};
+$('prhbox').addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  e.preventDefault();
+  closeReharm();
+});
+// What a saved preset or a link holds as its scale: the practised one when it is of the chart's key (a minor
+// pentatonic over a minor chart), so it can be offered again, else the chart's key scale.
+const chartSc = () => (SC[st.sc].par === st.csc ? st.sc : st.csc);
 // Save as…: a small form under the strip's head; a name already saved is replaced. name: the name to suggest
 // (a shared progression's), else the chosen saved preset's.
 function openSave(name) {
@@ -476,13 +602,13 @@ $('psave').onclick = () => {
     $('pnerr').textContent = L('e_fix');
     return;
   }
-  const p = { name, chips: st.chips, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: st.sc };
+  const p = { name, chips: st.chips, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: chartSc() };
   const ps = st.presets.slice(),
     j = ps.findIndex(x => x.name === name);
   if (j >= 0) ps[j] = p;
   else ps.push(p);
   saveOpen = false;
-  set({ presets: ps, psel: j >= 0 ? j : ps.length - 1 });
+  set({ presets: ps, psel: j >= 0 ? j : ps.length - 1, ct: st.t });
   $('pnote').textContent = L('saved', { n: name });
   $('preset').querySelector('button').focus();
 };
@@ -508,7 +634,7 @@ function shareLink() {
     name = st.presets[st.psel] ? st.presets[st.psel].name : b ? L('pr_' + b.id) : '';
   const here = /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent|anthropic/.test(location.hostname);
   const base = here ? location.origin + location.pathname : 'https://neckster.pages.dev/';
-  return base + '#p=' + shareCode({ name, chips: st.chips, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: st.sc });
+  return base + '#p=' + shareCode({ name, chips: st.chips, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: chartSc() });
 }
 function copyLink() {
   const el = $('plink');
@@ -541,7 +667,8 @@ $('plink').onkeydown = e => {
   e.preventDefault();
   $('pshclose').click();
 };
-// Opening a shared link (#p=…): the progression, its key and tempo replace the chips (nothing else changes, no
+// Opening a shared link (#p=…): the progression, its key and tempo replace the chips (nothing else changes, the
+// scale being practised included, no
 // preset is touched), Progression opens and the Save as… form offers its name (made unique: a saved preset of that
 // name is never replaced unasked). A link this version cannot read changes nothing and says so. The hash is then
 // removed, so a reload does not open it again.
@@ -568,8 +695,9 @@ export function openShared() {
   rt.progSel = 0;
   rt.edit = -1;
   shareOpen = chartOpen = false;
-  set({ view: 'prog', chips: p.chips, t: p.t, sc: p.sc, bpb: p.bpb, pbpm: p.bpm, psel: null, chord: -1 });
+  const csc = SC[p.sc].par;
+  set({ view: 'prog', chips: p.chips, t: p.t, csc, ct: p.t, bpb: p.bpb, pbpm: p.bpm, psel: null, chord: -1 });
   openSave(name);
-  $('pnote').textContent = L('sh_opened', { n: base });
+  suggestScale(p.sc, L('sh_opened', { n: base }));
 }
 window.addEventListener('hashchange', openShared);

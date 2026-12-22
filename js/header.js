@@ -2,7 +2,7 @@
 // Scale or mode, Show on fretboard, Measure intervals from) and the Preferences gear (language, note names); and
 // under the neck the scale degrees and the chords in the key. fitHeader() lays the header out on one, two or three
 // rows from what fits (content-driven, so long French texts get room).
-import { TON, SC, FAM, DEGN, NN, pretty, prettyD, prettyIv, tonicName, model, ivLabel } from './music.js';
+import { TON, SC, FAM, DEGN, NN, pretty, prettyD, prettyIv, tonicName, tonicScale, model, ivLabel } from './music.js';
 import { $, esc, seg, picker, popover } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { soundChip } from './prog-play.js';
@@ -72,7 +72,7 @@ export function headerUi(m) {
     onSelect: v => set({ view: v }),
   });
   // Tonic: a grid of the 12 tonics, spelled for the scale
-  const tn = i => pretty(tonicName(i, st.sc));
+  const tn = i => pretty(tonicName(i, tonicScale(st)));
   $('tonic').dataset.v = st.t;
   picker($('tonic'), {
     caption: L('tonic'),
@@ -110,6 +110,8 @@ export function headerUi(m) {
         .filter(k => (SC[k].fam || 'dia') === f)
         .map(scItem),
     })),
+    // in Progression: the scale is what I practise, the chart keeps its chords
+    foot: st.view === 'prog' ? `<p class="mute">${esc(L('sc_foot'))}</p>` : '',
     tip: keyName(m) + ': ' + m.s.idx.map(i => pretty(m.names[i])).join(' '),
     closeLabel: L('close'),
     onSelect: v => set({ sc: v, chord: -1 }),
