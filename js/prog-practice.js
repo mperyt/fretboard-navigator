@@ -9,8 +9,16 @@ import { st, save, rt } from './state.js';
 import { L } from './i18n.js';
 import { ui } from './app.js';
 import { compact } from './pan.js';
-import { arrange, phoneMark, phoneTick, chartUi } from './prog-phone.js';
-import { selectChord, chartDraft, beatsText, presetItems, pickPreset, transposeMenu } from './view-prog.js';
+import { arrange, phoneMark, phoneTick, chartUi, shortPos } from './prog-phone.js';
+import {
+  selectChord,
+  chartDraft,
+  beatsText,
+  presetItems,
+  presetActions,
+  pickPreset,
+  transposeMenu,
+} from './view-prog.js';
 // The timeline drawn in the strip; follow: the strip keeps the chord playing in view (browsing the strip sideways by
 // hand while playing stops it, Follow current chord brings it back); shownK: the chord last kept in view.
 let TL = null,
@@ -61,16 +69,13 @@ export function practiceUi() {
   pb.dataset.w = L('pp_practice');
   eb.dataset.w = L('pm_edit');
   $('ppfollow').dataset.tip = L('pp_follow');
-  $('pedit').dataset.tip = L('ch_edit');
   $('pprow').setAttribute('aria-description', L('pp_hint'));
-  if (!pr) {
-    TL = null;
-    return;
-  }
-  TL = timeline(rt.PROG, st.bpb);
-  const nm = chartName();
-  // The chart's name opens the presets (Maciej, 21 Dec 2026); Save as… and Delete stay in Edit.
-  const items = presetItems();
+  if (!pr) TL = null;
+  if (!pr && !compact()) return;
+  // The chart's name opens the presets (Maciej, 21 Dec 2026); Save as… and Delete stay in Edit. On a phone the name is
+  // in the same place in both modes, so in Edit it has them too (the desktop's Preset menu is hidden there).
+  const nm = chartName(),
+    items = pr ? presetItems() : presetActions();
   menu($('pppick'), {
     items,
     value: items.some(x => String(x[0]) === String(st.psel)) ? st.psel : null,
@@ -81,6 +86,8 @@ export function practiceUi() {
     always: true, // the same preset again brings it back as saved
     onSelect: v => pickPreset(v),
   });
+  if (!pr) return;
+  TL = timeline(rt.PROG, st.bpb);
   transposeMenu($('ppkey'));
   const had = document.activeElement && document.activeElement.closest && document.activeElement.closest('#pprow'),
     n = TL.events.length;
@@ -151,6 +158,7 @@ function setPos(t) {
 function idleText() {
   const e = TL.events[Math.min(rt.progSel, TL.events.length - 1)];
   if (rt.progSel > 0 && e) return e.beat === 1 ? L('pp_from', { a: e.bar }) : L('pp_from_b', { a: e.bar, b: e.beat });
+  if (compact()) return ''; // the length and the meter are on the button beside it
   const m = L('bpb_chip', { n: st.bpb });
   return TL.bars === 1 ? L('pp_len1', { m }) : L('pp_len', { n: TL.bars, m });
 }
@@ -165,9 +173,7 @@ export function practiceTick(pos, cnt) {
   const a = tlAt(TL, pos);
   if (!a) return;
   phoneTick(a);
-  // "Mes." for "Mesure" where the room is short
-  const s = compact() && ($('prac').clientWidth < 340 || document.documentElement.classList.contains('pside'));
-  setPos(L(s ? 'pp_play_s' : 'pp_play', { a: a.bar, b: a.bars, c: a.beat }));
+  setPos(L(!compact() ? 'pp_play' : shortPos() ? 'pp_play_xs' : 'pp_play_s', { a: a.bar, b: a.bars, c: a.beat }));
   const c = cell(a.k);
   if (c) c.querySelector('.pc-pr').style.width = Math.round(a.inEvent * 100) + '%';
 }
@@ -228,6 +234,17 @@ new ResizeObserver(() => {
   edges();
   keepInView();
 }).observe($('ppscroll'));
+// The bar overview that replaced the strip closes (js/prog-phone.js): x, where the strip was; chosen, whether another
+// chord was selected meanwhile. The strip shows that chord, or the one playing while it follows; else it stays where
+// the player left it.
+export function stripBack(x, chosen) {
+  if (!TL) return;
+  if (rt.P ? follow : chosen) {
+    shownK = null;
+    markPractice();
+  } else $('ppscroll').scrollLeft = x;
+  edges();
+}
 // Play starts following again.
 export function practicePlay() {
   follow = true;
@@ -349,16 +366,17 @@ export function setView(v) {
   save();
   ui();
   if (!compact()) return;
-  $(v === 'edit' ? 'pmedit' : 'pedit').focus({ preventScroll: true });
-  $('hd').scrollIntoView({ block: 'start' });
+  // the switch stays under the finger: the page moves only when the chord to edit is out of view
+  $(v === 'edit' ? 'pmedit' : 'pmprac').focus({ preventScroll: true });
   if (v !== 'edit') return;
   const k = rt.P ? (rt.P.idx >= 0 ? rt.P.idx : rt.P.first) : rt.progSel,
     c = document.querySelector(`#bars .chip[data-ci="${k}"]`),
     // the bar with Play covers the bottom of the window in portrait
     low = innerHeight - (document.documentElement.classList.contains('cmp-p') ? $('tbdock').offsetHeight : 0);
-  if (c && c.getBoundingClientRect().bottom > low - 8) c.scrollIntoView({ block: 'center' });
+  if (!c) return;
+  const r = c.getBoundingClientRect();
+  if (r.bottom > low - 8 || r.top < 0) scrollBy({ top: Math.min(r.bottom - low + 8, r.top - 8), behavior: 'auto' });
 }
-$('pedit').onclick = () => setView('edit');
 $('pmedit').onclick = () => setView('edit');
 $('pmprac').onclick = () => {
   if (pview() === 'practice') return;

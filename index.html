@@ -79,14 +79,12 @@
 
 <div class="strip" id="stripwrap" style="display:none">
   <div class="ptop">
-    <div class="pmsw" id="pmsw" role="group" data-i-aria="pm_group"><button type="button" id="pmprac" aria-pressed="true"><span data-i="pp_practice">Practice</span></button><button type="button" id="pmedit" aria-pressed="false"><span data-i="pm_edit">Edit</span></button></div>
+    <div class="pmsw" id="pmsw" role="group" data-i-aria="pm_group"><button type="button" id="pmprac" aria-pressed="true"><span data-ic="guitar"></span><span data-i="pp_practice">Practice</span></button><button type="button" id="pmedit" aria-pressed="false"><span data-ic="pencil"></span><span data-i="pm_edit">Edit</span></button></div>
     <div class="prac" id="prac" hidden>
       <div class="ppname" id="ppnamebox"><div class="pppick" id="pppick"></div><span id="pppos"></span></div>
-      <button type="button" class="btn ph-btn cmp-only" id="pchart" aria-haspopup="dialog" aria-expanded="false" aria-controls="chsheet" data-i="ch_btn">Chart</button>
-      <button type="button" class="tb-btn cmp-only" id="pedit" data-i-aria="ch_edit"><span data-ic="edit"></span></button>
-      <div class="pbeats cmp-only" id="pbeats" aria-hidden="true"></div>
       <div class="ppkey" id="ppkey"></div>
       <div class="ppscroll" id="ppscroll"><div class="pprow" id="pprow" role="group" data-i-aria="pp_strip"></div></div>
+      <div class="ppinfo cmp-only" id="ppinfo"><button type="button" id="pchart" aria-expanded="false" aria-controls="chsheet"><span class="pch"><span data-ic="grid"></span><span><span id="pchn"></span><span id="pchm"></span></span><span data-ic="chevron"></span></span></button><div class="pbeats" id="pbeats" aria-hidden="true"></div></div>
       <button type="button" class="tb-btn tb-tog" id="ppfollow" aria-pressed="true" data-i-aria="pp_follow" hidden><span data-ic="my_location"></span><span class="sl" data-i="pp_follow_s">Follow</span></button>
     </div>
     <div class="striphead"><span id="pstat" class="mute"></span><div class="row" id="pstools"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="preharm" aria-expanded="false" aria-controls="prhbox"><span data-ic="tune"></span><span class="tb-t" data-i="rh_btn">Reharmonise from scale…</span></button><button type="button" class="tb-btn" id="prhundo" hidden><span data-ic="undo"></span></button><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
@@ -210,9 +208,8 @@
 <section class="chsheet" id="chsheet" role="dialog" aria-labelledby="chname" hidden>
   <div class="ch-title"><h2 id="chname"></h2><p class="mute" id="chmeta"></p></div>
   <button type="button" class="btn" id="chdone" data-i="ch_done">Done</button>
-  <div class="ch-body" id="chbody"><ol class="ch-bars" id="chbars" data-i-aria="pp_strip"></ol><div class="ch-opts" id="chopts" hidden></div></div>
+  <div class="ch-body" id="chbody"><ol class="ch-bars" id="chbars" data-i-aria="pp_strip"></ol></div>
   <div class="ch-say"><b id="chsel" role="status"></b><span class="mute" id="chhint"></span></div>
-  <div class="ch-acts"><button type="button" class="btn" id="chedit" data-i="ch_edit">Edit chart</button><button type="button" class="btn" id="chopt" aria-expanded="false" aria-controls="chopts" data-i="ch_opts">Chart options</button></div>
 </section>
 <dialog id="keys" aria-labelledby="keysh">
   <div class="keyshead"><h2 id="keysh" data-i="keys_h">Keyboard shortcuts</h2><button type="button" class="tb-btn" id="keysclose" data-i-aria="close"><span data-ic="close"></span></button></div>

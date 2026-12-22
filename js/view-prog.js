@@ -257,13 +257,15 @@ $('pbpm').oninput = e => {
 export function presetItems() {
   return BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
 }
+// The presets, then what can be done with them: Save as… and, with a saved one chosen, Delete.
+export function presetActions() {
+  const mine = st.presets[st.psel];
+  return presetItems().concat([['save', L('pr_save'), true]], mine ? [['del', L('pr_del', { n: mine.name })]] : []);
+}
 function presetMenu() {
-  const pitems = presetItems();
+  const pitems = presetActions();
   const known = pitems.some(x => String(x[0]) === String(st.psel)),
-    mine = st.presets[st.psel],
     mod = known && presetModified(st);
-  pitems.push(['save', L('pr_save'), true]);
-  if (mine) pitems.push(['del', L('pr_del', { n: mine.name })]);
   menu($('preset'), {
     items: pitems,
     value: known ? st.psel : null,
@@ -576,10 +578,6 @@ function openSave(name) {
   ui();
   $('pname').focus();
   $('pname').select();
-}
-// Both forms closed (Chart options on a phone is closing): nothing of them stays above the neck.
-export function closeForms() {
-  saveOpen = shareOpen = false;
 }
 function closeSave() {
   saveOpen = false;

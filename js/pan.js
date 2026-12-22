@@ -46,7 +46,7 @@ export function layout() {
   return k;
 }
 
-// Progression, Practice in short landscape: the controls in a column beside the neck (js/prog-phone.js).
+// Progression in short landscape: the controls in a column beside the neck (js/prog-phone.js).
 const side = () => html.classList.contains('pside');
 const wrap = () => $('neck').closest('.neckwrap');
 // The transform now: k pixels per SVG unit, off: where the SVG's x = 0 is in the scrolled content, cw: the visible width.
@@ -107,8 +107,8 @@ function busy() {
 let ourScroll = 0,
   paged = false; // the player scrolled the page since the last new layout
 function fitLand() {
-  // nor in Progression's editor, which is above the toolbar
-  if (LAY !== 'l' || busy() || (st.view === 'prog' && !side())) return;
+  // nor in Progression's editor, which is above the neck
+  if (LAY !== 'l' || busy() || (st.view === 'prog' && !html.classList.contains('pprac'))) return;
   const n = $('neck').getBoundingClientRect(),
     first = side() ? $('hd') : $('tbar');
   // also when a rotation left the toolbar partly above the window; not when the player reads further down the page

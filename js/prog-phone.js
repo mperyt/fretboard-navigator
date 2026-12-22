@@ -1,9 +1,13 @@
 // Neckster: Progression on a phone (brief 02B; the layouts themselves come from js/pan.js: html.cmp, .cmp-p, .cmp-l).
-// Practice keeps the strip of js/prog-practice.js, with smaller chords, and adds the beats of the bar, a Chart button
-// that opens the whole chart as a sheet, bar by bar, and two sheets for the less used controls, Fretboard and Sound. It is the desktop's chart, selection, player and editor: no second copy of any control. The
-// same elements are placed elsewhere in the page (park), and go back when the layout changes.
-// Classes on <html>: pgph (Progression on a phone), pprac (its Practice), pside (its Practice in short landscape: the
-// setup and the controls in a column on the left, the chords and the neck on the right).
+// One row under the header, the same in Practice and Edit: the chart's name (its presets) and the Practice / Edit switch.
+// Practice keeps the strip of js/prog-practice.js, with smaller chords; under it the number of bars, a button that opens
+// the bar overview (in place of the strip up to four bars, else a sheet), the position and the beats of the bar. Two
+// sheets hold the less used controls, Fretboard and Sound. It is the desktop's chart, selection, player and editor: no
+// second copy of any control. The same elements are placed elsewhere in the page (park), and go back when the layout
+// changes.
+// Classes on <html>: pgph (Progression on a phone), pprac (its Practice), pside (short landscape: the setup and the
+// controls in a column on the left, the chords and the neck on the right), chopen (the overview as a sheet), chin (the
+// overview in place of the strip).
 import { tlBars, tlSeek } from './music.js';
 import { $, esc, popover } from './ui-kit.js';
 import { st, rt } from './state.js';
@@ -11,8 +15,8 @@ import { L } from './i18n.js';
 import { ui } from './app.js';
 import { compact, refit } from './pan.js';
 import { fitHeader } from './header.js';
-import { pview, setView, chartName } from './prog-practice.js';
-import { selectChord, beatsText, chartKeyName, closeForms } from './view-prog.js';
+import { pview, chartName, stripBack } from './prog-practice.js';
+import { selectChord, beatsText, chartKeyName } from './view-prog.js';
 
 const html = document.documentElement,
   has = c => html.classList.contains(c);
@@ -48,28 +52,30 @@ export function arrange() {
     was = html.className;
   html.classList.toggle('pgph', ph);
   html.classList.toggle('pprac', pr);
-  html.classList.toggle('pside', pr && land);
+  html.classList.toggle('pside', ph && land);
   if (!pr && chart.open) openChart(false, false);
   if (!ph) for (const s of Object.values(sheets)) s.close(false);
   // portrait: the tools under the neck, near the thumb; the preset notice under them, so it never moves the neck
   parkAfter('tbar', ph && !land ? document.querySelector('.neckwrap') : null);
-  const opt = pr && chart.open && chart.opts ? $('chopts') : null;
-  for (const id of ['pstools', 'psavebox', 'psharebox']) parkIn(id, opt);
-  if (opt) parkIn('pnote', opt);
-  else parkAfter('pnote', pr ? (land ? document.querySelector('.neckwrap') : $('tbar')) : null);
+  parkAfter('pnote', pr ? (land ? document.querySelector('.neckwrap') : $('tbar')) : null);
+  // the name row, in both modes: the name, then the switch; the position and Follow go beside the number of bars
+  park($('pppick'), el => el.nextElementSibling === $('pmsw'), ph && (el => $('pmsw').before(el)));
+  parkAfter('pppos', ph ? $('pchart') : null);
+  parkAfter('ppfollow', ph ? $('pppos') : null);
   // Guide tones stays in sight on a phone, beside the Fretboard sheet its neighbours go into
   parkAfter('pguide', ph ? $('pfret') : null);
   if (html.className !== was) fitHeader(true);
 }
 
-// The heights the short landscape grid needs: the chords' (--striph), and the tools' with Play (--tbh).
+// The heights the short landscape grid needs: the chords' (--striph), the tools' with Play (--tbh), the header's (--hdh).
 if (typeof ResizeObserver === 'function') {
   const ro = new ResizeObserver(() => {
     html.style.setProperty('--striph', $('stripwrap').offsetHeight + 'px');
     html.style.setProperty('--tbh', $('tbar').offsetHeight + 'px');
+    html.style.setProperty('--hdh', $('hd').offsetHeight + 'px');
     refit();
   });
-  for (const id of ['stripwrap', 'tbar']) ro.observe($(id), { box: 'border-box' });
+  for (const id of ['stripwrap', 'tbar', 'hd']) ro.observe($(id), { box: 'border-box' });
 }
 
 // ---------- The Fretboard and Sound sheets ----------
@@ -113,58 +119,158 @@ export function phoneTick(a) {
   beats();
 }
 
-// ---------- The chart, bar by bar ----------
-// A sheet over the page. Portrait: above the bar with Play, which keeps working. Short landscape: over the neck, the
-// column with Play beside it. Opening and closing it never touches playback.
-const chart = { open: false, opts: false, moved: false };
+// ---------- The row under the strip ----------
+// The number of bars (the overview's button), where playback is or starts, Follow, the beats. The longest texts must
+// fit, so nothing moves while it plays: when they do not, first the position is shortened, then the word on Follow goes,
+// then the meter, last the beats (the level, data-lv).
+let infoKey = '';
+export const shortPos = () => +$('ppinfo').dataset.lv > 0;
+const barsText = () => (TL.bars === 1 ? L('ch_n1') : L('ch_n', { n: TL.bars }));
+function infoUi() {
+  if (!TL || !has('pprac')) return;
+  const b = $('pchart'),
+    n = barsText(),
+    m = L('bpb_chip', { n: st.bpb }),
+    inl = chart.open && chart.inline;
+  $('pchn').textContent = n;
+  $('pchm').textContent = ' · ' + m;
+  b.setAttribute('aria-expanded', String(chart.open));
+  b.setAttribute('aria-controls', inl ? 'chbars' : 'chsheet');
+  b.setAttribute('aria-label', L(inl ? 'ch_close' : 'ch_open', { n, m }));
+  fitInfo();
+}
+function fitInfo() {
+  const box = $('ppinfo'),
+    top = document.querySelector('.ptop'),
+    // short landscape with room: beside the name, so the strip and the neck get the height
+    one = has('pside') && top.clientWidth >= 480,
+    room = one ? top.clientWidth - $('pmsw').offsetWidth - 100 : top.clientWidth,
+    key = [room, one, st.lang, TL.bars, st.bpb, $('pchart').offsetWidth].join();
+  if (key === infoKey || room <= 0) return;
+  const pos = $('pppos'),
+    f = $('ppfollow'),
+    was = [pos.textContent, f.hidden, f.getAttribute('aria-pressed')],
+    at = { a: TL.bars, c: st.bpb, b: st.bpb };
+  top.classList.toggle('one', one);
+  box.classList.add('fit');
+  f.hidden = false;
+  f.setAttribute('aria-pressed', 'false');
+  pos.style.minWidth = '';
+  let lv = 0;
+  for (; lv < 5; lv++) {
+    box.dataset.lv = lv;
+    let w = 0;
+    for (const t of [
+      L(lv ? 'pp_play_xs' : 'pp_play_s', at),
+      L('pp_count', { a: st.bpb, b: st.bpb }),
+      L('pp_from_b', at),
+    ]) {
+      pos.textContent = t;
+      w = Math.max(w, pos.offsetWidth);
+    }
+    pos.style.minWidth = Math.ceil(w) + 'px';
+    if (box.offsetWidth <= room) break;
+  }
+  box.dataset.lv = Math.min(lv, 4);
+  // the beats take what is left, up to the four short dashes of the drawing
+  $('pbeats').style.width = Math.max(48, Math.min(one ? 90 : 120, 48 + room - box.offsetWidth)) + 'px';
+  box.classList.remove('fit');
+  pos.textContent = was[0];
+  f.hidden = was[1];
+  f.setAttribute('aria-pressed', was[2]);
+  infoKey = [room, one, st.lang, TL.bars, st.bpb, $('pchart').offsetWidth].join();
+}
+
+// ---------- The bar overview ----------
+// Opened by the number of bars. Up to INLINE bars it takes the strip's place, in one row, and the same button closes
+// it; more bars, or a short chart whose names or chords would not fit in that row, open as a sheet over the page.
+// Portrait: above the bar with Play, which keeps working. Short landscape: over the neck, the column with Play beside
+// it. Opening and closing it never touches playback.
+const INLINE = 4;
+const chart = { open: false, inline: false, moved: false, key: '', sel: 0, x: 0 };
+const chartIs = () => JSON.stringify([st.chips, st.bpb, st.psel]);
 export const chartOpen = () => chart.open;
 export function openChart(on, focus = true) {
-  if (on === chart.open) return;
+  if (on === chart.open || (on && !TL)) return;
   chart.open = on;
   chart.moved = false;
-  if (chart.opts) showOpts(false);
   for (const s of Object.values(sheets)) s.close(false);
-  html.classList.toggle('chopen', on);
-  $('chsheet').hidden = !on;
-  $('pchart').setAttribute('aria-expanded', String(on));
+  if (on) {
+    chart.key = chartIs();
+    chart.sel = rt.progSel;
+    chart.x = $('ppscroll').scrollLeft;
+    setInline(TL.bars <= INLINE);
+    chartUi();
+    if (chart.inline && !fitInline()) {
+      setInline(false);
+      fitBars();
+    }
+  } else if (chart.inline) setInline(false);
+  const sheet = on && !chart.inline;
+  html.classList.toggle('chopen', sheet);
+  $('chsheet').hidden = !sheet;
+  infoUi();
   // what is behind the sheet cannot be reached; the bar with Play, Loop, tempo and Sound can
   const keep = el => el.id === 'chsheet' || el.id === 'tipbox' || el.id === 'keys';
-  for (const el of document.body.children) if (!keep(el) && el.id !== 'tbar') el.inert = on;
-  for (const el of $('tbar').children) el.inert = on && el.id !== 'tbdock' && !el.contains($('psound'));
-  if (on) {
+  for (const el of document.body.children) if (!keep(el) && el.id !== 'tbar') el.inert = sheet;
+  for (const el of $('tbar').children) el.inert = sheet && el.id !== 'tbdock' && !el.contains($('psound'));
+  if (sheet) {
     if (has('pside')) scrollTo(0, 0);
-    chartUi();
+    fitBars();
     keepBar(true);
     const c = $('chbars').querySelector('[aria-current]');
     if (focus && c) c.focus({ preventScroll: true });
-  } else if (focus) $('pchart').focus({ preventScroll: true });
+  } else if (!on) {
+    stripBack(chart.x, chart.sel !== rt.progSel);
+    if (focus) $('pchart').focus({ preventScroll: true });
+  }
 }
-// The bars, on every ui() while the sheet is open. A bar holds one button per chord that sounds in it, one under the
+// The bars in the strip's place (they are the sheet's own, moved there).
+function setInline(on) {
+  chart.inline = on;
+  parkAfter('chbars', on ? $('ppscroll') : null);
+  $('chbars').classList.remove('across');
+  html.classList.toggle('chin', on);
+}
+// One row that reads well: every name whole, every chord 44 px wide. The chords of a bar side by side when they fit,
+// else one under the other when that leaves the neck its height (not in short landscape).
+function fitInline() {
+  const g = $('chbars'),
+    multi = !!g.querySelector('.multi');
+  chart.w = g.clientWidth;
+  g.style.setProperty('--cols', TL.bars);
+  for (const across of [true, false]) {
+    g.classList.toggle('across', across);
+    if (cut() || [...g.querySelectorAll('button')].some(b => b.offsetWidth < 43.5)) continue;
+    if (across || !multi || (!has('cmp-l') && g.offsetHeight <= innerHeight * 0.25)) return true;
+  }
+  return false;
+}
+// The bars, on every ui() while the overview is open. A bar holds one button per chord that sounds in it, one under the
 // other; a chord held over from an earlier bar is the same chord, marked as held.
 export function chartUi() {
+  infoUi();
   if (!chart.open || !TL) return;
+  // another chart (a preset, a link): its overview is asked for again
+  if (chart.key !== chartIs()) return openChart(false, false);
   const nm = chartName(),
     had = document.activeElement && document.activeElement.closest('#chbars button'),
     id = had && [had.dataset.k, had.dataset.b];
   $('chname').textContent = nm.name + (nm.mod ? ' *' : '');
-  $('chmeta').textContent =
-    (TL.bars === 1
-      ? L('pp_len1', { m: L('bpb_chip', { n: st.bpb }) })
-      : L('pp_len', { n: TL.bars, m: L('bpb_chip', { n: st.bpb }) })) +
-    ' · ' +
-    chartKeyName();
+  $('chmeta').textContent = [barsText(), L('bpb_chip', { n: st.bpb }), chartKeyName()].join(' · ');
   $('chbars').innerHTML = tlBars(TL)
     .map(b => {
       const segs = b.segs.map(s => {
         const e = TL.events[s.k],
           beat = Math.floor(s.at + 1e-9) + 1,
           v = { n: b.n, a: beat, c: e.sym, b: beatsText(e.beats), o: e.bar };
-        return `<button type="button" data-k="${s.k}" data-b="${b.n}" data-pos="${b.start + s.at}" aria-label="${esc(L(s.held ? 'ch_held_aria' : beat === 1 ? 'ch_seg' : 'ch_seg_beat', v))}">${beat > 1 ? `<span class="ch-bt">${beat}</span>` : ''}<b class="ch-sym">${esc(e.sym)}</b>${s.held ? `<small>${esc(L('ch_held'))}</small>` : ''}<span class="ch-len" style="--at:${s.at / st.bpb};--len:${s.beats / st.bpb};--bt:${1 / st.bpb}"></span></button>`;
+        return `<button type="button" data-k="${s.k}" data-b="${b.n}" data-pos="${b.start + s.at}" aria-label="${esc(L(s.held ? 'ch_held_aria' : beat === 1 ? 'ch_seg' : 'ch_seg_beat', v))}"><span class="ch-n">${beat > 1 ? b.n + '.' + beat : b.n}</span><b class="ch-sym">${esc(e.sym)}</b>${s.held ? `<small>${esc(L('ch_held'))}</small>` : ''}<span class="ch-len" style="--at:${s.at / st.bpb};--to:${(s.at + s.beats) / st.bpb};--end:${b.beats / st.bpb};--bt:${1 / st.bpb}"></span></button>`;
       });
-      return `<li class="ch-bar${b.segs.length > 1 ? ' multi' : ''}"><span class="ch-n" aria-hidden="true">${b.n}</span>${segs.join('')}</li>`;
+      return `<li class="ch-bar${b.segs.length > 1 ? ' multi' : ''}">${segs.join('')}</li>`;
     })
     .join('');
-  fitBars();
+  if (chart.inline) fitInline();
+  else fitBars();
   markKey = '';
   chartMark();
   if (id) {
@@ -172,12 +278,13 @@ export function chartUi() {
     if (b) b.focus({ preventScroll: true });
   }
 }
-// Four bars a row when every chord's name fits whole, else two, else one.
+const cut = () => [...$('chbars').querySelectorAll('.ch-sym')].some(x => x.scrollWidth > x.clientWidth + 1);
+// The sheet: four bars a row when every chord's name fits whole, else two, else one.
 function fitBars() {
   const g = $('chbars');
   for (const n of [4, 2, 1]) {
     g.style.setProperty('--cols', n);
-    if (![...g.querySelectorAll('.ch-sym')].some(x => x.scrollWidth > x.clientWidth + 1)) return;
+    if (!cut()) return;
   }
 }
 // The bar playing, or the chord selected where it starts; and the line that says it.
@@ -198,7 +305,7 @@ function chartMark() {
       if (on) b.setAttribute('aria-current', 'true');
       else b.removeAttribute('aria-current');
     });
-  const w = bar !== e.bar ? L('ch_heldin', { n: bar, o: at(e) }) : L('ch_bar', { n: at(e) });
+  const w = bar !== e.bar ? L('ch_heldin', { n: bar, o: at(e) }) : L('ch_bar', { n: e.bar, b: e.beat });
   $('chsel').textContent = `${w} · ${e.sym} · ${beatsText(e.beats)}`;
   $('chhint').textContent = L(rt.P ? 'ch_hint_play' : 'ch_hint');
   keepBar(false);
@@ -207,7 +314,7 @@ function chartMark() {
 function keepBar(first) {
   const c = $('chbars').querySelector('.on'),
     sc = $('chbody');
-  if (!c || chart.opts || (!first && (chart.moved || !rt.P))) return;
+  if (!c || chart.inline || (!first && (chart.moved || !rt.P))) return;
   const r = c.closest('.ch-bar').getBoundingClientRect(),
     w = sc.getBoundingClientRect();
   if (r.top >= w.top && r.bottom <= w.bottom) return;
@@ -217,10 +324,26 @@ for (const ev of ['touchmove', 'wheel'])
   $('chbody').addEventListener(ev, () => (chart.moved = true), { passive: true });
 if (typeof ResizeObserver === 'function')
   new ResizeObserver(() => {
-    if (!chart.open) return;
+    if (!chart.open || chart.inline) return;
     fitBars();
     if (!chart.moved) keepBar(true);
   }).observe($('chbody'));
+// The width of the name row, or the fonts, changed: the row under the strip, and a row of bars that must still fit
+// (else the strip is back).
+if (typeof ResizeObserver === 'function') {
+  const ro = new ResizeObserver(() => {
+    if (!TL || !has('pprac')) return;
+    fitInfo();
+    if (chart.open && chart.inline && $('chbars').clientWidth !== chart.w && !fitInline()) openChart(false, false);
+  });
+  ro.observe(document.querySelector('.ptop'));
+  ro.observe($('pchart'));
+}
+if (document.fonts)
+  document.fonts.addEventListener('loadingdone', () => {
+    infoKey = '';
+    fitInfo();
+  });
 // A bar: the chord that holds this place in the chart, from where it really starts (tlSeek: Play never starts inside a
 // chord). Nothing while it plays.
 $('chbars').addEventListener('click', e => {
@@ -231,22 +354,5 @@ $('chbars').addEventListener('click', e => {
   selectChord(s.k, e.detail < 2);
   chartMark();
 });
-// Chart options: the editor's Preset, Transpose, Beats per bar and Share, with the forms they open, instead of the bars.
-function showOpts(on) {
-  chart.opts = on;
-  $('chopt').setAttribute('aria-expanded', String(on));
-  $('chsheet').classList.toggle('opts', on);
-  $('chopts').hidden = !on;
-  if (!on) closeForms();
-  ui();
-}
-$('pchart').onclick = () => openChart(true);
+$('pchart').onclick = () => openChart(!chart.open);
 $('chdone').onclick = () => openChart(false);
-$('chopt').onclick = () => {
-  showOpts(!chart.opts);
-  if (!chart.opts) keepBar(true);
-};
-$('chedit').onclick = () => {
-  openChart(false, false);
-  setView('edit');
-};
