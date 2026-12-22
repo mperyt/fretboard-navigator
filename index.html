@@ -79,14 +79,15 @@
 
 <div class="strip" id="stripwrap" style="display:none">
   <div class="ptop">
-    <div class="pmsw" id="pmsw" role="group" data-i-aria="pm_group"><button type="button" id="pmprac" aria-pressed="true"><span data-i="pp_practice">Practice</span></button><button type="button" id="pmedit" aria-pressed="false"><span data-i="pm_edit">Edit</span></button></div>
+    <div class="pmsw" id="pmsw" role="group" data-i-aria="pm_group"><button type="button" id="pmprac" aria-pressed="true"><span data-ic="guitar"></span><span data-i="pp_practice">Practice</span></button><button type="button" id="pmedit" aria-pressed="false"><span data-ic="pencil"></span><span data-i="pm_edit">Edit</span></button></div>
     <div class="prac" id="prac" hidden>
       <div class="ppname" id="ppnamebox"><div class="pppick" id="pppick"></div><span id="pppos"></span></div>
       <div class="ppkey" id="ppkey"></div>
       <div class="ppscroll" id="ppscroll"><div class="pprow" id="pprow" role="group" data-i-aria="pp_strip"></div></div>
-      <button type="button" class="tb-btn tb-tog" id="ppfollow" aria-pressed="true" data-i-aria="pp_follow" hidden><span data-ic="my_location"></span></button>
+      <div class="ppinfo cmp-only" id="ppinfo"><button type="button" id="pchart" aria-expanded="false" aria-controls="chsheet"><span class="pch"><span data-ic="grid"></span><span><span id="pchn"></span><span id="pchm"></span></span><span data-ic="chevron"></span></span></button><div class="pbeats" id="pbeats" aria-hidden="true"></div></div>
+      <button type="button" class="tb-btn tb-tog" id="ppfollow" aria-pressed="true" data-i-aria="pp_follow" hidden><span data-ic="my_location"></span><span class="sl" data-i="pp_follow_s">Follow</span></button>
     </div>
-    <div class="striphead"><span id="pstat" class="mute"></span><div class="row"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="preharm" aria-expanded="false" aria-controls="prhbox"><span data-ic="tune"></span><span class="tb-t" data-i="rh_btn">Reharmonise from scale…</span></button><button type="button" class="tb-btn" id="prhundo" hidden><span data-ic="undo"></span></button><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
+    <div class="striphead"><span id="pstat" class="mute"></span><div class="row" id="pstools"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="preharm" aria-expanded="false" aria-controls="prhbox"><span data-ic="tune"></span><span class="tb-t" data-i="rh_btn">Reharmonise from scale…</span></button><button type="button" class="tb-btn" id="prhundo" hidden><span data-ic="undo"></span></button><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
   </div>
   <div class="spanel" id="prhbox" role="group" aria-labelledby="prhlab" hidden>
     <span class="splab" id="prhlab" data-i="rh_lab">Give the chart the chords of another scale. Nothing changes until Apply.</span>
@@ -134,11 +135,14 @@
   </div>
   <div class="tb-g cmp-only"><div id="chordsel" data-for="map"></div><button type="button" class="tb-btn" id="chordx" data-for="map" data-chord><span data-ic="close"></span></button></div>
   <div class="tb-g">
+    <button type="button" class="tb-btn ph-btn cmp-only" id="pfretbtn" data-for="prog" aria-haspopup="dialog" aria-expanded="false" aria-controls="pfret"><span data-ic="tune"></span><span class="sl" data-i="fb_btn">Fretboard</span></button>
+    <div class="tb-sheet" id="pfret" data-i-aria="fb_btn">
     <button type="button" class="tb-btn tb-tog tb-lab" id="ptones" data-for="prog" aria-pressed="false" aria-keyshortcuts="T"><span data-ic="music_note"></span><span class="tb-t" data-i="ptones">Chord tones</span></button>
     <div id="pvoice" data-for="prog"></div>
     <div id="pset" data-for="prog" data-triad></div>
-    <button type="button" class="tb-btn tb-tog" id="pguide" data-for="prog" aria-pressed="false" aria-keyshortcuts="G"><span data-ic="conversion_path"></span></button>
-    <button type="button" class="tb-btn tb-tog" id="pnext" data-for="prog" aria-pressed="true" aria-keyshortcuts="N"><span data-ic="double_arrow"></span></button>
+    <button type="button" class="tb-btn tb-tog" id="pguide" data-for="prog" aria-pressed="false" aria-keyshortcuts="G"><span data-ic="conversion_path"></span><span class="sl" data-i="pguide">Guide tones</span></button>
+    <button type="button" class="tb-btn tb-tog" id="pnext" data-for="prog" aria-pressed="true" aria-keyshortcuts="N"><span data-ic="double_arrow"></span><span class="sl" data-i="pnext">Next chord</span></button>
+    </div>
   </div>
   <div class="tb-g"><div class="tb-seg" id="str" role="group" data-for="one" data-i-aria="string"></div></div>
   <div class="tb-g">
@@ -164,13 +168,16 @@
   <div class="tb-g">
     <label class="tb-tempo" id="bpmwrap" data-for="run one map" data-mapbox><span data-ic="speed"></span><input type="range" id="bpm" min="40" max="200" step="4" value="72" data-i-aria="tempo" aria-keyshortcuts="ArrowUp ArrowDown"><span class="tb-v"><b id="bpmv">72</b> bpm</span></label>
     <label class="tb-tempo" id="pbpmwrap" data-for="prog"><span data-ic="speed"></span><input type="range" id="pbpm" min="40" max="220" step="2" value="90" data-i-aria="aria_ptempo" aria-keyshortcuts="ArrowUp ArrowDown"><span class="tb-v"><b id="pbpmv">90</b> bpm</span></label>
+    <button type="button" class="tb-btn ph-btn cmp-only" id="psoundbtn" data-for="prog" aria-haspopup="dialog" aria-expanded="false" aria-controls="psound" data-i="snd_btn">Sound</button>
   </div>
   </div>
   <div class="tb-g">
-    <button type="button" class="tb-btn tb-tog" id="pclick" data-for="prog" aria-pressed="true"><span data-ic="av_timer"></span></button>
-    <button type="button" class="tb-btn tb-tog" id="pcount" data-for="prog" aria-pressed="true"><span data-ic="timer_3_alt_1"></span></button>
-    <button type="button" class="tb-btn tb-tog" id="pback" data-for="prog" aria-pressed="true"><span data-ic="piano"></span></button>
+    <div class="tb-sheet" id="psound" data-i-aria="snd_btn">
+    <button type="button" class="tb-btn tb-tog" id="pclick" data-for="prog" aria-pressed="true"><span data-ic="av_timer"></span><span class="sl" data-i="click">Click</span></button>
+    <button type="button" class="tb-btn tb-tog" id="pcount" data-for="prog" aria-pressed="true"><span data-ic="timer_3_alt_1"></span><span class="sl" data-i="count">Count-in</span></button>
+    <button type="button" class="tb-btn tb-tog" id="pback" data-for="prog" aria-pressed="true"><span data-ic="piano"></span><span class="sl" data-i="backing">Backing</span></button>
     <div id="pmode" data-for="prog"></div>
+    </div>
   </div>
   <div class="tb-g tb-keys"><button type="button" class="tb-btn" id="keysbtn" data-for="map one run prog" aria-keyshortcuts="?"><span data-ic="keyboard"></span></button></div>
 </div>
@@ -195,6 +202,12 @@
     <div class="seg" id="chords"></div>
     <p id="chordnotes" style="margin:12px 0 0;font-size:17px"></p>
   </div>
+</section>
+<section class="chsheet" id="chsheet" role="dialog" aria-labelledby="chname" hidden>
+  <div class="ch-title"><h2 id="chname"></h2><p class="mute" id="chmeta"></p></div>
+  <button type="button" class="btn" id="chdone" data-i="ch_done">Done</button>
+  <div class="ch-body" id="chbody"><ol class="ch-bars" id="chbars" data-i-aria="pp_strip"></ol></div>
+  <div class="ch-say"><b id="chsel" role="status"></b><span class="mute" id="chhint"></span></div>
 </section>
 <dialog id="keys" aria-labelledby="keysh">
   <div class="keyshead"><h2 id="keysh" data-i="keys_h">Keyboard shortcuts</h2><button type="button" class="tb-btn" id="keysclose" data-i-aria="close"><span data-ic="close"></span></button></div>

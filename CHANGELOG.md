@@ -4,6 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 22 December 2026
 
+- #40 On a phone, Progression keeps its scrolling chord strip in a compact form, with the beats of the bar, above a bigger neck; Practice and Edit are one switch beside the chart's name, always in the same place; the number of bars opens every bar, in one row up to four bars; Fretboard and Sound hold the less used controls; View, the key, the labels and the presets open where they are tapped; on its side, the controls sit beside the neck with Play always in view.
 - #39 Progression: choosing another scale changes only the notes you practise; the backing keeps its chords (and plays on), whatever the scale a preset was opened in. Transpose shows the key and goes back to the original one; Reharmonise from scale… in Edit changes the chords on purpose, with a preview and undo.
 - #38 The legend now says a guide tone is the 3rd or 7th of the chord, so it is not mistaken for a scale degree.
 

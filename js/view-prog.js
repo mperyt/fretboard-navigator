@@ -55,7 +55,7 @@ function renderStrip() {
     by
       .map(g =>
         g
-          ? `<div class="bar" style="grid-column:span ${Math.min(16, Math.max(4, Math.round(g.reduce((a, e) => a + e.beats, 0))))}">${g.map(chip).join('')}</div>`
+          ? `<div class="bar${g.reduce((a, e) => a + e.beats, 0) > 8 ? ' wide' : ''}" style="grid-column:span ${Math.min(16, Math.max(4, Math.round(g.reduce((a, e) => a + e.beats, 0))))}">${g.map(chip).join('')}</div>`
           : '',
       )
       .join('') +
@@ -257,13 +257,15 @@ $('pbpm').oninput = e => {
 export function presetItems() {
   return BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
 }
+// The presets, then what can be done with them: Save as… and, with a saved one chosen, Delete.
+export function presetActions() {
+  const mine = st.presets[st.psel];
+  return presetItems().concat([['save', L('pr_save'), true]], mine ? [['del', L('pr_del', { n: mine.name })]] : []);
+}
 function presetMenu() {
-  const pitems = presetItems();
+  const pitems = presetActions();
   const known = pitems.some(x => String(x[0]) === String(st.psel)),
-    mine = st.presets[st.psel],
     mod = known && presetModified(st);
-  pitems.push(['save', L('pr_save'), true]);
-  if (mine) pitems.push(['del', L('pr_del', { n: mine.name })]);
   menu($('preset'), {
     items: pitems,
     value: known ? st.psel : null,

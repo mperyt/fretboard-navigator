@@ -18,6 +18,7 @@ import { st, rt, save } from './state.js';
 import { L } from './i18n.js';
 import { boxOn } from './box.js';
 import { fitHeader } from './header.js';
+import { arrange } from './prog-phone.js';
 
 // The neck's drawing, in SVG units: width, height, the nut's x, a fret's width, the first string's y, the spacing.
 export const GEO = { W: 1240, H: 240, NUT: 70, FW: 52, Y0: 30, SP: 30 };
@@ -40,10 +41,13 @@ export function layout() {
   html.classList.toggle('cmp', !!k);
   html.classList.toggle('cmp-p', k === 'p');
   html.classList.toggle('cmp-l', k === 'l');
+  arrange();
   fitHeader(true);
   return k;
 }
 
+// Progression in short landscape: the controls in a column beside the neck (js/prog-phone.js).
+const side = () => html.classList.contains('pside');
 const wrap = () => $('neck').closest('.neckwrap');
 // The transform now: k pixels per SVG unit, off: where the SVG's x = 0 is in the scrolled content, cw: the visible width.
 function G() {
@@ -67,16 +71,20 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // short scroll up (Safari on an iPhone leaves about 280 px with its bars and tabs). Measured again only when the
 // width changes at once; a change of height alone (the browser's bars, a short landscape) once it has settled
 // (settle(), below), so the neck does not chase the bars while they move.
-let sizedW = -1,
+let sizedW = '',
   sizedPx = -1;
 function sizeNeck(force) {
   const w = wrap(),
     cw = html.clientWidth;
-  if (cw === sizedW && !force) return false;
-  sizedW = cw;
+  if (cw + (side() ? 's' : '') === sizedW && !force) return false;
+  sizedW = cw + (side() ? 's' : '');
   let px = 0;
   if (LAY === 'p') px = 1100;
-  else if (LAY === 'l') {
+  else if (side()) {
+    // only the chords are above it: up to a desktop's size
+    const under = w.getBoundingClientRect().top - $('hd').getBoundingClientRect().top + 10;
+    px = Math.round(Math.max(640, Math.min(GEO.W, ((innerHeight - under) * GEO.W) / GEO.H)));
+  } else if (LAY === 'l') {
     const tb = $('tbar').getBoundingClientRect(),
       under = Math.max(w.getBoundingClientRect().top - tb.top, 112) + 6,
       avail = innerHeight - under;
@@ -99,12 +107,14 @@ function busy() {
 let ourScroll = 0,
   paged = false; // the player scrolled the page since the last new layout
 function fitLand() {
-  if (LAY !== 'l' || busy()) return;
-  const n = $('neck').getBoundingClientRect();
+  // nor in Progression's editor, which is above the neck
+  if (LAY !== 'l' || busy() || (st.view === 'prog' && !html.classList.contains('pprac'))) return;
+  const n = $('neck').getBoundingClientRect(),
+    first = side() ? $('hd') : $('tbar');
   // also when a rotation left the toolbar partly above the window; not when the player reads further down the page
-  if (n.bottom <= innerHeight && ($('tbar').getBoundingClientRect().top >= 0 || n.bottom <= 0)) return;
+  if (n.bottom <= innerHeight && (first.getBoundingClientRect().top >= 0 || n.bottom <= 0)) return;
   ourScroll = performance.now() + 300;
-  scrollTo({ top: Math.max(0, $('tbar').getBoundingClientRect().top + scrollY - 4), behavior: 'auto' });
+  scrollTo({ top: Math.max(0, first.getBoundingClientRect().top + scrollY - 4), behavior: 'auto' });
 }
 let hand = 0, // until when a scroll of the page counts as the player's own (not the browser's, on a rotation)
   goal = null; // what is kept in view while it plays or a root is picked (aim(), below)
@@ -219,7 +229,9 @@ function framePick() {
 // bottom padding (--dockh), and in pick mode the strings are brought above it, the pick bar kept in view.
 function dockTop() {
   const d = $('tbdock');
-  return html.classList.contains('docked') && d.getClientRects().length ? d.getBoundingClientRect().top : innerHeight; // fixed: no offsetParent
+  return LAY === 'p' && html.classList.contains('docked') && d.getClientRects().length
+    ? d.getBoundingClientRect().top
+    : innerHeight; // fixed: no offsetParent
 }
 // Scrolls the page by whole pixels, always enough (a fraction would be cut off).
 function scrollPage(by) {
@@ -273,7 +285,7 @@ function aim(f) {
 function reaim() {
   if (!goal || !compact() || busy() || document.querySelector('.sums [aria-expanded=true]')) return;
   goal();
-  if (!rt.playing && !rt.picking) goal = null;
+  if (!rt.playing && !rt.picking && !rt.P) goal = null;
 }
 if (typeof ResizeObserver === 'function')
   new ResizeObserver(() => {
@@ -330,6 +342,10 @@ function settle() {
   if (sizeNeck(true)) keepPan();
   if (!paged) fitLand();
   reaim();
+}
+// The chords above the neck changed height (the fonts, the layout of Practice): in short landscape the neck fits again.
+export function refit() {
+  if (view !== null && side() && sizeNeck(true)) keepPan();
 }
 function keepPan() {
   const g = G(),
@@ -406,6 +422,20 @@ export function followStart() {
   lastF = null;
   if (compact()) aim(showPlayed);
   followUi();
+}
+
+// Progression, Practice: Play brings the chords and the neck into view together, else the neck.
+const showProg = () => {
+  if (!rt.P) return;
+  const d = dockTop(),
+    n = $('neck').getBoundingClientRect(),
+    s = (side() ? $('hd') : $('stripwrap')).getBoundingClientRect().top,
+    top = n.bottom - s <= d ? s : n.top;
+  if (n.bottom > d) scrollPage(Math.min(n.bottom - d, Math.max(0, top)));
+  else if (top < 0) scrollPage(top);
+};
+export function progStart() {
+  if (compact() && html.classList.contains('pprac')) aim(showProg);
 }
 
 // The toolbar buttons that only make sense when the neck does not fit: Follow and Back to start (a route wider than
