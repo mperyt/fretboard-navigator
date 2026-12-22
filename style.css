@@ -2246,43 +2246,35 @@ html.cmp .legend .pickmsg {
   background: var(--sel);
   color: var(--onsel);
 }
-/* Fretboard and Sound: labelled sheets */
+/* Fretboard and Sound: popups at their buttons, which name them (placed by anchored() in js/ui-kit.js) */
 .pgph .tb-sheet {
   display: none;
 }
 .pgph .tb-sheet.open {
   position: fixed;
-  left: max(8px, env(safe-area-inset-left));
-  right: 8px;
-  bottom: calc(8px + env(safe-area-inset-bottom));
   z-index: 40;
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  padding: 6px 10px 12px;
-  border: 1px solid var(--line);
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
   border-radius: 12px;
   background: var(--bg);
   color: var(--ink);
   box-shadow:
-    0 0 0 100vmax rgb(0 0 0 / 0.4),
-    0 10px 30px rgb(0 0 0 / 0.3);
+    0 0 0 1px var(--line),
+    0 10px 30px rgb(0 0 0 / 0.35);
 }
-.tb-sheet .pk-head {
-  flex: 1 0 100%;
-  padding-left: 4px;
-}
-.pgph .tb-sheet .tb-btn.tb-tog,
-.pgph #pguide {
+.pgph .tb-sheet .tb-btn.tb-tog {
   width: auto;
   gap: 6px;
   padding: 0 12px;
+  border: 1px solid var(--line);
   font-size: 15px;
   white-space: nowrap;
-}
-.pgph .tb-sheet .tb-btn.tb-tog {
-  border: 1px solid var(--line);
 }
 .pgph .tb-sheet .tb-t {
   display: inline;
@@ -2291,11 +2283,26 @@ html.cmp .legend .pickmsg {
 .pgph .tb-sheet #pset {
   margin: 0;
 }
-/* short landscape: over the controls' column, never over the neck */
+/* short landscape: over the controls' column, not over the neck */
 .cmp-l.pgph .tb-sheet.open {
-  right: auto;
-  width: 250px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+  left: max(4px, env(safe-area-inset-left)) !important;
+  max-width: 256px;
+  /* three rows fit above the button in the lowest window (281 px) */
+  gap: 1px 4px;
+  padding: 2px 4px;
+}
+.cmp-l.pgph .tb-sheet .tb-tog > .ic {
+  display: none;
+}
+.cmp-l.pgph .tb-sheet .tb-btn.tb-tog,
+.cmp-l.pgph .tb-sheet .mk-mbtn {
+  font-size: 13px;
+}
+.cmp-l.pgph .tb-sheet .tb-btn.tb-tog {
+  padding: 0 8px;
+}
+.cmp-l.pgph .tb-sheet .mk-mbtn {
+  padding: 0 0 0 8px;
 }
 .pgph .tb-dock .tb-v {
   min-width: 0;
@@ -2662,7 +2669,6 @@ html.cmp .legend .pickmsg {
   padding: 0;
 }
 .pside .tb-tempo > .ic,
-.pside #pguide > .sl,
 .pside #pfretbtn > .ic,
 .pside .tb-t {
   display: none;
@@ -2948,10 +2954,6 @@ html.cmp .legend .pickmsg {
   font-size: 15px;
 }
 /* two boxes: the tools still fit on one row, so Play stays in the shortest window */
-.pside #pguide {
-  width: 44px;
-  padding: 0;
-}
 .pside .tb-cg.two .cgbox {
   gap: 2px;
   padding-left: 3px;
@@ -2965,8 +2967,7 @@ html.pside .tb-cg.two .cgbox .cgx {
 }
 /* narrow phones: the words alone, so the tools stay on one row */
 @media (max-width: 379px) {
-  .cmp-p.pgph #pfretbtn > .ic,
-  .cmp-p.pgph #pguide > .ic {
+  .cmp-p.pgph #pfretbtn > .ic {
     display: none;
   }
 }

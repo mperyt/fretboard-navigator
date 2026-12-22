@@ -5039,9 +5039,9 @@ test('phone, Progression: chords, six strings, the whole box and Play on the fir
       const ctx = await phoneChart(x, landscape(w, h)),
         { page, errors } = await openPage(ctx),
         at = `${w}×${h} ${JSON.stringify(x)}`;
-      const ids = ['ppscroll', 'pchart', 'pmprac', 'pmedit', 'pfretbtn', 'pguide', 'play', 'loop', 'pbpm', 'psoundbtn'];
-      // Fretboard and Guide tones may be a scroll away on the shortest portrait phone with long texts
-      const must = h === 667 && x.lang ? ids.filter(i => !['pfretbtn', 'pguide'].includes(i)) : ids;
+      const ids = ['ppscroll', 'pchart', 'pmprac', 'pmedit', 'pfretbtn', 'play', 'loop', 'pbpm', 'psoundbtn'];
+      // Fretboard may be a scroll away on the shortest portrait phone with long texts
+      const must = h === 667 && x.lang ? ids.filter(i => i !== 'pfretbtn') : ids;
       const seen = await visible(page, ids);
       assert.deepEqual(
         must.filter(i => !seen.includes(i)),
@@ -5934,7 +5934,58 @@ test('phone, the row under the strip: one line, nothing cut or moved, stopped, c
     }
 });
 
-test('phone, Progression: Fretboard and Sound sheets, keys, and a pan kept through chords, panels and rotation', async () => {
+test('phone, Progression: the Fretboard and Sound popups open at their buttons, whole, the page still', async () => {
+  for (const [w, h] of [
+    [320, 568],
+    [390, 664],
+    [390, 844],
+    [844, 281],
+    [667, 375],
+  ])
+    for (const lang of ['en', 'fr']) {
+      const ctx = await phoneChart({ lang, pvoice: 'triad' }, landscape(w, h)),
+        { page, errors } = await openPage(ctx);
+      for (const [btn, panel, first] of [
+        ['#pfretbtn', '#pfret', '#ptones'],
+        ['#psoundbtn', '#psound', '#pclick'],
+      ]) {
+        const at = `${w}×${h} ${lang} ${panel}`;
+        if (w < 600) await page.$eval(btn, e => e.scrollIntoView({ block: 'center' }));
+        const y = await page.evaluate(() => scrollY);
+        await page.tap(btn);
+        assert.ok(await page.isVisible(first), at);
+        const m = await page.evaluate(
+          ([btn, panel]) => {
+            const b = document.querySelector(btn).getBoundingClientRect(),
+              p = document.querySelector(panel).getBoundingClientRect(),
+              n = document.querySelector('.neckwrap').getBoundingClientRect();
+            return {
+              gap: Math.min(Math.abs(p.top - b.bottom), Math.abs(b.top - p.bottom)),
+              side: p.left <= b.right && p.right >= b.left,
+              fits: p.left >= 0 && p.right <= innerWidth && p.top >= 0 && p.bottom <= innerHeight,
+              out: [...document.querySelectorAll(panel + ' button')]
+                .filter(e => e.getClientRects().length)
+                .map(e => [e.id || e.textContent, e.getBoundingClientRect()])
+                .filter(
+                  ([, r]) => r.left < p.left || r.right > p.right || r.top < p.top - 0.5 || r.bottom > p.bottom + 0.5,
+                )
+                .map(([id, r]) => `${id} ${r.top} to ${r.bottom} in ${p.top} to ${p.bottom}`),
+              neck: innerWidth < 600 || p.right <= n.left + 1,
+            };
+          },
+          [btn, panel],
+        );
+        assert.ok(m.gap <= 8 && m.side && m.fits && !m.out.length && m.neck, `${at}: ${JSON.stringify(m)}`);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.evaluate(() => scrollY), y, `${at}: the page stays`);
+        assert.equal(await page.isVisible(first), false, at);
+      }
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+});
+
+test('phone, Progression: Fretboard and Sound popups, keys, and a pan kept through chords, panels and rotation', async () => {
   const ctx = await phoneChart({ pbpm: 200 });
   const { page, errors } = await openPage(ctx);
   assert.equal(await page.isVisible('#ptones'), false);
@@ -5953,10 +6004,14 @@ test('phone, Progression: Fretboard and Sound sheets, keys, and a pan kept throu
   await page.tap('#pclick');
   assert.equal((await saved(page)).pclick, true);
   assert.equal(await playing(page), true);
-  await page.tap('#psound .pk-x');
+  await page.tap('#psoundbtn');
+  assert.equal(await page.isVisible('#pclick'), false, 'its button closes it');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'psoundbtn');
+  assert.equal(await page.isVisible('#pguide'), false, 'Guide tones is in the Fretboard popup');
+  await page.tap('#pfretbtn');
   await page.tap('#pguide');
   assert.equal((await saved(page)).pguide, true);
+  await page.tap('#pfretbtn');
   // panned away, the neck stays there while the chords change, with panels and turned
   await panNeck(page, -300);
   const f = await midFret(page);

@@ -167,10 +167,10 @@ function makeMenu(host) {
 const SHEET = '(max-width: 600px)';
 let openPop = null;
 // btn: the panel is anchored to it (opts.anchor), on a phone too, where the other panels are sheets at the bottom.
-function place(panel, btn) {
+function place(panel, btn, whole) {
   panel.style.left = '';
   if (btn) {
-    anchored(panel, btn);
+    anchored(panel, btn, whole);
     if (panel.classList.contains('at')) return;
   }
   if (matchMedia(SHEET).matches) return;
@@ -181,7 +181,7 @@ function place(panel, btn) {
 // window in view, scrolling inside when it is higher than the room. Placed again when the page scrolls or its size
 // changes, so it stays with its button.
 const phone = () => document.documentElement.classList.contains('cmp') || matchMedia(SHEET).matches;
-function anchored(panel, btn) {
+function anchored(panel, btn, whole) {
   const on = phone();
   panel.classList.toggle('at', on);
   for (const p of ['top', 'left', 'maxHeight', 'minWidth']) panel.style[p] = '';
@@ -198,8 +198,8 @@ function anchored(panel, btn) {
   const h = panel.offsetHeight,
     up = h > under && under < 180 && over > under,
     room = Math.max(96, up ? over : under),
-    ph = Math.min(h, room);
-  panel.style.maxHeight = room + 'px';
+    ph = whole ? h : Math.min(h, room); // whole: a few buttons, never scrolled inside; over its button if it must
+  if (!whole) panel.style.maxHeight = room + 'px';
   panel.style.left = Math.max(x0 + 8, Math.min(r.left, x0 + vw - panel.offsetWidth - 8)) + 'px';
   panel.style.top = Math.max(y0 + 8, Math.min(up ? r.top - 4 - ph : r.bottom + 4, y0 + vh - ph - 8)) + 'px';
 }
@@ -226,11 +226,13 @@ export function popover(btn, panel, wrap, opts = {}) {
   };
   // opts.anchor: the panel is anchored to the button on a phone too (true, or a function that says when)
   const at = () => (typeof opts.anchor === 'function' ? opts.anchor() : !!opts.anchor);
-  const again = () => isOpen() && at() && place(panel, btn);
+  const again = () => isOpen() && at() && place(panel, btn, !!opts.cls);
   if (opts.anchor) {
     addEventListener('scroll', again, { passive: true });
     addEventListener('resize', again);
     if (window.visualViewport) for (const ev of ['scroll', 'resize']) visualViewport.addEventListener(ev, again);
+    // a choice in it may add or remove a control
+    if (opts.cls && typeof ResizeObserver === 'function') new ResizeObserver(again).observe(panel);
   }
   const open = () => {
     if (openPop && openPop.panel !== panel) openPop.close(false);
@@ -239,7 +241,7 @@ export function popover(btn, panel, wrap, opts = {}) {
     btn.setAttribute('aria-expanded', 'true');
     openPop = { panel, close };
     panel.classList.remove('at');
-    place(panel, at() ? btn : null);
+    place(panel, at() ? btn : null, !!opts.cls);
     const f = opts.focus ? opts.focus() : panel.querySelector('button');
     if (f) {
       f.focus({ preventScroll: true });

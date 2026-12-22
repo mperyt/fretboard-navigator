@@ -2,7 +2,7 @@
 // One row under the header, the same in Practice and Edit: the chart's name (its presets) and the Practice / Edit switch.
 // Practice keeps the strip of js/prog-practice.js, with smaller chords; under it the number of bars, a button that opens
 // the bar overview (in place of the strip up to four bars, else a sheet), the position and the beats of the bar. Two
-// sheets hold the less used controls, Fretboard and Sound. It is the desktop's chart, selection, player and editor: no
+// popups hold the less used controls, Fretboard and Sound. It is the desktop's chart, selection, player and editor: no
 // second copy of any control. The same elements are placed elsewhere in the page (park), and go back when the layout
 // changes.
 // Classes on <html>: pgph (Progression on a phone), pprac (its Practice), pside (short landscape: the setup and the
@@ -62,8 +62,6 @@ export function arrange() {
   park($('pppick'), el => el.nextElementSibling === $('pmsw'), ph && (el => $('pmsw').before(el)));
   parkAfter('pppos', ph ? $('pchart') : null);
   parkAfter('ppfollow', ph ? $('pppos') : null);
-  // Guide tones stays in sight on a phone, beside the Fretboard sheet its neighbours go into
-  parkAfter('pguide', ph ? $('pfret') : null);
   if (html.className === was) return;
   fitHeader(true);
   // a window made narrow or wide, without a ui(): the texts that differ
@@ -83,9 +81,15 @@ if (typeof ResizeObserver === 'function') {
   for (const id of ['stripwrap', 'tbar', 'hd']) ro.observe($(id), { box: 'border-box' });
 }
 
-// ---------- The Fretboard and Sound sheets ----------
+// ---------- The Fretboard and Sound popups ----------
+// Each opens at its button (Maciej, 23 Dec 2026), as the menus do.
 const sheet = (btn, panel) =>
-  popover($(btn), $(panel), { contains: n => $(btn).contains(n) || $(panel).contains(n) }, { cls: 'open' });
+  popover(
+    $(btn),
+    $(panel),
+    { contains: n => $(btn).contains(n) || $(panel).contains(n) },
+    { cls: 'open', anchor: true },
+  );
 const sheets = { pfret: sheet('pfretbtn', 'pfret'), psound: sheet('psoundbtn', 'psound') };
 
 // ---------- The beats of the bar, and where playback is ----------
