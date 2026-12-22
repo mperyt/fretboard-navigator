@@ -3891,3 +3891,257 @@ test('Practice and Edit at 390 px: the switch keeps its labels and place, nothin
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// ---------- Bend targets ----------
+const bendState = extra => ({
+  view: 'prog',
+  t: 9,
+  sc: 'min',
+  bpb: 4,
+  pbpm: 72,
+  ploop: true,
+  pcount: false,
+  chips: M.chartChips('E7 | Am7', 4, 9, 'min'),
+  psel: null,
+  pbox: true,
+  cg: 2,
+  bends: true,
+  ...extra,
+});
+const cue = (page, k) =>
+  page.evaluate(k => document.querySelector(`#bends .bend[data-k="${k}"]`)?.dataset.d ?? null, k);
+// The line under the neck as text, without the badges drawn in it (hidden from screen readers).
+const bendText = page =>
+  page.evaluate(() => {
+    const e = document.getElementById('bendtext').cloneNode(true);
+    e.querySelectorAll('svg').forEach(s => s.remove());
+    return e.textContent.trim();
+  });
+
+test('Bend targets: the same G on the B string, ½ over E7 and 1 over Am7, explained in English and solfège', async () => {
+  const ctx = await seeded(bendState({ bends: false }), { viewport: { width: 1280, height: 800 } });
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await page.locator('#bends').count(), 0, 'off by default');
+  assert.ok(await page.isHidden('#bendinfo'));
+  assert.equal(await page.evaluate(() => document.getElementById('legend').textContent.includes('Half step')), false);
+  await page.click('#pbend');
+  assert.equal(await page.getAttribute('#pbend', 'aria-pressed'), 'true');
+  assert.equal(await cue(page, '1-8'), '1');
+  assert.match(await page.innerText('#legend'), /Half step \(\+1\)[\s\S]*Whole step \(\+2\)/);
+  assert.match(await bendText(page), /^E7: point at/);
+  await page.hover('#neck g[data-s="1"][data-f="8"]');
+  assert.equal(await bendText(page), 'String 2, fret 8: G → G♯ · ½ step up · major third of E7 (same pitch as fret 9)');
+  assert.equal(await page.locator('#bends .bend.on').count(), 1);
+  // the next chord: the text of the old one goes
+  await page.click('#pprow .pc[data-k="1"]');
+  assert.equal(await cue(page, '1-8'), '2');
+  assert.match(await bendText(page), /^Am7: point at/);
+  await page.click('#neck g[data-s="1"][data-f="8"]');
+  assert.match(await bendText(page), /G → A · whole step up · root of Am7 \(same pitch as fret 10\)$/);
+  // no reference fret past the end of the neck
+  await page.click('#boxsw');
+  await page.click('#neck g[data-s="0"][data-f="22"]');
+  assert.match(await bendText(page), /D → E · whole step up · fifth of Am7$/);
+  await page.click('#boxsw');
+  await pickLang(page, 'fr');
+  await pickNN(page, 'solf');
+  await page.click('#pprow .pc[data-k="0"]');
+  await page.hover('#neck g[data-s="1"][data-f="8"]');
+  assert.match(await bendText(page), /Sol → Sol♯ · \+½ ton · tierce majeure de Mi7 \(même hauteur que la case 9\)$/);
+  assert.match(await page.innerText('#legend'), /Demi-ton \(\+1\)[\s\S]*Un ton \(\+2\)/);
+  await page.reload();
+  assert.equal(await cue(page, '1-8'), '1', 'the setting is kept');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Bend targets: labels, guide tones, next chord and the reference change nothing; Chord tones only hides and says so', async () => {
+  const ctx = await seeded(bendState({ lab: 'd' }), { viewport: { width: 1440, height: 900 } });
+  const { page, errors } = await openPage(ctx);
+  const all = () => page.$$eval('#bends .bend', b => b.map(x => x.dataset.k + ':' + x.dataset.d).join(' '));
+  const was = await all();
+  assert.ok(was.includes('1-8:1'));
+  await page.click('#pguide');
+  assert.equal(await all(), was);
+  await page.click('#pnext');
+  assert.equal(await all(), was);
+  await choose(page, 'refsel', 'chord');
+  assert.equal(await all(), was);
+  for (const v of ['b', 'n']) {
+    await choose(page, 'labsel', v);
+    assert.equal(await all(), was);
+  }
+  // dots stay as they are with the cues off
+  const dots = () => page.$$eval('#neck circle', c => c.map(x => x.outerHTML).join(''));
+  const on = await dots();
+  await page.click('#pbend');
+  assert.equal(await dots(), on);
+  await page.click('#pbend');
+  await page.click('#ptones');
+  assert.equal(await cue(page, '1-8'), null, 'a hidden G is not brought back');
+  await page.click('#pprow .pc[data-k="1"]');
+  assert.equal(await cue(page, '1-8'), '2', 'G is a tone of Am7');
+  // a chord none of whose own notes reach another by a bend: the line says the filter hides the cues
+  await page.click('#pmedit');
+  await fillChart(page, 'E | Am7');
+  assert.equal(await page.locator('#bends .bend').count(), 0);
+  assert.match(await bendText(page), /Turn off Chord tones only/);
+  await page.click('#ptones');
+  assert.ok((await page.locator('#bends .bend').count()) > 0);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+for (const ploop of [true, false])
+  test(`Bend targets follow the chord heard, never the next one (bars 14 and 15, loop ${ploop ? 'on' : 'off'})`, async () => {
+    // Esus4 (event 12), E7 (13), Am7 (14): the cue on G changes with the chord, not on the beat before
+    const ctx = await seeded(
+      acceptState({ pbox: false, bends: true, pnext: false, pbpm: 200, pcount: true, pback: false, ploop }),
+      { viewport: { width: 1440, height: 900 } },
+    );
+    const { page, errors } = await openPage(ctx);
+    const N = await page.$$eval('#pprow .pc', c => c.map(x => x.textContent));
+    const k = N.findIndex(x => x.includes('sus4'));
+    assert.ok(k > 0 && N[k + 1].includes('E7'));
+    await page.click(`#pprow .pc[data-k="${k}"]`);
+    assert.equal(await cue(page, '1-8'), '2');
+    await page.evaluate(() => {
+      window.__seen = [];
+      const f = () => {
+        const on = document.querySelector('#pprow .pc.on'),
+          s = [
+            document.getElementById('pppos').textContent.startsWith('Count-in') ? 'in' : on ? on.dataset.k : '-',
+            document.querySelector('#bends .bend[data-k="1-8"]')?.dataset.d ?? '',
+          ].join(':');
+        if (__seen[__seen.length - 1] !== s) __seen.push(s);
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+    await page.click('#play');
+    await page.waitForFunction(k => window.__seen.some(x => x.startsWith(k + 2 + ':')), k, { timeout: 15000 });
+    // switching the cues while it plays: the clicks stay evenly spaced
+    await page.click('#pbend');
+    await page.click('#pbend');
+    await page.waitForTimeout(700);
+    const seen = await page.evaluate(() => window.__seen),
+      of = i => [...new Set(seen.filter(x => x.startsWith(i + ':')).map(x => x.split(':')[1]))];
+    assert.deepEqual(of('in'), ['2'], 'the count-in previews the first chord');
+    assert.deepEqual(of(k), ['2'], 'Esus4, also on its last beat with E7 ringed');
+    assert.deepEqual(of(k + 1), ['1']);
+    assert.ok(of(k + 2).includes('2'));
+    const t = await clicks(page);
+    assert.ok(t.length > 8);
+    for (let i = 1; i < t.length; i++) assert.ok(Math.abs(t[i] - t[i - 1] - 0.3) < 0.001, `click ${i}: ${t}`);
+    assert.equal(await playing(page), true);
+    await page.click('#play');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
+test('Bend targets in Neck map: the selected chord, a prompt without one; the toggle leaves playback alone', async () => {
+  const ctx = await seeded(
+    { view: 'map', t: 9, sc: 'maj', chord: -1, mbox: true, cg: 2, loop: true },
+    { viewport: { width: 1440, height: 900 } },
+  );
+  const { page, errors } = await openPage(ctx);
+  assert.ok(await page.isHidden('#pbend'));
+  await page.click('#play');
+  await page.click('#mbend');
+  assert.equal(await playing(page), true);
+  assert.equal(await page.locator('#bends .bend').count(), 0);
+  assert.equal(await bendText(page), 'Select a chord to see bend targets.');
+  await page.click('#play');
+  await page.click('#boxsw');
+  await page.click('#chords button[data-v="4"]');
+  assert.equal(await cue(page, '0-5'), '2');
+  await page.click('#neck g[data-s="0"][data-f="5"]');
+  assert.match(await bendText(page), /A → B · whole step up · fifth of E /);
+  await page.click('#chords button[data-v="-1"]');
+  assert.equal(await cue(page, '0-5'), null);
+  // One string and Diagonal run have no cues and no control for them
+  for (const v of ['one', 'run']) {
+    await goView(page, v);
+    assert.equal(await page.locator('#bends').count(), 0);
+    assert.ok((await page.isHidden('#bendinfo')) && (await page.isHidden('#mbend')) && (await page.isHidden('#pbend')));
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Bend targets with the keyboard: the line takes the focus and the arrows step through the cues', async () => {
+  const ctx = await seeded(bendState(), { viewport: { width: 1280, height: 800 } });
+  const { page, errors } = await openPage(ctx);
+  await page.focus('#bendinfo');
+  await page.keyboard.press('ArrowRight');
+  const first = await bendText(page);
+  assert.match(first, /^String 1, fret 5: A → B/);
+  assert.equal(await page.getAttribute('#bendtext', 'aria-live'), 'polite');
+  await page.keyboard.press('ArrowRight');
+  assert.notEqual(await bendText(page), first);
+  await page.keyboard.press('Home');
+  assert.equal(await bendText(page), first);
+  assert.equal(await page.innerText('#cgfrets'), 'Frets 5 to 8', 'the box does not move');
+  await page.click('#pprow .pc[data-k="1"]');
+  assert.equal(await page.getAttribute('#bendtext', 'aria-live'), 'off', 'a new chord is not announced');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Bend targets on a touch screen: a tap sounds the note once and explains it; the page does not jump', async () => {
+  const ctx = await seeded(bendState({ pguide: true }), {
+    viewport: { width: 390, height: 650 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const { page, errors } = await openPage(ctx);
+  const box = () => page.$eval('#bendinfo', e => e.getBoundingClientRect().height);
+  const h = await box();
+  await page.locator('#neck g[data-s="1"][data-f="8"]').tap();
+  assert.match(await bendText(page), /major third of E7/);
+  await page.waitForTimeout(500);
+  assert.equal((await page.evaluate(() => window.__notes)).length, 1);
+  assert.equal(await box(), h, 'the line keeps its height');
+  await page.locator('#pprow .pc[data-k="1"]').tap();
+  assert.equal(await box(), h);
+  assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Bend targets: the cues fit in the neck and clear of the boxes’ ears; no extra toolbar row at 1280 px', async () => {
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 800],
+    [844, 281],
+    [343, 550],
+  ]) {
+    const ctx = await seeded(bendState({ cgd: 1 }), { viewport: { width, height } });
+    const { page, errors } = await openPage(ctx);
+    const bad = await page.evaluate(() => {
+      const hit = (a, b) =>
+          a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1,
+        R = s => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect()),
+        cues = R('#bends .bend'),
+        ears = R('.bxear b'),
+        texts = R('#neck g[data-s] text');
+      return cues.flatMap((c, i) => [
+        // on a phone the ear keeps its size while the neck shrinks: it may cover 2 px of the badge's edge
+        ...(ears.some(e => hit({ left: c.left, right: c.right, top: c.top + 2, bottom: c.bottom }, e))
+          ? ['ear ' + i]
+          : []),
+        ...(cues.some((d, j) => j > i && hit(c, d)) ? ['cue ' + i] : []),
+        ...(texts.some(t => hit(c, { left: t.left, right: t.right, top: t.top + 4, bottom: t.bottom - 4 }))
+          ? ['label ' + i]
+          : []),
+      ]);
+    });
+    assert.deepEqual(bad, [], `${width} px`);
+    if (width === 1280) {
+      await page.click('#boxsw');
+      assert.ok((await page.$eval('#tbar', e => e.offsetHeight)) <= 60, 'one row with the box off');
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});

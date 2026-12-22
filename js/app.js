@@ -1,6 +1,6 @@
 // Neckster: the page. The entry point: it loads every part of the page, and holds set(), ui() and draw().
 // The parts: state.js (settings), i18n.js (texts, languages), header.js (what I study), toolbar.js and
-// box.js (the toolbar above the neck), keys.js (keyboard shortcuts), neck.js (the neck and its legend),
+// box.js (the toolbar above the neck), bends.js (Bend targets), keys.js (keyboard shortcuts), neck.js (the neck and its legend),
 // view-scale.js (Neck map and One string), view-run.js (Diagonal run), view-prog.js and prog-play.js
 // (Progression). They use the music model (music.js), the texts (strings.js) and sound (audio.js).
 import {
@@ -31,6 +31,7 @@ import {
   guideMoves,
   progVoicings,
   arpNotes,
+  bendTargets,
 } from './music.js';
 import { setOnBlocked } from './audio.js';
 import { icon } from './icons.js';
@@ -40,6 +41,7 @@ import { applyStatic } from './i18n.js';
 import { headerUi, headerTips, scaleInfo, refUi } from './header.js';
 import { drawNeck, legend } from './neck.js';
 import { boxUi, earsUi, cancelDrag } from './box.js';
+import { bendUi, bendInfo } from './bends.js';
 import { toolbar, syncPlay } from './toolbar.js';
 import { initKeys } from './keys.js';
 import { stop, scaleUi } from './view-scale.js';
@@ -72,6 +74,7 @@ globalThis.__fn = {
   chipEvents,
   chartChips,
   arpNotes,
+  bendTargets,
 }; // for the browser tests
 // Change settings: saves them, stops playback, ends pick mode and draws the page again.
 export function set(p) {
@@ -110,6 +113,7 @@ export function draw() {
   drawNeck(rt.pairp ? { ...st, ...rt.pairp } : st); // while an ear is dragged: the boxes it would give
   earsUi();
   refUi(); // the reference of the intervals follows the current chord
+  bendInfo(); // so does the explanation of the bends
 }
 // Builds the controls for the current state, then draws the neck.
 export function ui() {
@@ -128,6 +132,7 @@ export function ui() {
   headerTips(m);
   legend(m, seven);
   scaleInfo(m, seven);
+  bendUi();
   draw();
 }
 tooltips();

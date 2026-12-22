@@ -496,6 +496,17 @@ input[type='range'] {
 .tb-tempo input[type='range'] {
   width: 140px;
 }
+/* on small laptops the slider gives the toolbar the room to stay on one line in Progression */
+@media (max-width: 1400px) {
+  .tb-tempo input[type='range'] {
+    width: 96px;
+  }
+}
+@media (max-width: 1240px) {
+  .tb-tempo input[type='range'] {
+    width: 80px;
+  }
+}
 .tb-v {
   min-width: 56px;
   font-variant-numeric: tabular-nums;
@@ -1064,6 +1075,44 @@ kbd {
 }
 .neck text {
   font-family: Barlow, system-ui, sans-serif;
+}
+/* Bend targets: the cue explained in the line under the neck is outlined in white; the line keeps its height */
+.bend.on rect {
+  stroke: #ffffff;
+  stroke-width: 2.4;
+}
+.bendinfo {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 8px max(4vw, 16px) 0;
+  font-size: 16px;
+  border-radius: 6px;
+}
+.bendinfo[hidden] {
+  display: none;
+}
+.bendinfo:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.bendopt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 24px;
+}
+.bendopt svg {
+  flex: none;
+}
+.bendref {
+  color: var(--mute);
+}
+@media (max-width: 700px) {
+  .bendinfo {
+    min-height: 84px;
+    font-size: 15px;
+  }
 }
 /* the box's handles: a thin line under the fret numbers, from edge to edge of the box, with a handle at each end
    (44 px to grab, a small pill to see), in the box's colour; − and + open beside a handle */
@@ -1769,6 +1818,19 @@ kbd {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
   gap: 28px 48px;
   border-top: 1px solid var(--line);
+}
+.chordhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 20px;
+  margin-bottom: 12px;
+}
+#mbend[hidden] {
+  display: none;
+}
+.chordhead h2 {
+  margin-bottom: 0;
 }
 h2 {
   font-size: 26px;

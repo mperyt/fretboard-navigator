@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 22 December 2026
+
+- #37 Bend targets (Progression and Neck map, off by default): a ½ or 1 beside a note says how far to bend it to land on a note of the current chord, with the reason under the neck.
+
 ## 21 December 2026
 
 - #35 Progression opens in Practice: the chart in one row (name, where Play starts or the bar and beat, the chords in a strip that follows playback); a Practice / Edit switch at the upper left opens the full editor without stopping the music.

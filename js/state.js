@@ -37,6 +37,7 @@ export const DEF = {
   pset: 0, // triad strings: 0 = strings 1-3, 1 = 2-4, 2 = 3-5, 3 = 4-6
   pguide: false, // guide tones (3rd and 7th) and how they move to the next chord
   pnext: true, // the next chord's tones during the whole chord (false: on its last beat only)
+  bends: false, // Bend targets (Progression and Neck map): how far to bend a note to land on the current chord
   pbox: false, // box overlay on in Progression
   ploop: true,
   pcount: true,
@@ -112,5 +113,6 @@ export const rt = {
   picking: false,
   leg: null, // Both directions, while playing: the way being played ('up' or 'down'), the other is dimmed
   runnote: '', // Diagonal run: why the last choice was refused (until the next change)
+  bends: null, // Bend targets as last drawn: {c: the chord, list: the cues, filter: Chord tones only hides them all}
   pairp: null, // a box's ear being dragged: the boxes shown {cg, cgd}, not saved yet
 };

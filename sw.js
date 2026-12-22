@@ -23,6 +23,7 @@ const CORE = [
   './js/view-prog.js',
   './js/prog-play.js',
   './js/prog-practice.js',
+  './js/bends.js',
   './js/icons.js',
   './js/ui-kit.js',
   './js/musicxml.js',

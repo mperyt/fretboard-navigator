@@ -988,6 +988,36 @@ export function guideTones(c) {
   });
   return out;
 }
+// ---------- Bend targets ----------
+// Bends that land on a tone of chord c from string s, fret f: [{d, pitch, pc, name, fn}], d semitones up (1: a half
+// step, 2: a whole step), pitch the MIDI note reached at the same fret, pc its pitch class, name its spelling in the
+// chord (raw, shown with pretty), fn its place in the chord ('1', 'b3', '3', … '9'). Only the chord decides: not the
+// key, the box or the frets that exist. A slash chord's bass outside the chord is no target.
+export const BEND_STEPS = [1, 2];
+export function bendsAt(s, f, c) {
+  const own = c.pcs.slice(0, c.tones ?? c.pcs.length),
+    ninth = (QM[c.q] || []).includes(14);
+  return BEND_STEPS.map(d => ({ d, pitch: OPEN[s] + f + d }))
+    .map(b => ({ ...b, pc: b.pitch % 12 }))
+    .filter(b => own.includes(b.pc))
+    .map(b => ({ ...b, name: c.raw[b.pc], fn: c.iv[b.pc] === '2' && ninth ? '9' : c.iv[b.pc] }));
+}
+// The strings bends are suggested on (indexes: high e, B, G). The pitch rule above does not depend on it.
+export const BEND_STRINGS = [0, 1, 2];
+// The cues to draw for chord c: [{s, f, to: bendsAt}], from the fretted scale notes of BEND_STRINGS that are inside
+// box (from boxSel or dualSel; null: the whole neck) and among shown ([[string, fret], ...]; null: all of them).
+export function bendTargets(st, m, c, box, shown) {
+  const key = n => n[0] + '-' + n[1],
+    only = [box && box.notes, shown].filter(Boolean).map(l => new Set(l.map(key))),
+    out = [];
+  for (const s of BEND_STRINGS)
+    for (let f = 1; f <= FMAX; f++) {
+      if (!visible(st, m, s, f) || only.some(o => !o.has(key([s, f])))) continue;
+      const to = bendsAt(s, f, c);
+      if (to.length) out.push({ s, f, to });
+    }
+  return out;
+}
 // ---- Chord voicings (Progression) ----
 // CAGED chord shapes as open chords, written from string 6 to string 1 ('x' = not played), with the pitch class of
 // their root. A shape moves up the neck by the distance from that root. Major and minor chords have all five

@@ -1281,3 +1281,72 @@ test('timeline: one event, mixed and fractional beats, a short last bar, 32 bars
   assert.equal(F.timeline({ err: 'e_empty' }, 4), null);
   assert.equal(F.timeline(F.chipEvents([], 0, 'maj', 4), 4), null);
 });
+
+// ---------- Bend targets ----------
+const cueAt = (o, sym, s, f, shown = null, boxed = false) => {
+  const S = { t: 9, sc: 'min', view: 'prog', cg: 2, cgd: 0, ...o },
+    m = F.model(S),
+    hit = F.bendTargets(S, m, F.parseChord(sym), boxed ? F.boxSel(S, m) : null, shown).find(
+      b => b.s === s && b.f === f,
+    );
+  return hit ? hit.to.map(b => `${b.d} ${b.name} ${b.fn}`).join(', ') : '';
+};
+
+test('bend targets: the distances, notes and chord functions of the brief', () => {
+  // A natural minor's E shape is frets 5 to 8
+  const w = F.cagedWindows(9, 'min')[2];
+  assert.deepEqual([w.shape, w.lo, w.hi], ['E', 5, 8]);
+  // B string 8 (G): the target G♯ is outside the scale, and frets 9 and 10 are outside the box
+  assert.equal(cueAt({}, 'E7', 1, 8, null, true), '1 G# 3');
+  assert.equal(cueAt({}, 'Am7', 1, 8, null, true), '2 A 1');
+  assert.equal(cueAt({}, 'Am7', 2, 7), '2 E 5');
+  assert.equal(cueAt({}, 'Am7', 0, 7), '1 C b3', 'B up to C crosses the octave of pitch classes');
+  assert.equal(cueAt({}, 'Am7', 0, 8), '');
+  assert.equal(cueAt({}, 'Amaj7', 1, 8), '1 G# 7, 2 A 1');
+  assert.equal(cueAt({}, 'Esus4', 1, 8), '2 A 4', 'a sus chord has no implied third');
+  assert.equal(cueAt({ sc: 'mpent' }, 'E7', 1, 8), '1 G# 3');
+  const S = { t: 9, sc: 'maj', view: 'map' },
+    m = F.model(S);
+  assert.deepEqual(
+    plain(F.bendTargets(S, m, m.chords[4], null, null).find(b => b.s === 0 && b.f === 5).to),
+    [{ d: 2, pitch: 71, pc: 11, name: 'B', fn: '5' }],
+    'A major, the E triad of Chords in the key',
+  );
+});
+
+test('bend targets: only fretted, shown scale notes on strings 1 to 3; the pitch rule has no such limits', () => {
+  const S = { t: 9, sc: 'min', view: 'prog', cg: 2, cgd: 1 },
+    m = F.model(S),
+    c = F.parseChord('E7'),
+    all = F.bendTargets(S, m, c, null, null);
+  assert.ok(all.length > 0);
+  assert.ok(all.every(b => b.s <= 2 && b.f > 0 && F.visible(S, m, b.s, b.f)));
+  assert.equal(cueAt({}, 'E7', 0, 0), '', 'no open string');
+  assert.deepEqual(plain(F.bendsAt(4, 10, c).map(b => b.d)), [1], 'the rule itself works on any string');
+  assert.equal(F.bendsAt(1, 22, F.parseChord('Bm'))[0].pitch, 83, 'past the last fret the pitch still exists');
+  // hidden notes stay hidden; two boxes give a shared position one cue
+  assert.equal(cueAt({}, 'E7', 1, 8, F.tonesIn(c, 0, 22)), '');
+  assert.equal(cueAt({}, 'E7', 1, 13, null, true), '', 'outside the box');
+  const W = F.cagedWindows(9, 'min'),
+    two = F.bendTargets(S, m, c, F.dualSel(S, m, W[2], W[3]), null).map(b => b.s + '-' + b.f);
+  assert.equal(new Set(two).size, two.length);
+  assert.ok(two.includes('1-8') && two.includes('1-10'));
+});
+
+test('bend targets: every bend of every chord quality lands on a chord tone with a name in both languages', () => {
+  for (const q of Object.keys(F.QM))
+    for (const root of ['C', 'F#', 'Bb']) {
+      const c = F.buildChord(root, q, null);
+      for (let s = 0; s < 6; s++)
+        for (let f = 0; f <= 22; f++)
+          for (const b of F.bendsAt(s, f, c)) {
+            assert.equal(b.pitch, OPEN[s] + f + b.d);
+            assert.equal(F.pcOf(b.name), b.pitch % 12);
+            assert.ok(STR.en['fn_' + b.fn] && STR.fr['fn_' + b.fn], `${root}${q}: ${b.fn}`);
+          }
+    }
+  assert.equal(F.bendsAt(0, 0, F.parseChord('E9')).find(b => b.d === 2).fn, '9');
+  assert.equal(F.bendsAt(0, 0, F.parseChord('Esus2')).find(b => b.d === 2).fn, '2');
+  const slash = F.parseChord('Am/F#');
+  assert.ok(!F.bendsAt(0, 0, slash).some(b => b.pc === 6), 'a bass note outside the chord is no target');
+});

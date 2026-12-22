@@ -21,12 +21,14 @@ import {
   progVoicings,
   tonesIn,
   voicingBoxes,
+  bendTargets,
 } from './music.js';
 import { pluck } from './audio.js';
 import { $, esc } from './ui-kit.js';
 import { st as app, rt } from './state.js';
 import { L, strLab } from './i18n.js';
 import { boxOn } from './box.js';
+import { bendsOn, bendPick } from './bends.js';
 import { set, draw } from './app.js';
 export const COL = { root: ['#e5484d', '#ffffff'], core: ['#f5b83d', '#3a2600'], add: ['#4f8ff7', '#ffffff'] };
 export const LUP = '#ff6b4a',
@@ -81,6 +83,24 @@ export function dotMark(x, y, LB, name, iv, c) {
     h += txt(y + 4.5, fs(lab), lab);
   }
   return h;
+}
+// A bend cue (Bend targets): a dark badge with a curved arrow going up and ½ (cyan, a half step) or 1 (orange, a whole
+// step), or both in one split badge. x, y: its top left corner; ds: the distances in semitones, [1], [2] or [1, 2].
+export const BEND = { 1: ['½', '#40d8e8'], 2: ['1', '#ff9852'] };
+export const bendW = ds => 13 + 9 * ds.length;
+export function bendMark(x, y, ds) {
+  const w = bendW(ds),
+    ac = ds.length > 1 ? '#efe6d2' : BEND[ds[0]][1];
+  return (
+    `<rect x="${x}" y="${y}" width="${w}" height="16" rx="4" fill="#120b08" stroke="${ac}" stroke-width="1.3"/>` +
+    `<path d="M${x + 3} ${y + 12.5}Q${x + 8} ${y + 12.5} ${x + 8} ${y + 6.5}" fill="none" stroke="${ac}" stroke-width="1.7" stroke-linecap="round"/><path d="M${x + 5} ${y + 7}L${x + 8} ${y + 2.8}L${x + 11} ${y + 7}Z" fill="${ac}"/>` +
+    ds
+      .map(
+        (d, i) =>
+          `<text x="${x + 16.5 + 8.5 * i}" y="${y + 12.5}" font-size="13" font-weight="700" text-anchor="middle" fill="${BEND[d][1]}">${BEND[d][0]}</text>`,
+      )
+      .join('')
+  );
 }
 // The colour of pitch class pc on the neck (scale role; a chord tone outside the scale is grey); measured from a
 // chord's root (ref), the tonic is an ordinary scale note.
@@ -337,6 +357,25 @@ export function drawNeck(st) {
     }
   if (rt.cur)
     h += `<circle cx="${fx(rt.cur[1])}" cy="${sy(rt.cur[0])}" r="18" fill="none" stroke="#ffffff" stroke-width="3"/>`;
+  // Bend targets: a cue at each note to bend from, for the current chord (never the next one). During the count-in,
+  // the chord Play starts on, fainter. With Chord tones only, just the notes shown are bent. rt.bends: what the
+  // explanation under the neck reads (js/bends.js).
+  rt.bends = null;
+  if (bendsOn(st)) {
+    const pre = pv && !!rt.P && rt.P.idx < 0,
+      bc = pre ? nx : ch,
+      only = pv && st.ptones ? [...((pre ? NP : CP) || [])].map(k => k.split('-').map(Number)) : null,
+      list = bc ? bendTargets(st, m, bc, BX, only) : [];
+    rt.bends = { c: bc, list, filter: !!(bc && only && !list.length && bendTargets(st, m, bc, BX, null).length) };
+    h += `<g id="bends" style="pointer-events:none"${pre ? ' opacity=".65"' : ''}>${list
+      .map(({ s, f, to }) => {
+        const ds = to.map(b => b.d);
+        // up and to the right of the note, in the gap between the notes around it; on string 1 a little lower, clear
+        // of the boxes' ears
+        return `<g class="bend" data-k="${s}-${f}" data-d="${ds.join(' ')}">${bendMark(fx(f) + 12.5, sy(s) - (s === 0 ? 8 : 21), ds)}</g>`;
+      })
+      .join('')}</g>`;
+  }
   $('neck').innerHTML = h;
 }
 // Both directions: the lines of the way up (warm) and of the way down (cold). Each move between two notes is one
@@ -487,6 +526,14 @@ export function legend(m, seven) {
     if (m.chords[st.chord].pcs.some(pc => !m.deg[pc]))
       lh += `<span><span class="dot grey ring next"></span>${esc(L('outscale'))}</span>`;
   }
+  // Bend targets: the two cues (their detail for one note is in the line above the legend)
+  if (bendsOn(st))
+    lh += [1, 2]
+      .map(
+        d =>
+          `<span class="legbend"><svg class="larr" width="26" height="18" viewBox="-1 -1 26 18" aria-hidden="true">${bendMark(0, 0, [d])}</svg>${esc(L('bend_leg' + d))}</span>`,
+      )
+      .join('');
   // with the box on: the key's box shown, in its colour, so it is told apart from a chord's form
   if (boxOn(st) && !(st.view === 'run' && rt.picking)) {
     const P = boxPair(st, m),
@@ -523,6 +570,7 @@ $('neck').addEventListener('click', e => {
   const s = +g.dataset.s,
     f = +g.dataset.f;
   pluck(OPEN[s] + f);
+  bendPick(s, f);
   if (!rt.playing) {
     rt.cur = [s, f];
     draw();
