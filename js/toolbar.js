@@ -11,6 +11,8 @@ import { play } from './view-scale.js';
 import { progPlay, idleText } from './prog-play.js';
 import { markStrip } from './view-prog.js';
 import { draw } from './app.js';
+import { wideNow } from './pan.js';
+import { pickChord } from './header.js';
 export // The toolbar's Play button: play_arrow, or stop while something plays in this view.
 function syncPlay() {
   const b = $('play'),
@@ -38,9 +40,17 @@ function toolbar(bon) {
       ('free' in el.dataset && st.rstyle !== 'free') ||
       ('oct' in el.dataset && (st.rstyle !== 'oct' || model(st).s.idx.length === 7)) ||
       ('triad' in el.dataset && st.pvoice !== 'triad') ||
-      ('both' in el.dataset && st.rdir !== 'both');
+      ('both' in el.dataset && st.rdir !== 'both') ||
+      ('wide' in el.dataset && (!wideNow('route') || (el.id === 'rhome' && rt.picking))) ||
+      ('chord' in el.dataset && st.chord < 0);
   });
   tb.querySelectorAll('.tb-g').forEach(g => (g.hidden = ![...g.querySelectorAll('[data-for]')].some(el => !el.hidden)));
+  // on a phone the playback group and the tempo sit in a bar at the bottom of the window, when they show
+  const dock = [...$('tbdock').children].some(g => !g.hidden);
+  $('tbdock').classList.toggle('empty', !dock);
+  document.documentElement.classList.toggle('docked', dock && st.view !== 'prog');
+  document.documentElement.dataset.view = st.view;
+  chordMenu();
   const tog = (id, on, k, key, tip) => {
     const b = $(id);
     b.setAttribute('aria-pressed', String(!!on));
@@ -81,6 +91,28 @@ function toolbar(bon) {
   $('keysbtn').dataset.tip = L('kt', { t: L('keys_h'), k: '?' });
   keyList();
 }
+// Neck map on a phone: the chords in the key as a menu in the toolbar (the list under the neck is out of sight), and
+// a button to clear the chord. The same choice as Chords in the key: it sounds the chord, as a tap there does.
+function chordMenu() {
+  if (st.view !== 'map') return;
+  const m = model(st),
+    c = st.chord >= 0 ? m.chords[st.chord] : null;
+  menu($('chordsel'), {
+    items: [[-1, L('none')]].concat(m.chords.map((ch, i) => [i, `${ch.name}  ${ch.rn}`])),
+    value: String(st.chord),
+    label: L('chords_h'),
+    text: c ? L('chord_is', { c: c.name }) : L('chords_btn'),
+    tip: L('t_chordsel'),
+    chip: true,
+    onSelect: v => pickChord(+v),
+  });
+  $('chordx').setAttribute('aria-label', L('chord_clear'));
+  $('chordx').dataset.tip = L('chord_clear');
+}
+$('chordx').onclick = () => {
+  pickChord(-1);
+  $('chordsel').querySelector('button').focus();
+};
 $('bpm').oninput = e => {
   st.bpm = +e.target.value;
   $('bpmv').textContent = st.bpm;
