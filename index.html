@@ -82,10 +82,18 @@
     <div class="pmsw" id="pmsw" role="group" data-i-aria="pm_group"><button type="button" id="pmprac" aria-pressed="true"><span data-i="pp_practice">Practice</span></button><button type="button" id="pmedit" aria-pressed="false"><span data-i="pm_edit">Edit</span></button></div>
     <div class="prac" id="prac" hidden>
       <div class="ppname" id="ppnamebox"><div class="pppick" id="pppick"></div><span id="pppos"></span></div>
+      <div class="ppkey" id="ppkey"></div>
       <div class="ppscroll" id="ppscroll"><div class="pprow" id="pprow" role="group" data-i-aria="pp_strip"></div></div>
       <button type="button" class="tb-btn tb-tog" id="ppfollow" aria-pressed="true" data-i-aria="pp_follow" hidden><span data-ic="my_location"></span></button>
     </div>
-    <div class="striphead"><span id="pstat" class="mute"></span><div class="row"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
+    <div class="striphead"><span id="pstat" class="mute"></span><div class="row"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="preharm" aria-expanded="false" aria-controls="prhbox"><span data-ic="tune"></span><span class="tb-t" data-i="rh_btn">Reharmonise from scale…</span></button><button type="button" class="tb-btn" id="prhundo" hidden><span data-ic="undo"></span></button><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
+  </div>
+  <div class="spanel" id="prhbox" role="group" aria-labelledby="prhlab" hidden>
+    <span class="splab" id="prhlab" data-i="rh_lab">Give the chart the chords of another scale. Nothing changes until Apply.</span>
+    <div class="row"><div id="rhscale"></div><span class="splab" id="rhparent"></span></div>
+    <div class="row" id="rhchr"><span class="splab" id="rhchrlab" data-i="rh_chr">Chromatic (borrowed) chords</span><div class="seg" id="rhfit" role="group" aria-labelledby="rhchrlab"></div></div>
+    <ol class="rhlist" id="rhlist" data-i-aria="rh_list"></ol>
+    <div class="row"><button type="button" class="btn" id="rhapply" data-i="rh_apply">Apply</button><button type="button" class="btn" id="rhcancel" data-i="cancel">Cancel</button><span class="splab" id="rhsum" role="status"></span></div>
   </div>
   <div class="spanel" id="psavebox" role="group" aria-labelledby="psavelab" hidden>
     <span class="splab" id="psavelab" data-i="saveas">Save chord chart, key and tempo as</span>

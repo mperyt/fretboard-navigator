@@ -198,44 +198,68 @@ test('chips: chart text keeps short bars (dots count beats, | closes a short bar
   assert.equal(F.chipsChart([chip(0, 1), chip(4, 1)], 0, 'maj', 4), 'C G |');
 });
 
-test('chips: a built-in preset keeps the scale of its family', () => {
-  const b = F.BUILTIN[0];
-  assert.equal(F.presetScale(b, 'Mpent'), 'Mpent');
-  assert.equal(F.presetScale(b, 'min'), 'maj');
-  assert.equal(F.presetScale(b, 'hmin'), 'maj');
-  const mb = F.BUILTIN.find(x => x.id === 'iiVi');
-  assert.equal(F.presetScale(mb, 'maj'), 'min');
-  assert.equal(F.presetScale(mb, 'hmin'), 'hmin');
-  const rn = sc => plain(F.chipEvents(F.presetChips(mb, sc), 9, sc, 4).events.map(e => e.c.rn + ' ' + e.c.sym));
-  assert.deepEqual(rn('min'), ['iiø7 Bm7♭5', 'V7 E7', 'i7 Am7']);
-  assert.deepEqual(plain(F.presetChips(mb, 'min').map(c => c.q)), ['7th', '7', '7th'], 'own chords show as Seventh');
-  assert.deepEqual(plain(F.presetChips(mb, 'hmin').map(c => c.q)), ['7th', '7th', 'm7']);
-  const bl = F.chipEvents(
-    F.presetChips(
-      F.BUILTIN.find(x => x.id === 'mblues'),
-      'min',
-    ),
-    4,
-    'min',
-    4,
+// Chords as sounds: root, quality and beats.
+const heard = (chips, t, sc) => F.chipEvents(chips, t, sc, 4).events.map(e => [e.c.root, e.c.q, e.beats].join(':'));
+const syms = (chips, t, sc) => F.chipEvents(chips, t, sc, 4).events.map(e => e.c.sym);
+const preset = id => F.BUILTIN.find(b => b.id === id);
+
+test('chips: the built-in presets in A and B♭, read in their own key', () => {
+  const row = (id, t = 9) => [...new Set(syms(preset(id).chips, t, preset(id).sc))].join(' ');
+  assert.equal(row('iiVI'), 'Bm7 E7 Amaj7');
+  assert.equal(row('IVviIV'), 'A E F♯m D');
+  assert.equal(row('IviiiV'), 'A F♯m Bm E');
+  assert.equal(row('blues'), 'A7 D7 E7');
+  assert.equal(row('iiVi'), 'Bm7♭5 E7 Am7');
+  assert.equal(row('mblues'), 'Am7 Dm7 Em7');
+  assert.equal(row('IVviIV', 10), 'B♭ F Gm E♭');
+  assert.deepEqual(
+    [8, 11].map(i => F.chipEvents(preset('blues').chips, 10, 'maj', 4).events[i].c.notes.join(' ')),
+    ['F A C E♭', 'F A C E♭'],
   );
-  assert.equal(plain(bl.events.map(e => e.c.sym)).join(' '), 'Em7 Em7 Em7 Em7 Am7 Am7 Em7 Em7 Bm7 Am7 Em7 Bm7');
+  assert.ok(preset('blues').chips.every(c => c.q === '7'));
 });
 
-test('octave diagonal up, G minor pentatonic, matches the Breakthrough Guitar example', () => {
-  // start on G, string 6 fret 3 (first start option for G)
-  assert.equal(fmt(run({ t: 7, sc: 'mpent' })), 'E3 E6 A3 A5 D3 D5 D8 G5 G7 B6 B8 B11 e8 e10 e13 e15');
+test('reharmonise: own chords follow the scale; chromatic ones stay, or fit when asked', () => {
+  const to = (id, sc, fit) =>
+    [...new Set(syms(F.reharmonise(preset(id).chips, preset(id).sc, sc, fit), 9, sc))].join(' ');
+  assert.equal(to('IVviIV', 'min'), 'Am Em F Dm');
+  assert.equal(to('IVviIV', 'hmin'), 'Am E F Dm');
+  assert.equal(to('iiVi', 'hmin'), 'Bm7♭5 E7 Am(maj7)');
+  assert.equal(to('iiVi', 'maj'), 'Bm7 E7 Amaj7');
+  assert.equal(to('blues', 'min'), 'A7 D7 E7', 'borrowed chords kept');
+  assert.equal(to('blues', 'min', true), 'Am7 Dm7 Em7');
+  // a pinned F♯m keeps its root and its spelling
+  const pin = F.reharmonise([{ d: 5, a: 0, q: 'm', b: 4 }], 'maj', 'min', false);
+  assert.deepEqual(syms(pin, 9, 'min'), ['F♯m']);
+  assert.deepEqual(plain(pin), [{ d: 5, a: 1, q: 'm', b: 4 }]);
+  // every chromatic chord keeps its sound, between any two key scales
+  for (const from of ['maj', 'min', 'hmin'])
+    for (const k of ['maj', 'min', 'hmin'])
+      for (let d = 0; d < 7; d++)
+        for (const a of [-1, 0, 1]) {
+          const c = [{ d, a, q: 'm7', b: 3 }];
+          assert.deepEqual(heard(F.reharmonise(c, from, k, false), 9, k), heard(c, 9, from), `${from} ${k} ${d} ${a}`);
+        }
 });
 
-test('octave diagonal up, A minor pentatonic, "next string" option (Maciej\'s fingering)', () => {
-  assert.equal(fmt(run({ sc: 'mpent', b3: 'next' })), 'E5 E8 A5 A7 D5 D7 G5 G7 G9 B8 B10 e8 e10 e12 e15 e17');
+test('a typed chart is named in the key that owns more of its chords; its chords never change', () => {
+  const key = (txt, csc, sc) => F.typedKey(F.parseChart(txt, 4).events, 9, csc, sc);
+  assert.equal(key('Am | F | C | G', 'maj', 'min'), 'min');
+  assert.equal(key('A7 | D7 | E7', 'maj', 'mpent'), 'maj');
+  assert.equal(key('A | E | F#m', 'maj', 'mpent'), 'maj');
+  assert.equal(key('C#7 | Eb7', 'maj', 'min'), 'maj', 'a tie keeps the key');
 });
 
-test("octave diagonal down, A minor pentatonic, root + 1 note (Maciej's descending run)", () => {
-  assert.equal(
-    fmt(run({ sc: 'mpent', b3: 'next', rdir: 'down' })),
-    'e17 e15 e12 B15 B13 G14 G12 D14 D12 D10 A12 A10 E12 E10 E8 E5',
-  );
+test('Progression spells the practised scale from the chart: A♭ minor pentatonic over an A♭ blues', () => {
+  const s = { t: 8, sc: 'mpent', csc: 'maj', chips: preset('blues').chips, view: 'prog' },
+    m = F.model(s),
+    ab7 = F.chipChord(s.chips[0], 8, 'maj');
+  assert.deepEqual(plain(m.s.idx.map(i => m.names[i])), ['Ab', 'Cb', 'Db', 'Eb', 'Gb']);
+  assert.equal(F.ivLabel(11, m, ab7, ab7), 'b3', 'the blue note over A♭7');
+  assert.equal(F.model({ ...s, view: 'map' }).names[0], 'G#', 'other views spell the scale alone');
+  // the parent key names every tonic as its pentatonic does
+  for (let t = 0; t < 12; t++)
+    for (const k of Object.keys(F.SC)) assert.equal(F.tonicName(t, k), F.tonicName(t, F.SC[k].par), `${t} ${k}`);
 });
 
 // Slides: where the note is marked ~ (dashed line on the neck).
@@ -1039,9 +1063,9 @@ test('share links: a progression survives the round trip; bad or newer links are
   const code = F.shareCode(p);
   assert.match(code, /^[A-Za-z0-9_-]+$/, 'URL-safe, no padding');
   assert.deepEqual(plain(F.shareRead(code)), { p: plain(p) });
-  // every built-in preset in every scale family, and a long chart, stay short enough for a chat message
+  // every built-in preset, and a long chart, stay short enough for a chat message
   for (const b of F.BUILTIN) {
-    const q = { name: b.id, chips: F.presetChips(b, F.presetScale(b, 'maj')), bpb: 4, bpm: 90, t: 0, sc: 'maj' };
+    const q = { name: b.id, chips: b.chips, bpb: 4, bpm: 90, t: 0, sc: b.sc };
     assert.deepEqual(plain(F.shareRead(F.shareCode(q)).p), plain(q));
     assert.ok(F.shareCode(q).length < 600, `${b.id}: ${F.shareCode(q).length} characters`);
   }
@@ -1068,13 +1092,16 @@ test('share links: a progression survives the round trip; bad or newer links are
   for (const junk of ['', 'zz', '%%%', '!!!!', enc('hello')]) assert.deepEqual(F.shareRead(junk), { err: 'e_share' });
 });
 
-test('presetModified: chips, scale, beats per bar and tempo count; the tonic does not', () => {
+test('presetModified: chords, beats per bar and tempo count; the tonic and the practised scale do not', () => {
   const b = F.BUILTIN.find(x => x.id === 'iiVI');
-  const base = { psel: 'b:iiVI', pbase: { id: 'b:iiVI', sc: 'maj', bpb: 4, bpm: 90 }, presets: [] };
-  const s = Object.assign({}, base, { t: 9, sc: 'maj', bpb: 4, pbpm: 90, chips: F.presetChips(b, 'maj') });
+  const base = { psel: 'b:iiVI', pbase: { id: 'b:iiVI', bpb: 4, bpm: 90 }, presets: [] };
+  const s = Object.assign({}, base, { t: 9, sc: 'maj', csc: 'maj', bpb: 4, pbpm: 90, chips: b.chips });
   assert.equal(F.presetModified(s), false);
   assert.equal(F.presetModified(Object.assign({}, s, { t: 2 })), false, 'transposed');
-  assert.equal(F.presetModified(Object.assign({}, s, { sc: 'mpent' })), true, 'scale');
+  assert.equal(F.presetModified(Object.assign({}, s, { sc: 'mpent' })), false, 'practised scale');
+  assert.equal(F.presetModified(Object.assign({}, s, { csc: 'min' })), true, 'reharmonised');
+  const same = s.chips.map((c, i) => (i ? c : { ...c, q: 'm7' }));
+  assert.equal(F.presetModified(Object.assign({}, s, { chips: same })), false, 'the same Bm7, written out');
   assert.equal(F.presetModified(Object.assign({}, s, { bpb: 3 })), true, 'beats per bar');
   assert.equal(F.presetModified(Object.assign({}, s, { pbpm: 100 })), true, 'tempo');
   const moved = s.chips.slice().reverse();
@@ -1085,7 +1112,7 @@ test('presetModified: chips, scale, beats per bar and tempo count; the tonic doe
   assert.equal(F.presetModified(Object.assign({}, s, { chips: s.chips.map(c => Object.assign({}, c)) })), false);
   // a saved preset is compared with itself
   const p = { name: 'X', chips: s.chips, bpb: 4, bpm: 90, t: 7, sc: 'maj' };
-  const m = { psel: 0, presets: [p], t: 0, sc: 'maj', bpb: 4, pbpm: 90, chips: p.chips.slice() };
+  const m = { psel: 0, presets: [p], t: 0, sc: 'min', csc: 'maj', bpb: 4, pbpm: 90, chips: p.chips.slice() };
   assert.equal(F.presetModified(m), false);
   assert.equal(F.presetModified(Object.assign({}, m, { pbpm: 91 })), true);
   assert.equal(F.presetModified(Object.assign({}, m, { psel: null })), false, 'no preset');

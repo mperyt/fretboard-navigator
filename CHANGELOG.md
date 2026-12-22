@@ -2,6 +2,11 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 22 December 2026
+
+- #39 Progression: choosing another scale changes only the notes you practise; the backing keeps its chords (and plays on), whatever the scale a preset was opened in. Transpose shows the key and goes back to the original one; Reharmonise from scale… in Edit changes the chords on purpose, with a preview and undo.
+- #38 The legend now says a guide tone is the 3rd or 7th of the chord, so it is not mistaken for a scale degree.
+
 ## 21 December 2026
 
 - #36 On a phone, Neck map, One string and Diagonal run get a compact header (Key and labels summaries), a bigger neck that keeps its place per view, Play at the bottom, Show box 1 / 2, a Chords menu, labelled strings, Follow run and Back to start.

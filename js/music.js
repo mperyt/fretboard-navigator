@@ -90,6 +90,9 @@ export function spell(t, sc) {
 }
 // The name of the tonic button for pitch class t in scale sc.
 export const tonicName = (t, sc) => spell(t, sc)[0];
+// The scale that spells the tonic in state st: in Progression the chart's own key (st.csc), so the chart, the neck and
+// the header agree (A♭ minor pentatonic over an A♭ blues, not G♯); elsewhere the scale being practised.
+export const tonicScale = st => (st.view === 'prog' && st.csc && st.chips && st.chips.length ? st.csc : st.sc);
 // ---- Intervals (the neck's labels: Intervals or Both) ----
 // Simple intervals within one octave, written like the scale degrees: 1 2 ♭3 3 4 ♯4 ♭5 5 ♭6 6 ♭7 7 (raw: b and #,
 // shown with prettyIv). Octaves and compound intervals reduce to 1 to 7 (a 9th is a 2); the major or perfect
@@ -125,7 +128,7 @@ export function ivLabel(pc, m, ref, shown) {
 export function model(st) {
   const s = SC[st.sc],
     par = PAR[s.par],
-    names = spell(st.t, st.sc),
+    names = spellAs(st.t, s.par, tonicName(st.t, tonicScale(st))),
     dn = DEGN[s.par],
     deg = {};
   s.idx.forEach(i => {
@@ -303,7 +306,9 @@ export function parseChart(text, bpb) {
 //   q: 'tri' (the triad of the scale on that degree), '7th' (its seventh chord), or a key of QM (any quality:
 //      a chromatic chord);
 //   b: beats.
-// Chips follow the tonic and the scale: ii in C major is Dm, in D major Em.
+// Chips follow the tonic and the chart's own key scale (st.csc: maj, min or hmin): ii in C major is Dm, in D major Em.
+// That scale belongs to the chart. The scale being practised (st.sc) never changes the chords; only reharmonise(),
+// asked for in Edit, reads the chart in another scale.
 // How each quality is written after the root (chord symbol) and after the numeral.
 export const QS = {
   '': '',
@@ -433,55 +438,72 @@ export function chartChips(text, bpb, t, sc) {
   const p = parseChart(text, bpb);
   return p.err ? null : p.events.map(e => chordChip(e.c, t, sc, e.beats));
 }
-// Built-in progressions. sc: the scale family they are written for ('maj' or 'min'); picking one keeps the tonic
-// and switches to that family's scale when the current scale is of the other. Their qualities are written out;
-// presetChips() turns the ones that are the scale's own chord into 'tri' or '7th'.
+// The key scale of a chart typed as text (its events, from parseChart) on tonic t, only to name its chords (numerals,
+// Triad or Seventh): the chart's own (csc), or the practised scale's parent (sc) when more of the chords belong to
+// it. The chords themselves are the ones typed, either way.
+export function typedKey(events, t, csc, sc) {
+  const own = k => events.filter(e => !chromatic(chordChip(e.c, t, k, e.beats))).length,
+    par = SC[sc].par;
+  return own(par) > own(csc) ? par : csc;
+}
+// Whether a chip has its own root or quality (Chromatic in the editor), not the key's triad or seventh chord.
+export const chromatic = ch => !!ch.a || (ch.q !== 'tri' && ch.q !== '7th');
+// The chips read in another key scale (from, to: maj, min or hmin), on the same tonic. The key's own triads and
+// sevenths become those of the new scale. A chromatic chord keeps its root and quality, or, with fit, becomes the new
+// scale's triad or seventh chord: on its own root when the scale has it, else on the same degree.
+export function reharmonise(chips, from, to, fit) {
+  const A = PAR[from],
+    B = PAR[to];
+  return chips.map(c => {
+    if (!chromatic(c)) return { ...c };
+    const q = chipQ(c, from),
+      r = A[c.d] + (c.a || 0),
+      pc = (r + 12) % 12;
+    if (fit) {
+      const d = B.indexOf(pc),
+        sev = q === 'dim7' || QM[q].some(x => x === 10 || x === 11);
+      return { ...c, d: d < 0 ? c.d : d, a: 0, q: sev ? '7th' : 'tri' };
+    }
+    if (Math.abs(r - B[c.d]) <= 1) return { ...c, a: r - B[c.d], q };
+    // more than a semitone from the same degree: the nearest name, the quality still written out
+    const n = chordChip({ root: pc, q }, 0, to, c.b);
+    return { ...c, d: n.d, a: n.a, q };
+  });
+}
+// Semitones from tonic a to tonic b, the way Transpose counts them: -5 to +6.
+export const shiftOf = (a, b) => ((b - a + 17) % 12) - 5;
+// Built-in progressions, each in its own key scale (sc), whatever scale is being practised; picking one keeps the
+// tonic. 'tri' and '7th' are the key's own chords; the others are written out (every chord of the blues is a dominant
+// seventh, its V7 included; the minor cadence borrows its V7).
 const ch = (d, q, b = 4, a = 0) => ({ d, a, q, b });
 export const BUILTIN = [
   { id: 'iiVI', sc: 'maj', chips: [ch(1, '7th'), ch(4, '7th'), ch(0, '7th', 8)] },
   { id: 'IVviIV', sc: 'maj', chips: [ch(0, 'tri'), ch(4, 'tri'), ch(5, 'tri'), ch(3, 'tri')] },
   { id: 'IviiiV', sc: 'maj', chips: [ch(0, 'tri'), ch(5, 'tri'), ch(1, 'tri'), ch(4, 'tri')] },
   { id: 'blues', sc: 'maj', chips: [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4].map(d => ch(d, '7')) },
-  { id: 'iiVi', sc: 'min', chips: [ch(1, 'm7b5'), ch(4, '7'), ch(0, 'm7', 8)] },
-  { id: 'mblues', sc: 'min', chips: [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4].map(d => ch(d, 'm7')) },
+  { id: 'iiVi', sc: 'min', chips: [ch(1, '7th'), ch(4, '7'), ch(0, '7th', 8)] },
+  { id: 'mblues', sc: 'min', chips: [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4].map(d => ch(d, '7th')) },
 ];
-// The chips of built-in preset p in scale sc: a quality that is the scale's own triad or seventh becomes 'tri' or
-// '7th', so the chip editor shows it as Triad or Seventh, not Chromatic.
-export const presetChips = (p, sc) =>
-  p.chips.map(c => {
-    const q =
-      c.a || ['tri', '7th'].includes(c.q)
-        ? c.q
-        : c.q === diaQ(sc, c.d, false)
-          ? 'tri'
-          : c.q === diaQ(sc, c.d, true)
-            ? '7th'
-            : c.q;
-    return Object.assign({}, c, { q });
-  });
-// The scale to use for built-in preset p when the current scale is sc: sc itself when it belongs to p's family
-// (major and major pentatonic; natural minor, harmonic minor and minor pentatonic), else p's scale.
-export const presetScale = (p, sc) => ((SC[sc].par === 'maj') === (p.sc === 'maj') ? sc : p.sc);
-// Whether the progression in state s no longer matches its chosen preset (s.psel): a chip added, removed, edited,
-// moved or re-timed, or another scale, beats per bar or tempo. The tonic does not count (Maciej, 19 Dec 2026).
-// A saved preset is compared with itself; a built-in one with s.pbase, the scale, beats per bar and tempo it was
-// picked with ({id, sc, bpb, bpm}; without it, older states compare the chips in the current scale only).
-const sameChips = (x, y) =>
-  x.length === y.length && x.every((c, i) => c.d === y[i].d && c.a === y[i].a && c.q === y[i].q && c.b === y[i].b);
+// Whether the progression in state s no longer matches its chosen preset (s.psel): a chord added, removed, edited,
+// moved or re-timed, or another beats per bar or tempo. Chords are compared as they sound, each list in its own key
+// scale (s.csc, the preset's sc): the scale being practised never counts, nor does the tonic (Maciej, 19 Dec 2026).
+// A built-in preset also has s.pbase, the beats per bar and tempo it was picked with ({id, bpb, bpm}; without it,
+// older states compare the chords only).
+const sameChips = (x, xs, y, ys) => {
+  const k = (c, sc) => [c.d, PAR[SC[sc].par][c.d] + (c.a || 0), chipQ(c, sc), c.b].join();
+  return x.length === y.length && x.every((c, i) => k(c, xs) === k(y[i], ys));
+};
 export function presetModified(s) {
   if (s.psel == null) return false;
   if (String(s.psel).startsWith('b:')) {
     const b = BUILTIN.find(x => 'b:' + x.id === s.psel);
     if (!b) return false;
     const base = s.pbase && s.pbase.id === s.psel ? s.pbase : null;
-    if (!base) return presetScale(b, s.sc) !== s.sc || !sameChips(s.chips, presetChips(b, s.sc));
-    return (
-      s.sc !== base.sc || s.bpb !== base.bpb || s.pbpm !== base.bpm || !sameChips(s.chips, presetChips(b, base.sc))
-    );
+    return (!!base && (s.bpb !== base.bpb || s.pbpm !== base.bpm)) || !sameChips(s.chips, s.csc, b.chips, b.sc);
   }
   const p = s.presets[s.psel];
   if (!p) return false;
-  return s.sc !== p.sc || s.bpb !== p.bpb || s.pbpm !== p.bpm || !sameChips(s.chips, p.chips);
+  return s.bpb !== p.bpb || s.pbpm !== p.bpm || !sameChips(s.chips, s.csc, p.chips, p.sc);
 }
 // Turn a progression to plain letter chords for the chart text: bars of bpb beats, '.' holds a beat; a last bar of
 // chords only that is shorter than bpb is closed by |, so parseChart gives back the same beats.
@@ -1255,7 +1277,8 @@ const unb64 = s => {
   const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
   return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, ch => ch.charCodeAt(0)));
 };
-// p: {name, chips, bpb, bpm, t, sc} (what a saved preset holds).
+// p: {name, chips, bpb, bpm, t, sc} (what a saved preset holds). sc is a scale of the chart's key: its parent (maj,
+// min or hmin) reads the chips, and the scale itself is offered for practice when the chart is opened.
 export function shareCode(p) {
   return b64(JSON.stringify([SHARE_V, p.t, p.sc, p.bpb, p.bpm, p.chips.map(c => [c.d, c.a, c.q, c.b]), p.name || '']));
 }
