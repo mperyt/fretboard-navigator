@@ -15,7 +15,7 @@ import { L } from './i18n.js';
 import { ui } from './app.js';
 import { compact, refit } from './pan.js';
 import { fitHeader } from './header.js';
-import { pview, chartName, stripBack } from './prog-practice.js';
+import { pview, chartName, nameUi, markPractice, stripBack } from './prog-practice.js';
 import { selectChord, beatsText, chartKeyName } from './view-prog.js';
 
 const html = document.documentElement,
@@ -64,7 +64,12 @@ export function arrange() {
   parkAfter('ppfollow', ph ? $('pppos') : null);
   // Guide tones stays in sight on a phone, beside the Fretboard sheet its neighbours go into
   parkAfter('pguide', ph ? $('pfret') : null);
-  if (html.className !== was) fitHeader(true);
+  if (html.className === was) return;
+  fitHeader(true);
+  // a window made narrow or wide, without a ui(): the texts that differ
+  nameUi();
+  markPractice();
+  infoUi();
 }
 
 // The heights the short landscape grid needs: the chords' (--striph), the tools' with Play (--tbh), the header's (--hdh).
@@ -127,6 +132,7 @@ let infoKey = '';
 export const shortPos = () => +$('ppinfo').dataset.lv > 0;
 const barsText = () => (TL.bars === 1 ? L('ch_n1') : L('ch_n', { n: TL.bars }));
 function infoUi() {
+  if (!has('pprac')) $('pppos').style.minWidth = '';
   if (!TL || !has('pprac')) return;
   const b = $('pchart'),
     n = barsText(),
@@ -140,11 +146,12 @@ function infoUi() {
   fitInfo();
 }
 function fitInfo() {
+  if (!TL || !has('pprac')) return;
   const box = $('ppinfo'),
     top = document.querySelector('.ptop'),
     // short landscape with room: beside the name, so the strip and the neck get the height
-    one = has('pside') && top.clientWidth >= 480,
-    room = one ? top.clientWidth - $('pmsw').offsetWidth - 100 : top.clientWidth,
+    one = has('pside') && top.clientWidth >= 520,
+    room = one ? top.clientWidth - $('pmsw').offsetWidth - 150 : top.clientWidth,
     key = [room, one, st.lang, TL.bars, st.bpb, $('pchart').offsetWidth].join();
   if (key === infoKey || room <= 0) return;
   const pos = $('pppos'),
@@ -155,7 +162,7 @@ function fitInfo() {
   box.classList.add('fit');
   f.hidden = false;
   f.setAttribute('aria-pressed', 'false');
-  pos.style.minWidth = '';
+  pos.style.minWidth = box.style.width = '';
   let lv = 0;
   for (; lv < 5; lv++) {
     box.dataset.lv = lv;
@@ -174,6 +181,8 @@ function fitInfo() {
   box.dataset.lv = Math.min(lv, 4);
   // the beats take what is left, up to the four short dashes of the drawing
   $('pbeats').style.width = Math.max(48, Math.min(one ? 90 : 120, 48 + room - box.offsetWidth)) + 'px';
+  // beside the name it keeps its width whether Follow shows or not
+  if (one) box.style.width = box.offsetWidth + (lv < 4 ? $('pbeats').style.width.slice(0, -2) - 48 : 0) + 'px';
   box.classList.remove('fit');
   pos.textContent = was[0];
   f.hidden = was[1];
@@ -332,9 +341,9 @@ if (typeof ResizeObserver === 'function')
 // (else the strip is back).
 if (typeof ResizeObserver === 'function') {
   const ro = new ResizeObserver(() => {
-    if (!TL || !has('pprac')) return;
     fitInfo();
-    if (chart.open && chart.inline && $('chbars').clientWidth !== chart.w && !fitInline()) openChart(false, false);
+    if (TL && chart.open && chart.inline && $('chbars').clientWidth !== chart.w && !fitInline())
+      openChart(false, false);
   });
   ro.observe(document.querySelector('.ptop'));
   ro.observe($('pchart'));

@@ -3764,7 +3764,7 @@ test('Practice: the chart name opens the presets; picking one loads it and stays
   assert.equal(await page.innerText('#pppick .mk-mval'), 'Minor blues');
   assert.equal(await mode(page), 'practice');
   assert.equal(await page.locator('#pprow .pc').count(), 12);
-  assert.equal(await page.innerText('#pppos'), '12 bars · 4/4');
+  assert.equal(await page.innerText('#pchart .pch > span'), '12 bars · 4/4');
   // the same preset in Edit
   await editChart(page);
   assert.equal(await page.innerText('#preset .mk-mval'), 'Minor blues');
@@ -5039,7 +5039,7 @@ test('phone, Progression: chords, six strings, the whole box and Play on the fir
       const ctx = await phoneChart(x, landscape(w, h)),
         { page, errors } = await openPage(ctx),
         at = `${w}×${h} ${JSON.stringify(x)}`;
-      const ids = ['ppscroll', 'pchart', 'pedit', 'pfretbtn', 'pguide', 'play', 'loop', 'pbpm', 'psoundbtn'];
+      const ids = ['ppscroll', 'pchart', 'pmprac', 'pmedit', 'pfretbtn', 'pguide', 'play', 'loop', 'pbpm', 'psoundbtn'];
       // Fretboard and Guide tones may be a scroll away on the shortest portrait phone with long texts
       const must = h === 667 && x.lang ? ids.filter(i => !['pfretbtn', 'pguide'].includes(i)) : ids;
       const seen = await visible(page, ids);
@@ -5050,13 +5050,13 @@ test('phone, Progression: chords, six strings, the whole box and Play on the fir
       );
       const neck = await page.locator('#neck').boundingBox();
       assert.ok(neck.y >= 0 && neck.y + neck.height <= h, `${at}: the neck ends at ${neck.y + neck.height}`);
-      if (w === 390 && !x.lang) assert.ok(neck.y <= 266, `${at}: the neck starts at ${neck.y}`);
+      if (w === 390 && !x.lang) assert.ok(neck.y <= 282, `${at}: the neck starts at ${neck.y}`);
       if (!x.cgd) {
         const [a, b] = await visFrets(page);
         assert.ok(a <= 11 && b >= 15, `${at}: frets ${a} to ${b}`); // the A box, frets 12 to 15
       }
       assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= w, `${at}: no sideways scroll`);
-      const small = await page.$$eval('#prac button, #tbar button', b =>
+      const small = await page.$$eval('.ptop button, #tbar button', b =>
         b
           .filter(e => e.getClientRects().length && !e.disabled)
           .map(e => [e.id, e.getBoundingClientRect()])
@@ -5192,8 +5192,8 @@ test('phone, strip: real touch, playing: only a swipe that moves it holds Follow
   await page.waitForTimeout(400);
   const s = await scrolled(page);
   // it stays there while the chords change and the loop wraps
-  await pos(page, /^Bar 16\/16/);
-  await pos(page, /^Bar 1\/16/);
+  await pos(page, /^Bar 16\b/);
+  await pos(page, /^Bar 1\b/);
   near(await scrolled(page), s, 1, 'browsing is respected through the loop');
   // the button that resumes takes no row of its own and is big enough
   const f = await page.locator('#ppfollow').boundingBox(),
@@ -5228,7 +5228,7 @@ test('phone, strip: it follows a held chord, a split bar and the end with room a
     window.__path = [];
     const sc = document.getElementById('ppscroll');
     const f = () => {
-      const m = /^Bar (\d+)\/16 · Beat (\d)/.exec(document.getElementById('pppos').textContent),
+      const m = /^Bar (\d+)\.(\d)$/.exec(document.getElementById('pppos').textContent),
         c = document.querySelector('.pc.on');
       if (m && c)
         window.__log[m[1] + '.' + m[2]] ??= [
@@ -5243,9 +5243,9 @@ test('phone, strip: it follows a held chord, a split bar and the end with room a
     f();
   });
   await page.tap('#play');
-  await pos(page, /^Bar 8\/16/);
+  await pos(page, /^Bar 8\b/);
   assert.equal((await lit(page))[0], '8 Fmaj7 on');
-  await pos(page, /^Bar 16\/16 · Beat 3/);
+  await pos(page, /^Bar 16\.3/);
   assert.deepEqual(await lit(page), ['1 Bm7♭5 next', '16.3 B♭°7 on']);
   const [end, max] = await page.evaluate(() => {
     const s = document.getElementById('ppscroll');
@@ -5255,7 +5255,7 @@ test('phone, strip: it follows a held chord, a split bar and the end with room a
     ];
   });
   assert.ok(end <= 1 && max > 0, 'the sounding last chord stays in view, whatever comes next');
-  await pos(page, /^Bar 2\/16/);
+  await pos(page, /^Bar 2\b/);
   await page.tap('#loop');
   const { log, path } = await page.evaluate(() => ({ log: window.__log, path: window.__path }));
   const is = (k, v) => assert.deepEqual(log[k].slice(0, 2), v, 'bar.beat ' + k);
@@ -5286,15 +5286,15 @@ test('phone, strip: the count-in shows the chord to come; Next chord off shows i
   await pos(page, /^Count-in 2\/4/);
   assert.deepEqual(await lit(page), ['1 Bm7♭5 next']);
   assert.equal(await page.locator('#pbeats .on').count(), 0);
-  await pos(page, /^Bar 1\/16 · Beat 2/);
+  await pos(page, /^Bar 1\.2/);
   assert.deepEqual(await lit(page), ['1 Bm7♭5 on']);
-  await pos(page, /^Bar 1\/16 · Beat 4/);
+  await pos(page, /^Bar 1\.4/);
   await page.waitForFunction(() => document.querySelector('.pc.nx')?.dataset.k === '1');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('phone: the pencil beside Chart goes to the editor and Practice comes back, stopped, counting in and playing', async () => {
+test('phone: Edit opens at the chord and Practice comes back to it, stopped, counting in and playing', async () => {
   const ctx = await phoneChart(
     {
       pcount: true,
@@ -5313,17 +5313,11 @@ test('phone: the pencil beside Chart goes to the editor and Practice comes back,
     landscape(320, 568),
   );
   const { page, errors } = await openPage(ctx);
-  const [n, c, e] = await Promise.all(['#pppick', '#pchart', '#pedit'].map(s => page.locator(s).boundingBox()));
-  assert.ok(e.width >= 44 && e.height >= 44 && e.x + e.width <= 320);
-  assert.ok(n.x + n.width <= c.x && c.x + c.width <= e.x + 0.5, 'name, Chart, pencil');
-  near(c.y + c.height / 2, e.y + e.height / 2, 2, 'on one row');
-  assert.equal(await page.getAttribute('#pedit', 'aria-label'), 'Edit chart');
-  assert.equal(await page.getAttribute('#pedit', 'data-tip'), 'Edit chart');
   // stopped: the editor at the chord selected, and back
   await page.evaluate(() => document.querySelector('#pprow .pc[data-k="13"]').click());
   await page.waitForTimeout(400);
   const f = await midFret(page);
-  await page.tap('#pedit');
+  await page.tap('#pmedit');
   assert.equal(await mode(page), 'edit');
   assert.equal(await page.getAttribute('#bars .chip.sel', 'data-ci'), '13');
   const inWin = await page.$eval('#bars .chip.sel', x => {
@@ -5334,7 +5328,7 @@ test('phone: the pencil beside Chart goes to the editor and Practice comes back,
   assert.equal(await playing(page), false);
   await page.evaluate(() => document.getElementById('pmprac').click());
   assert.equal(await mode(page), 'practice');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'pedit');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'pmprac');
   assert.equal((await lit(page))[0], '14.3 E7 on');
   assert.ok(await inView(page, 13));
   near(await midFret(page), f, 0.1, 'the neck stays');
@@ -5343,12 +5337,12 @@ test('phone: the pencil beside Chart goes to the editor and Practice comes back,
   await page.tap('#play');
   await pos(page, /^Count-in/);
   const ac = await page.evaluate(() => window.__ac.currentTime);
-  await page.tap('#pedit');
+  await page.tap('#pmedit');
   await page.evaluate(() => document.getElementById('pmprac').click());
   assert.ok(await playing(page));
-  await pos(page, /^Bar 6\/16/);
+  await pos(page, /^Bar 6\b/);
   await swipe(page, 200);
-  await page.tap('#pedit');
+  await page.tap('#pmedit');
   assert.ok(await playing(page));
   await page.waitForFunction(() => /7\/16|7 of 16|Bar 7/.test(document.getElementById('pstat').textContent));
   await page.evaluate(() => document.getElementById('pmprac').click());
@@ -5474,7 +5468,7 @@ test('short landscape: all of Play and all six strings stay in view, with a mous
       }
 });
 
-test('phone, Chart sheet: real bars, held and split ones; a tap selects the real start; the rest of the page is out of reach', async () => {
+test('phone, bar overview: real bars, held and split ones; a tap selects the real start; the rest of the page is out of reach', async () => {
   const ctx = await phoneChart();
   const { page, errors } = await openPage(ctx);
   await page.tap('#pchart');
@@ -5484,17 +5478,17 @@ test('phone, Chart sheet: real bars, held and split ones; a tap selects the real
     b.map(x => [...x.querySelectorAll('button')].map(s => s.innerText.replace(/\s+/g, ' ').trim()).join(' / ')),
   );
   assert.equal(bars.length, 16);
-  assert.deepEqual(bars.slice(2, 5), ['Am7', 'Am7 held', 'Dm7']);
-  assert.deepEqual(bars.slice(13), ['Esus4 / 3 E7', 'Am7', 'Am7 held / 3 B♭°7']);
+  assert.deepEqual(bars.slice(2, 5), ['3 Am7', '4 Am7 held', '5 Dm7']);
+  assert.deepEqual(bars.slice(13), ['14 Esus4 / 14.3 E7', '15 Am7', '16 Am7 held / 16.3 B♭°7']);
   const tops = await page.$$eval('#chbars .ch-bar', b => b.map(x => Math.round(x.getBoundingClientRect().top)));
   assert.equal(tops.filter(t => t === tops[0]).length, 4, 'four bars across');
   // the held bar 4 is the chord of bar 3
   await page.tap('#chbars button[data-b="4"]');
-  assert.equal(await page.innerText('#chsel'), 'Bar 3 · Am7 · 8 beats');
+  assert.equal(await page.innerText('#chsel'), 'Bar 3 · Beat 1 · Am7 · 8 beats');
   assert.equal(await page.getAttribute('#chbars [aria-current]', 'data-b'), '3');
   assert.equal(await playing(page), false);
   await page.tap('#chbars button[data-b="14"][data-k="12"]');
-  assert.equal(await page.innerText('#chsel'), 'Bar 14 · Esus4 · 2 beats');
+  assert.equal(await page.innerText('#chsel'), 'Bar 14 · Beat 1 · Esus4 · 2 beats');
   // behind the sheet nothing takes the focus; Play and Sound do. Esc closes it and the focus comes back
   const reach = await page.evaluate(() =>
     ['keysum', 'pppick', 'boxsw', 'pfretbtn', 'play', 'loop', 'psoundbtn'].map(
@@ -5504,7 +5498,7 @@ test('phone, Chart sheet: real bars, held and split ones; a tap selects the real
   assert.deepEqual(reach, [false, false, false, false, true, true, true]);
   // playing with the sheet open: taps change nothing, the bar follows
   await page.tap('#play');
-  await page.waitForFunction(() => /^Bar 15 · Am7/.test(document.getElementById('chsel').textContent), null, {
+  await page.waitForFunction(() => /^Bar 15 · Beat 1 · Am7/.test(document.getElementById('chsel').textContent), null, {
     timeout: 9000,
   });
   await page.tap('#chbars button[data-b="1"]');
@@ -5521,7 +5515,7 @@ test('phone, Chart sheet: real bars, held and split ones; a tap selects the real
   await ctx.close();
 });
 
-test('phone, Chart sheet: 32 bars open at the current one; long names take fewer columns; the same on its side', async () => {
+test('phone, bar overview: 32 bars open at the current one; long names take fewer columns; the same on its side', async () => {
   const chips = M.chartChips(Array(8).fill('C | G | Am | F').join(' | '), 4, 0, 'maj');
   const ctx = await phoneChart({ chips, psel: null, t: 0, ct: 0, sc: 'maj', csc: 'maj' }, landscape(390, 650));
   const { page, errors } = await openPage(ctx);
@@ -5561,37 +5555,35 @@ test('phone, Chart sheet: 32 bars open at the current one; long names take fewer
   await c2.close();
 });
 
-test('phone, Chart options and Edit chart: the same presets, transpose, meter, share and editor; a draft survives', async () => {
+test('phone, Edit: presets with Save as…, transpose, meter, share; a draft survives a rotation', async () => {
   const ctx = await phoneChart();
   const { page, errors } = await openPage(ctx);
-  await page.tap('#pchart');
-  await page.tap('#chopt');
+  await page.tap('#pmedit');
+  assert.equal(await page.isVisible('#preset'), false, 'the name shows once');
   await page.tap('#pbpb button');
   await page.tap('#pbpb [role=option][data-v="3"]');
-  assert.equal(await page.innerText('#chmeta'), '22 bars · 3/4 · A minor');
   await page.tap('#ptrans button');
   await page.tap('#ptrans [role=option][data-v="2"]');
-  assert.match(await page.innerText('#chmeta'), /B minor/);
-  await page.tap('#preset button');
-  await page.tap('#preset [role=option][data-v="save"]');
-  assert.ok(await page.isVisible('#chopts #pname'), 'Save as… opens in the sheet');
-  await page.fill('#pname', 'In B');
-  await page.tap('#psave');
-  assert.equal(await page.innerText('#chname'), 'In B');
-  assert.match(await page.innerText('#chopts #pnote'), /In B/);
+  await savePreset(page, 'In B');
+  assert.equal(await page.innerText('#pppick .mk-mval'), 'In B');
+  assert.match(await page.innerText('#pnote'), /In B/);
+  await page.tap('#pppick button');
+  assert.ok(await page.isVisible('#pppick [role=option][data-v="del"]'));
+  await page.keyboard.press('Escape');
   await page.tap('#psharebtn');
-  assert.match(await page.inputValue('#chopts #plink'), /#p=/);
-  // closing the sheet closes its forms: nothing of them above the neck
-  await page.tap('#chdone');
-  const y = (await page.locator('#neck').boundingBox()).y;
-  assert.ok(y <= 300, `the neck stays at ${y}`);
-  assert.equal(await page.isVisible('#psharebox'), false);
-  // the full editor, the same one: a draft with an error survives a rotation and keeps Practice waiting
+  assert.match(await page.inputValue('#plink'), /#p=/);
+  await page.tap('#pshclose');
+  await page.tap('#preharm');
+  assert.ok(await page.isVisible('#prhbox'));
+  await page.tap('#rhcancel');
+  await page.tap('#pmprac');
   await page.tap('#pchart');
-  await page.tap('#chedit');
-  assert.equal(await mode(page), 'edit');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'pmedit');
-  assert.equal(await page.locator('#bars .chip').count(), 16);
+  assert.equal(await page.innerText('#chmeta'), '22 bars · 3/4 · B minor');
+  await page.tap('#chdone');
+  await page.tap('#pppick button');
+  assert.equal(await page.locator('#pppick [data-v="save"]').count(), 0, 'Practice picks only');
+  await page.keyboard.press('Escape');
+  await page.tap('#pmedit');
   await page.tap('#pchartbtn');
   await page.fill('#chart', 'Am | Xq7');
   await rotate(page, 844, 390);
@@ -5603,10 +5595,343 @@ test('phone, Chart options and Edit chart: the same presets, transpose, meter, s
   await page.fill('#chart', 'Am | F');
   await page.tap('#pmprac');
   assert.equal(await mode(page), 'practice');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'pedit');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'pmprac');
   assert.deepEqual(await strip(page), ['1 Am on', '2 F next']);
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+// A chart of n bars in 4/4 on the tonic, or the given letter chart, in A minor.
+const bars = (n, extra = {}) => ({
+  chips: Array.from({ length: n }, (_, i) => ({ d: i % 7, a: 0, q: '7th', b: 4 })),
+  psel: null,
+  ...extra,
+});
+const IIVI = { t: 8, ct: 8, sc: 'maj', csc: 'maj', psel: 'b:iiVI', cg: 2, ploop: false };
+IIVI.chips = [
+  { d: 1, a: 0, q: '7th', b: 4 },
+  { d: 4, a: 0, q: '7th', b: 4 },
+  { d: 0, a: 0, q: '7th', b: 8 },
+];
+const inline = async page => (await page.isVisible('#chbars')) && !(await page.isVisible('#chsheet'));
+const cells = page =>
+  page.$$eval('#chbars button', b => b.map(x => x.innerText.replace(/\s+/g, ' ').trim() + (x.ariaCurrent ? ' *' : '')));
+
+test('phone, switch: 132 × 46 px, never moves: both languages, sizes, a long name, a later chord, counting in, playing', async () => {
+  const long = 'A minor after hours, the long version for Sundays',
+    chips = M.chartChips(ACCEPT_CHART, 4, 9, 'min');
+  const x = {
+    presets: [{ name: long, chips, bpb: 4, bpm: 90, t: 9, sc: 'min' }],
+    pcount: true,
+    pbpm: 100,
+    pback: true,
+  };
+  const boxes = page =>
+    page.evaluate(() =>
+      ['pmsw', 'pmprac', 'pmedit'].flatMap(id => {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return [r.x + scrollX, r.y + scrollY, r.width, r.height];
+      }),
+    );
+  for (const [w, h] of [
+    [320, 480],
+    [343, 550],
+    [390, 676],
+    [430, 932],
+    [667, 375],
+    [844, 281],
+  ]) {
+    let first = null;
+    for (const lang of ['en', 'fr']) {
+      const ctx = await phoneChart({ ...x, lang }, landscape(w, h)),
+        { page, errors } = await openPage(ctx),
+        at = `${w}×${h} ${lang}`;
+      const a = await boxes(page);
+      if (first) near(a[0], first[0], 1, `${at}: the same place in both languages`);
+      first = a;
+      near(a[2], 132, 1, at);
+      near(a[3], 46, 1, at);
+      const t = await page.evaluate(() => {
+        const n = document.querySelector('#pppick .mk-mval'),
+          s = document.getElementById('pmsw').getBoundingClientRect(),
+          b = document.querySelector('#pppick button').getBoundingClientRect();
+        return {
+          cut: n.scrollWidth > n.clientWidth,
+          apart: b.right <= s.left,
+          caps: [...document.querySelectorAll('.pmsw > button')].every(e => {
+            const c = e.querySelector('span').getBoundingClientRect(),
+              r = e.getBoundingClientRect();
+            return e.querySelector('svg').getClientRects().length && c.left >= r.left + 3 && c.right <= r.right - 3;
+          }),
+          wide: document.documentElement.scrollWidth,
+        };
+      });
+      assert.ok(t.cut && t.apart && t.caps && t.wide <= w, `${at}: ${JSON.stringify(t)}`);
+      const both = async why => {
+        for (const id of ['pmedit', 'pmprac']) {
+          await page.tap('#' + id);
+          assert.equal(await page.evaluate(() => document.activeElement.id), id);
+          (await boxes(page)).forEach((v, i) => near(v, a[i], 1, `${at}, ${why}, ${id}`));
+        }
+      };
+      await both('the first chord');
+      await page.evaluate(() => document.querySelector('#pprow .pc[data-k="13"]').click());
+      await both('a later chord');
+      await page.evaluate(() => document.querySelector('#pprow .pc[data-k="2"]').click());
+      await page.tap('#play');
+      const n = await page.evaluate(() => window.__osc.length);
+      await both('counting in');
+      assert.equal(await page.getAttribute('#play', 'data-state'), 'stop');
+      if (lang === 'en' && w === 390) {
+        await pos(page, /^Bar 4\b/);
+        await both('a held chord playing');
+        assert.equal(await page.getAttribute('#play', 'data-state'), 'stop');
+      }
+      assert.ok((await page.evaluate(() => window.__osc.length)) >= n);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  }
+  // a wide window made narrow, and back
+  for (const pview of ['edit', '']) {
+    const ctx = await phoneChart({ pview }, landscape(1024, 768)),
+      { page, errors } = await openPage(ctx);
+    await rotate(page, 390, 844);
+    assert.equal(await page.innerText('#pppick .mk-mval'), 'A minor after hours');
+    if (!pview) assert.equal(await page.innerText('#pchart .pch > span'), '16 bars · 4/4');
+    await rotate(page, 1024, 768);
+    if (!pview) assert.equal(await page.innerText('#pppos'), '16 bars · 4/4');
+    assert.deepEqual(await page.$eval('.ptop', e => [...e.children].map(c => c.id || c.className)), [
+      'pmsw',
+      'prac',
+      'striphead',
+    ]);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('phone, overview in one row: A♭ ii–V–I, 3 chords in 4 bars; bar 4 selects bar 3; no playback; playing it follows', async () => {
+  const ctx = await phoneChart(IIVI, landscape(390, 676));
+  const { page, errors } = await openPage(ctx);
+  assert.equal(await page.getAttribute('#pchart', 'aria-label'), 'Open bar overview, 4 bars, 4/4');
+  assert.equal(await page.innerText('#pppos'), '');
+  await page.tap('#pchart');
+  assert.ok(await inline(page));
+  assert.equal(await page.isVisible('#ppscroll'), false, 'it replaces the strip');
+  assert.equal(await page.getAttribute('#pchart', 'aria-expanded'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'pchart');
+  assert.deepEqual(await cells(page), ['1 B♭m7 *', '2 E♭7', '3 A♭maj7', '4 A♭maj7 held']);
+  assert.equal(await page.locator('[inert]').count(), 0);
+  const seen = await visible(
+    page,
+    ['pmsw', 'neck', 'play', 'psoundbtn', 'chbars'].filter(i => i !== 'neck'),
+  );
+  assert.equal(seen.length, 4);
+  const n = await page.locator('.neckwrap').boundingBox(),
+    d = await page.locator('#tbdock').boundingBox();
+  assert.ok(n.y + n.height <= d.y, 'the whole neck above the bar with Play');
+  const y = n.y;
+  await page.tap('#chbars button[data-b="4"]');
+  assert.deepEqual(await cells(page), ['1 B♭m7', '2 E♭7', '3 A♭maj7 *', '4 A♭maj7 held']);
+  assert.ok(await inline(page), 'it stays open');
+  assert.equal(await page.innerText('#pppos'), 'Start at bar 3');
+  assert.equal(await playing(page), false);
+  assert.equal((await page.locator('.neckwrap').boundingBox()).y, y, 'the neck does not move');
+  // playing: the bar goes on inside the held chord, a tap changes nothing, closing stops nothing
+  await page.evaluate(() => {
+    const e = document.getElementById('pbpm');
+    e.value = 200;
+    e.dispatchEvent(new Event('input'));
+  });
+  await page.tap('#play');
+  await page.waitForFunction(() => document.querySelector('#chbars [aria-current]')?.dataset.b === '4');
+  await page.tap('#chbars button[data-b="1"]');
+  assert.notEqual(await page.getAttribute('#chbars [aria-current]', 'data-b'), '1');
+  await page.waitForFunction(() => document.getElementById('play').dataset.state === 'play');
+  await page.tap('#pchart');
+  assert.equal(await page.isVisible('#chbars'), false);
+  assert.deepEqual(await lit(page), ['3 A♭maj7 on']);
+  // Edit closes it, the chord stays; a preset closes it too
+  await page.tap('#pchart');
+  await page.tap('#pmedit');
+  assert.equal(await page.getAttribute('#bars .chip.sel', 'data-ci'), '2');
+  await page.tap('#pmprac');
+  assert.equal(await inline(page), false);
+  assert.ok(await page.isVisible('#ppscroll'));
+  await page.tap('#pchart');
+  await page.tap('#pppick button');
+  await page.tap('#pppick [role=option][data-v="b:IVviIV"]');
+  assert.equal(await inline(page), false);
+  assert.equal(await page.getAttribute('#pchart', 'aria-expanded'), 'false');
+  // Escape
+  await page.tap('#pchart');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getAttribute('#pchart', 'aria-expanded'), 'false');
+  // on its side it stays, or gives the strip back; a tablet has none of it
+  await page.tap('#pchart');
+  await rotate(page, 844, 390);
+  assert.ok(await inline(page));
+  await rotate(page, 1024, 768);
+  assert.equal(await page.isVisible('#chbars'), false);
+  assert.ok(await page.isVisible('#ppscroll'));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone, overview: one row up to 4 bars, a sheet from 5; split, partial and 3/4 bars; the first and last targets', async () => {
+  const letters = c => ({ chips: M.chartChips(c, 4, 9, 'min'), psel: null });
+  const cases = [
+    ['1 bar', bars(1), '1 bar · 4/4', true, 1],
+    ['4 bars', bars(4), '4 bars · 4/4', true, 4],
+    ['5 bars', bars(5), '5 bars · 4/4', false, 5],
+    ['8 bars', bars(8), '8 bars · 4/4', false, 8],
+    ['32 bars', bars(32), '32 bars · 4/4', false, 32],
+    ['one chord over 8 bars', { chips: [{ d: 0, a: 0, q: 'tri', b: 32 }], psel: null }, '8 bars · 4/4', false, 8],
+    ['six changes', letters('Am G | F E7 | Dm | E7'), '4 bars · 4/4', true, 6],
+    [
+      'partial last bar',
+      { chips: [4, 4, 4, 2].map((b, d) => ({ d, a: 0, q: 'tri', b })), psel: null },
+      '4 bars · 4/4',
+      true,
+      4,
+    ],
+    ['3/4', { ...bars(4), bpb: 3 }, '6 bars · 3/4', false, 8],
+    ['four in a bar', letters('Am G F E7 | Am | F | E7'), '4 bars · 4/4', false, 7, 676],
+  ];
+  for (const [name, x, label, row, n, h = 844] of cases) {
+    const ctx = await phoneChart(x, landscape(430, h)),
+      { page, errors } = await openPage(ctx);
+    assert.equal(await page.innerText('#pchart .pch > span'), label, name);
+    await page.tap('#pchart');
+    assert.equal(await inline(page), row, name);
+    assert.equal(await page.isVisible('#chsheet'), !row, name);
+    const b = page.locator('#chbars button');
+    assert.equal(await b.count(), n, name);
+    const m = await page.evaluate(() => ({
+      small: [...document.querySelectorAll('#chbars button')].filter(e => e.offsetWidth < 44 || e.offsetHeight < 44)
+        .length,
+      cut: [...document.querySelectorAll('.ch-sym')].filter(e => e.scrollWidth > e.clientWidth + 1).length,
+      wide: document.documentElement.scrollWidth,
+      tops: new Set([...document.querySelectorAll('.ch-bar')].map(e => e.offsetTop)).size,
+    }));
+    assert.deepEqual([m.small, m.cut, m.wide <= 430, !row || m.tops === 1], [0, 0, true, true], name);
+    for (const i of [n - 1, 0]) {
+      const k = await b.nth(i).getAttribute('data-k');
+      await b.nth(i).tap();
+      assert.equal(await page.getAttribute('#chbars [aria-current]', 'data-k'), k, name);
+    }
+    assert.equal(await playing(page), false);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+  // nothing to show: Edit, with the switch and no overview
+  const ctx = await phoneChart({ chips: [], psel: null }),
+    { page, errors } = await openPage(ctx);
+  assert.equal(await mode(page), 'edit');
+  assert.equal(await page.getAttribute('#pmprac', 'aria-disabled'), 'true');
+  assert.equal(await page.isVisible('#pchart'), false);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone, overview: 16 bars, E7 at 14.3, Done, Play starts there; only looking leaves a browsed strip and Follow', async () => {
+  const ctx = await phoneChart({ pcount: true, pbpm: 160, pback: true }, landscape(390, 676));
+  const { page, errors } = await openPage(ctx);
+  await swipe(page, -220);
+  await page.waitForTimeout(400);
+  const s = await scrolled(page);
+  assert.ok(s > 100);
+  await page.tap('#pchart');
+  await page.tap('#chdone');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'pchart');
+  near(await scrolled(page), s, 1, 'browsed, looked, back where it was');
+  await page.tap('#pchart');
+  await page.tap('#chbars button[data-b="16"][data-k="14"]');
+  assert.equal(await page.innerText('#chsel'), 'Bar 15 · Beat 1 · Am7 · 6 beats');
+  await page.tap('#chbars button[data-b="16"][data-k="15"]');
+  assert.match(await page.innerText('#chsel'), /^Bar 16 · Beat 3 · B♭°7/);
+  await page.waitForTimeout(300);
+  const o = await page.evaluate(() => window.__osc.length);
+  await page.tap('#chbars button[data-b="14"][data-k="13"]');
+  assert.equal(await page.innerText('#chsel'), 'Bar 14 · Beat 3 · E7 · 2 beats');
+  const one = (await page.evaluate(() => window.__osc.length)) - o;
+  assert.ok(one > 0);
+  assert.ok(await page.isVisible('#chsheet'), 'it stays open');
+  await page.tap('#chdone');
+  assert.equal((await lit(page))[0], '14.3 E7 on');
+  assert.ok(await inView(page, 13));
+  assert.equal(await page.innerText('#pppos'), 'Start at 14.3');
+  assert.equal(await playing(page), false);
+  assert.equal(await page.evaluate(() => window.__osc.length), o + one, 'closing sounds nothing');
+  await page.tap('#play');
+  await pos(page, /^Bar 14\.3$/);
+  // held by hand, Follow stays held through the overview; followed, the strip is at the chord sounding
+  await swipe(page, 250);
+  assert.equal(await page.getAttribute('#ppfollow', 'aria-pressed'), 'false');
+  await page.waitForTimeout(400);
+  const t = await scrolled(page);
+  await page.tap('#pchart');
+  assert.equal(await page.innerText('#chhint'), 'Stop to choose another place to start.');
+  await page.tap('#chdone');
+  near(await scrolled(page), t, 1);
+  assert.equal(await page.getAttribute('#ppfollow', 'aria-pressed'), 'false');
+  await page.tap('#ppfollow');
+  await page.tap('#pchart');
+  await pos(page, /^Bar 4\b/);
+  assert.equal(await page.getAttribute('#chbars [aria-current]', 'data-b'), '4', 'the bar goes on in a held chord');
+  await page.tap('#chdone');
+  assert.ok(await inView(page, +(await page.getAttribute('.pc.on', 'data-k'))));
+  assert.ok(await playing(page));
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone, the row under the strip: one line, nothing cut or moved, stopped, counting in, playing and held', async () => {
+  for (const [w, h, meter] of [
+    [320, 480],
+    [343, 550],
+    [390, 676, true],
+    [430, 932, true],
+    [667, 375],
+    [844, 281],
+  ])
+    for (const lang of ['en', 'fr']) {
+      const ctx = await phoneChart({ lang, pcount: true, pbpm: 200 }, landscape(w, h)),
+        { page, errors } = await openPage(ctx),
+        at = `${w}×${h} ${lang}`;
+      const look = async why => {
+        const m = await page.evaluate(() => {
+          const e = ['pchart', 'pppos', 'ppfollow', 'pbeats']
+            .map(id => document.getElementById(id))
+            .filter(e => e.getClientRects().length)
+            .map(e => [e.id, e.getBoundingClientRect()]);
+          return {
+            lap: e.some(([, r], i) => i && r.left < e[i - 1][1].right - 0.5),
+            mid:
+              Math.max(...e.map(([, r]) => (r.top + r.bottom) / 2)) -
+              Math.min(...e.map(([, r]) => (r.top + r.bottom) / 2)),
+            end: e.at(-1)[1].right,
+            cut: document.getElementById('pppos').scrollWidth > document.getElementById('pppos').clientWidth + 1,
+            pill: [e[0][1].x, e[0][1].y, e[0][1].width],
+            neck: document.getElementById('neck').getBoundingClientRect().top + scrollY,
+          };
+        });
+        assert.ok(!m.lap && !m.cut && m.mid <= 1.5 && m.end <= w, `${at} ${why}: ${JSON.stringify(m)}`);
+        return [...m.pill.filter((_, i) => i !== 1), m.neck];
+      };
+      if (meter && lang === 'en') assert.equal(await page.innerText('#pchart .pch > span'), '16 bars · 4/4', at);
+      const a = await look('stopped');
+      await page.evaluate(() => document.querySelector('#pprow .pc[data-k="15"]').click());
+      assert.deepEqual(await look('16.3'), a, at);
+      await page.tap('#play');
+      assert.deepEqual(await look('counting in'), a, at);
+      await pos(page, /16\.3$/);
+      await swipe(page, 150);
+      assert.deepEqual(await look('held'), a, at);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
 });
 
 test('phone, Progression: Fretboard and Sound sheets, keys, and a pan kept through chords, panels and rotation', async () => {

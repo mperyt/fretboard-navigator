@@ -49,6 +49,22 @@ function where(e) {
 // An event said in full: its number, numeral, symbol, length, place and notes (n: how many there are).
 const cellLabel = (e, n) =>
   L('pp_cell', { n: e.k + 1, m: n, rn: e.rn, c: e.sym, b: beatsText(e.beats), at: where(e), notes: e.notes.join(' ') });
+// The chart's name opens the presets (Maciej, 21 Dec 2026); Save as… and Delete stay in Edit. On a phone the name is in
+// the same place in both modes, so in Edit it has them too (the desktop's Preset menu is hidden there).
+export function nameUi() {
+  const nm = chartName(),
+    items = pview() === 'practice' ? presetItems() : presetActions();
+  menu($('pppick'), {
+    items,
+    value: items.some(x => String(x[0]) === String(st.psel)) ? st.psel : null,
+    text: nm.name,
+    label: L('preset'),
+    tip: nm.name + '. ' + (nm.mod ? L('t_pmod') : L('t_preset')),
+    mark: nm.mod ? { icon: 'asterisk', label: L('pr_mod') } : null,
+    always: true, // the same preset again brings it back as saved
+    onSelect: v => pickPreset(v),
+  });
+}
 // Called by progUi() on every ui(): the switch, then Practice or the editor, and the strip (not on every beat).
 export function practiceUi() {
   if (!st.chips.length) st.pview = 'edit'; // an empty chart opens in Edit, and stays there once chords come
@@ -72,20 +88,7 @@ export function practiceUi() {
   $('pprow').setAttribute('aria-description', L('pp_hint'));
   if (!pr) TL = null;
   if (!pr && !compact()) return;
-  // The chart's name opens the presets (Maciej, 21 Dec 2026); Save as… and Delete stay in Edit. On a phone the name is
-  // in the same place in both modes, so in Edit it has them too (the desktop's Preset menu is hidden there).
-  const nm = chartName(),
-    items = pr ? presetItems() : presetActions();
-  menu($('pppick'), {
-    items,
-    value: items.some(x => String(x[0]) === String(st.psel)) ? st.psel : null,
-    text: nm.name,
-    label: L('preset'),
-    tip: nm.name + '. ' + (nm.mod ? L('t_pmod') : L('t_preset')),
-    mark: nm.mod ? { icon: 'asterisk', label: L('pr_mod') } : null,
-    always: true, // the same preset again brings it back as saved
-    onSelect: v => pickPreset(v),
-  });
+  nameUi();
   if (!pr) return;
   TL = timeline(rt.PROG, st.bpb);
   transposeMenu($('ppkey'));
