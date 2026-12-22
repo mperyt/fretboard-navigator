@@ -192,19 +192,22 @@ export function fitHeader(force) {
       .join('|');
   if (key === fitK && force !== true) return;
   fitK = key;
-  hd.classList.remove('wrap', 'narrow', 'fgrid', 'cmpnav', 'row');
-  const right = R(nav).right + 0.5;
+  hd.classList.remove('wrap', 'narrow', 'fgrid');
   fitW = innerWidth;
   // a phone: the name, the View field and the gear, the two summaries on the next row; in short landscape all on
-  // one row when the summaries fit there whole
+  // one row when the summaries fit there whole. The phone's classes are never taken off to measure: the desktop header
+  // is wider than a phone, and the browser would then move the page back to its top.
   if (document.documentElement.classList.contains('cmp')) {
+    const land = document.documentElement.classList.contains('cmp-l');
     hd.classList.add('cmpnav');
-    if (!document.documentElement.classList.contains('cmp-l')) return;
-    hd.classList.add('row');
+    hd.classList.toggle('row', land);
+    if (!land) return;
     const cut = [...nav.querySelectorAll('.sum-v')].some(e => e.scrollWidth > e.clientWidth + 1);
     if (cut || R($('prefwrap')).right > R(nav).right + 0.5) hd.classList.remove('row');
     return;
   }
+  hd.classList.remove('cmpnav', 'row');
+  const right = R(nav).right + 0.5;
   if (R($('prefwrap')).right <= right) return;
   hd.classList.add('wrap');
   const tabs = $('view');

@@ -48,6 +48,7 @@ import { progUi, openShared } from './view-prog.js';
 import { progStop, idleText } from './prog-play.js';
 import { layout, anchor } from './pan.js';
 globalThis.__fn = {
+  rt,
   SC,
   cagedWindows,
   boxWin,

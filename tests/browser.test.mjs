@@ -4208,6 +4208,9 @@ test('phone review 1 and 4: the pick bar is readable, and a root to pick is neve
     [320, 480, { rdir: 'both', rstyle: 'free', nps: 0 }, 'fr', 'dark'],
     [375, 598, { rdir: 'up', rstyle: 'oct' }, 'fr', 'light'],
     [343, 550, { t: 9, rdir: 'both', rstyle: 'free', nps: 0 }, 'en', 'dark'], // A major, the retest's case
+    // long interval summaries wrap the header and push the neck down
+    [375, 598, { nn: 'solf', lab: 'b', rdir: 'both', rstyle: 'free', nps: 0 }, 'fr', 'light'],
+    [375, 598, { nn: 'solf', lab: 'b', rdir: 'up', rstyle: 'oct' }, 'fr', 'dark'],
   ]) {
     const ctx = await seeded(
       { view: 'run', t: 0, sc: 'maj', lab: 'n', rbox: false, lang, theme, ...s },
@@ -4224,7 +4227,7 @@ test('phone review 1 and 4: the pick bar is readable, and a root to pick is neve
     assert.ok(c.text.length > 10, 'an instruction');
     assert.ok(contrast(c.fg, c.bg) >= 4.5, `${w}×${h} ${theme}: contrast ${contrast(c.fg, c.bg).toFixed(2)}`);
     assert.equal(await page.isVisible('.legend .pickmsg'), false, 'no second instruction under the neck');
-    // at least one ringed root whole in view, 6 px or more above the bottom bar, and the topmost thing at its centre
+    // at least one ringed root whole in view, 8 px or more above the bottom bar, and the topmost thing at its centre
     // and at four points just inside its ring
     const whole = await page.evaluate(() => {
       const d = document.getElementById('tbdock'),
@@ -4232,7 +4235,9 @@ test('phone review 1 and 4: the pick bar is readable, and a root to pick is neve
         ok = [];
       for (const g of document.querySelectorAll('#neck g[data-pick]')) {
         const r = g.querySelector('.pickring').getBoundingClientRect();
-        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > bar - 6) continue;
+        // 8 px clear of the bar, the ring's drawn line (half of it outside the circle) included
+        const line = (1.25 * document.getElementById('neck').getBoundingClientRect().width) / 1240;
+        if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom + line > bar - 8 + 0.01) continue;
         const cx = r.left + r.width / 2,
           cy = r.top + r.height / 2,
           pts = [
@@ -4546,6 +4551,138 @@ test('phone retest 2: a Show box button for each box whose ear is out of view, b
   assert.ok(j[0] || j[1], 'after rotation, a box out of reach has its button');
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+// Where the neck is between the window's top and the bottom bar: its svg and its fret numbers.
+const neckRoom = page =>
+  page.evaluate(() => {
+    const n = document.getElementById('neck').getBoundingClientRect(),
+      d = document.getElementById('tbdock'),
+      f = [...document.querySelectorAll('#neck text')].map(t => t.getBoundingClientRect().bottom);
+    return {
+      top: n.top,
+      bottom: n.bottom,
+      nums: Math.max(...f),
+      bar: d.getClientRects().length ? d.getBoundingClientRect().top : innerHeight,
+      y: scrollY,
+    };
+  });
+const inRoom = (r, msg) =>
+  assert.ok(r.top >= -0.01 && r.bottom <= r.bar + 0.01 && r.nums <= r.bar, `${msg}: ${JSON.stringify(r)}`);
+const FR_LONG = { lang: 'fr', nn: 'solf', lab: 'b' };
+
+test('phone retest 4: Play and Back to start bring the whole neck above the bottom bar; a scroll by the player stays', async () => {
+  const one = { view: 'one', str: 5 },
+    both = { view: 'run', rdir: 'both', rstyle: 'free', nps: 0 };
+  for (const [w, h, s] of [
+    [320, 480, { lang: 'en', ...one }],
+    [320, 480, { lang: 'en', ...both }],
+    [320, 480, { ...FR_LONG, ...one }],
+    [343, 550, { ...FR_LONG, ...both }],
+    [343, 550, { ...FR_LONG, ...both, rdir: 'up', rstyle: 'oct' }], // wider than the window: Back to start shows
+  ]) {
+    const ctx = await seeded(
+      { t: 9, sc: 'maj', loop: true, ...s },
+      { viewport: { width: w, height: h }, hasTouch: true, isMobile: true },
+    );
+    const { page, errors } = await openPage(ctx);
+    const at = `${w}×${h} ${s.lang} ${s.view}`,
+      before = await neckRoom(page);
+    assert.ok(before.bottom > before.bar, `${at}: the bar covers the neck at the top of the page`);
+    await page.tap('#play');
+    await page.waitForTimeout(500);
+    inRoom(await neckRoom(page), `${at}, Play from the top`);
+    // the layout moves by itself (the web fonts arrive): the neck is brought back above the bar
+    await page.evaluate(() => {
+      document.getElementById('hd').style.paddingBottom = '40px';
+      document.fonts.dispatchEvent(new Event('loadingdone'));
+    });
+    await page.waitForTimeout(200);
+    inRoom(await neckRoom(page), `${at}, after the fonts`);
+    // the player scrolls the page while it plays: it stays there, through more notes and a late layout change
+    await finger(page, line([w / 2, 60], [w / 2, 200]));
+    await page.waitForTimeout(700);
+    const moved = (await neckRoom(page)).y;
+    await page.evaluate(() => document.fonts.dispatchEvent(new Event('loadingdone')));
+    await page.waitForTimeout(900);
+    assert.equal((await neckRoom(page)).y, moved, `${at}: the player's scroll is kept`);
+    await page.tap('#play'); // stop
+    // from far below the neck, Play brings it back down into view
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(350);
+    assert.ok((await neckRoom(page)).top < 0);
+    await page.tap('#play');
+    await page.waitForTimeout(400);
+    inRoom(await neckRoom(page), `${at}, Play from below`);
+    await page.tap('#play');
+    if (s.rstyle === 'oct') {
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(350);
+      await page.tap('#rhome');
+      await page.waitForTimeout(300);
+      inRoom(await neckRoom(page), `${at}, Back to start`);
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('phone retest 4: when the neck cannot fit above the bar, the string being played is in view', async () => {
+  const ctx = await seeded(
+    { view: 'run', t: 9, sc: 'maj', lang: 'en', rdir: 'up', rstyle: 'oct', bpm: 200 },
+    { viewport: { width: 320, height: 240 }, hasTouch: true, isMobile: true },
+  );
+  const { page, errors } = await openPage(ctx);
+  await page.tap('#play');
+  await page.waitForFunction(() => __fn.rt.cur);
+  const seen = new Set();
+  for (let i = 0; i < 14; i++) {
+    await page.waitForTimeout(150);
+    const r = await page.evaluate(() => {
+      const c = __fn.rt.cur;
+      if (!c) return null;
+      const n = document.getElementById('neck').getBoundingClientRect();
+      return {
+        s: c[0],
+        y: n.top + ((30 + 30 * c[0]) / 240) * n.height,
+        bar: document.getElementById('tbdock').getBoundingClientRect().top,
+      };
+    });
+    if (!r) break;
+    seen.add(r.s);
+    assert.ok(r.y >= 15 && r.y <= r.bar - 15, JSON.stringify(r));
+  }
+  assert.ok(seen.size >= 3, 'several strings were played');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('phone retest 4: landscape string buttons are at least 44 × 44 px, the neck still fits, Play too', async () => {
+  for (const [w, h, s] of [
+    [667, 375, { lang: 'en' }],
+    [844, 390, { lang: 'en' }],
+    [667, 375, FR_LONG],
+    [844, 390, FR_LONG],
+  ]) {
+    const ctx = await seeded(
+      { view: 'one', t: 9, sc: 'maj', str: 5, ...s },
+      { viewport: { width: w, height: h }, hasTouch: true, isMobile: true },
+    );
+    const { page, errors } = await openPage(ctx);
+    for (const b of await page.$$('#str button')) {
+      const r = await b.boundingBox();
+      assert.ok(r.width >= 44 && r.height >= 44 && r.x >= 0 && r.x + r.width <= w, `${w}×${h}: ${JSON.stringify(r)}`);
+    }
+    const tb = await page.locator('#tbar').boundingBox();
+    if (w === 844) assert.ok(tb.height < 70, `${w}×${h} ${s.lang}: the toolbar on one row (${tb.height})`);
+    await page.tap('#play');
+    await page.waitForTimeout(300);
+    inRoom(await neckRoom(page), `${w}×${h} ${s.lang}`);
+    const p = await page.locator('#play').boundingBox();
+    assert.ok(p.y >= 0 && p.y + p.height <= h, 'Play in view');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
 });
 
 test('phone retest 3: real touch: a tap through an ear plays one note, drags and pans play none', async () => {

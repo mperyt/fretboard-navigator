@@ -2005,7 +2005,7 @@ html:not(.cmp) .cmp-only {
   touch-action: manipulation;
 }
 .cmp-l .tb-tempo input[type='range'] {
-  width: 80px;
+  width: 64px;
 }
 /* One string: the six strings in one row, numbered and named (6 · E … 1 · e) */
 .cmp #str {
@@ -2019,6 +2019,9 @@ html:not(.cmp) .cmp-only {
   min-width: 0;
   padding: 0 4px;
   white-space: nowrap;
+}
+.cmp-l #str > button {
+  min-width: 44px;
 }
 /* portrait: Play, Loop, Follow, Export and the tempo in a bar at the bottom, within the thumb's reach (not in
    Progression, which stage 02B lays out) */

@@ -101,14 +101,22 @@ let ourScroll = 0,
 function fitLand() {
   if (LAY !== 'l' || busy()) return;
   const n = $('neck').getBoundingClientRect();
-  if (n.bottom <= innerHeight) return;
+  // also when a rotation left the toolbar partly above the window; not when the player reads further down the page
+  if (n.bottom <= innerHeight && ($('tbar').getBoundingClientRect().top >= 0 || n.bottom <= 0)) return;
   ourScroll = performance.now() + 300;
   scrollTo({ top: Math.max(0, $('tbar').getBoundingClientRect().top + scrollY - 4), behavior: 'auto' });
 }
+let hand = 0, // until when a scroll of the page counts as the player's own (not the browser's, on a rotation)
+  goal = null; // what is kept in view while it plays or a root is picked (aim(), below)
+for (const ev of ['touchmove', 'wheel', 'keydown', 'mousedown'])
+  addEventListener(ev, () => (hand = performance.now() + 1500), { passive: true, capture: true });
 addEventListener(
   'scroll',
   () => {
-    if (performance.now() > ourScroll) paged = true;
+    const now = performance.now();
+    if (now <= ourScroll) return;
+    paged = true;
+    if (now < hand) goal = null; // the player looks elsewhere on the page: it stays there
   },
   { passive: true },
 );
@@ -213,6 +221,12 @@ function dockTop() {
   const d = $('tbdock');
   return html.classList.contains('docked') && d.getClientRects().length ? d.getBoundingClientRect().top : innerHeight; // fixed: no offsetParent
 }
+// Scrolls the page by whole pixels, always enough (a fraction would be cut off).
+function scrollPage(by) {
+  if (!by) return;
+  ourScroll = performance.now() + 300;
+  scrollBy({ top: by > 0 ? Math.ceil(by) : Math.floor(by), behavior: 'auto' });
+}
 function clearDock() {
   const d = dockTop() - 8, // a clear gap above the bar
     wr = wrap().getBoundingClientRect(),
@@ -220,18 +234,53 @@ function clearDock() {
   // the root to pick (its whole ring) that needs the least scroll, among those in view across
   let need = Infinity;
   for (const g of $('neck').querySelectorAll('g[data-pick]')) {
-    const r = g.getBoundingClientRect();
+    const r = g.getBoundingClientRect(), // without the ring's line, half of which is drawn outside
+      line = (parseFloat(getComputedStyle(g.querySelector('.pickring')).strokeWidth) / 2) * (n.width / GEO.W);
     if (r.left < wr.left || r.right > wr.right) continue;
-    need = Math.min(need, r.bottom - d);
+    need = Math.min(need, r.bottom + line - d);
   }
   if (need === Infinity) need = n.top + ((GEO.Y0 + 5 * GEO.SP + 18) / GEO.H) * n.height - d; // none: the low E string
-  if (need <= 0) return;
   // the whole ring above the bar comes first; the pick bar above may then go partly out of view
-  ourScroll = performance.now() + 300;
-  scrollBy({ top: need, behavior: 'auto' });
+  if (need > 0) scrollPage(need);
+}
+// Play and Back to start on a phone: the whole neck with its fret numbers between the window's top and the bar at the
+// bottom, with the least scroll; when the room is too low, the strings and numbers without the margins, else the
+// string of the note n (tight: the page then follows the note from string to string).
+let tight = false;
+function showNeck(n) {
+  const d = dockTop(),
+    r = $('neck').getBoundingClientRect(),
+    y = u => r.top + (u / GEO.H) * r.height,
+    str = GEO.Y0 + n[0] * GEO.SP,
+    all = [
+      [0, GEO.H],
+      [GEO.Y0 - 18, GEO.Y0 + 5 * GEO.SP + 46],
+      [str - 20, str + 20],
+    ],
+    k = all.findIndex(([a, b]) => y(b) - y(a) <= d),
+    [a, b] = all[k < 0 ? 2 : k];
+  tight = k !== 0 && k !== 1;
+  if (y(b) > d) scrollPage(y(b) - d);
+  else if (y(a) < 0) scrollPage(y(a));
+}
+const showPlayed = () => rt.playing && rt.R && showNeck(rt.cur || rt.R.steps[0].n);
+// Brings f's part of the neck into view once the page is laid out, and again when the layout changes by itself (the
+// bar wraps, the fonts arrive, a rotation) as long as it plays or picks and the player has not moved the page.
+function aim(f) {
+  goal = f;
+  requestAnimationFrame(() => requestAnimationFrame(reaim));
+}
+function reaim() {
+  if (!goal || !compact() || busy() || document.querySelector('.sums [aria-expanded=true]')) return;
+  goal();
+  if (!rt.playing && !rt.picking) goal = null;
 }
 if (typeof ResizeObserver === 'function')
-  new ResizeObserver(() => html.style.setProperty('--dockh', $('tbdock').offsetHeight + 'px')).observe($('tbdock'));
+  new ResizeObserver(() => {
+    html.style.setProperty('--dockh', $('tbdock').offsetHeight + 'px');
+    reaim();
+  }).observe($('tbdock'));
+if (document.fonts) document.fonts.addEventListener('loadingdone', () => requestAnimationFrame(reaim));
 
 // After every ui(): the neck's size, then where it is (see plan), then the buttons that depend on it.
 export function anchor() {
@@ -275,14 +324,12 @@ function resized() {
     settleT = setTimeout(settle, 350);
   }
   keepPan();
+  if (wNew) reaim();
 }
 function settle() {
-  if (!sizeNeck(true)) {
-    if (!paged) fitLand();
-    return;
-  }
-  keepPan();
+  if (sizeNeck(true)) keepPan();
   if (!paged) fitLand();
+  reaim();
 }
 function keepPan() {
   const g = G(),
@@ -340,6 +387,7 @@ function travel(n) {
   return lastD;
 }
 export function followNote(n, force) {
+  if (tight && goal === showPlayed) reaim();
   const dir = travel(n);
   if (st.view === 'map' || !st.follow || (held && !force)) return;
   const g = G();
@@ -356,6 +404,7 @@ export function followNote(n, force) {
 export function followStart() {
   held = false;
   lastF = null;
+  if (compact()) aim(showPlayed);
   followUi();
 }
 
@@ -407,7 +456,10 @@ $('follow').onclick = () => {
 };
 $('rhome').onclick = () => {
   if (rt.playing) held = true; // the player asked to look at the start: following waits
-  frameRun(model(st));
+  const m = model(st),
+    q = seqFor(st, m);
+  frameRun(m);
+  if (compact() && q.length) aim(() => showNeck(q[0]));
   followUi();
 };
 // Show box 1 / 2: a button at the edge of the neck, on the side where that box lies out of view (two boxes that cannot
@@ -463,7 +515,7 @@ function pickBar() {
   const on = compact() && st.view === 'run' && rt.picking,
     was = !$('pickbar').hidden;
   $('pickbar').hidden = !on;
-  if (on && !was) requestAnimationFrame(() => requestAnimationFrame(clearDock)); // laid out with the bar
+  if (on && !was) aim(clearDock); // laid out with the bar
   if (on) $('pickbartxt').textContent = L(st.rdir === 'both' ? 'pk_bar_both' : 'pk_bar');
 }
 $('pickcancel').onclick = () => {
