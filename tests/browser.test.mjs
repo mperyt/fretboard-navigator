@@ -1359,6 +1359,55 @@ test('back on the page with nothing playing, the next sound uses a new audio con
   await ctx.close();
 });
 
+test('with nothing playing the audio closes, so the computer can sleep; the next sound works', async () => {
+  const ctx = await browser.newContext();
+  // The 10 s of silence before the audio closes count as 1 s here.
+  await ctx.addInitScript(() => {
+    const so = window.setTimeout;
+    window.setTimeout = (f, d, ...a) => so(f, d >= 10000 ? d - 9000 : d, ...a);
+  });
+  const { page, errors } = await openPage(ctx);
+  const closed = () => page.waitForFunction(() => window.__ac.state === 'closed', null, { timeout: 10000 });
+  // records the audio time at which the current context closes
+  const spyClose = () =>
+    page.evaluate(() => {
+      const c = window.__ac,
+        close = c.close.bind(c);
+      c.close = () => ((window.__closedAt = c.currentTime), close());
+    });
+
+  // while a loop plays, the audio stays open, however long
+  if ((await page.getAttribute('#loop', 'aria-pressed')) !== 'true') await page.click('#loop');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__notes.length > 0);
+  await page.evaluate(() => (window.__first = window.__ac));
+  await page.waitForFunction(() => window.__first.currentTime > 3);
+  assert.ok(await page.evaluate(() => window.__ac === window.__first && window.__ac.state === 'running'));
+  await page.click('#play');
+  await closed();
+
+  // a single note rings to its end (1 s) before the silence is counted
+  await page.evaluate(() => (window.__osc.length = 0));
+  await page.click('#neck g[data-s]');
+  await page.waitForFunction(() => window.__osc.length === 1 && window.__ac.state === 'running');
+  assert.ok(await page.evaluate(() => window.__ac !== window.__first), 'the note plays in a new context');
+  await spyClose();
+  await closed();
+  const rang = await page.evaluate(() => window.__closedAt - window.__osc[0].t);
+  assert.ok(rang > 1.5, `the note is not cut off: closed ${rang.toFixed(2)} s after it started`);
+
+  // Play again, pressed long after: starts, and the pending close does not end it
+  await page.click('#neck g[data-s]');
+  await page.click('#play');
+  await page.waitForFunction(() => window.__ac.currentTime > 3);
+  assert.equal(await page.evaluate(() => window.__ac.state), 'running');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await page.click('#play');
+  await closed();
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('with a slow audio output, the page shows what is heard, not what is sent', async () => {
   const ctx = await browser.newContext();
   // Like Bluetooth headphones: sound reaches the ears 0.8 s after it is played.
