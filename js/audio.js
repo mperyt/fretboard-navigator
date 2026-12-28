@@ -8,7 +8,8 @@
 
 const LOOKAHEAD = 0.12,
   HIDDEN_LOOKAHEAD = 3,
-  TICK_MS = 25;
+  TICK_MS = 25,
+  IDLE = 10;
 const ahead = () => (document.hidden ? HIDDEN_LOOKAHEAD : LOOKAHEAD);
 let ac = null,
   onBlocked = () => {},
@@ -48,11 +49,24 @@ function awake() {
     l.release().catch(() => {});
   }
 }
+// An open AudioContext keeps the speaker in use even in silence, so the computer never goes to sleep by
+// itself. So IDLE seconds after the last sound has died away, with nothing playing, it is closed; the
+// next sound makes a new one, as the first sound of the visit does. (Closed, not suspended: Safari's
+// resume() can stay pending for good.) Called after each sound outside playback and when playback ends.
+let idle = 0,
+  soundEnd = 0; // audio time at which the last sound scheduled ends
+function rest() {
+  clearTimeout(idle);
+  if (!ac || running.size) return;
+  const left = Math.max(0, soundEnd - heardNow());
+  idle = setTimeout(fresh, (left + IDLE) * 1000);
+}
 // After the user has been in another tab or app, Safari can leave the AudioContext saying 'running'
 // while it stays silent; a new one plays. So when the page comes back with nothing playing, the
 // next sound starts a new context.
 function fresh() {
   if (!ac || running.size) return;
+  clearTimeout(idle);
   const c = ac;
   ac = null;
   try {
@@ -78,7 +92,10 @@ export function ensureAC() {
       } catch (e) {}
     }
     if (ac && ac.state === 'closed') ac = null;
-    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+    if (!ac) {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      soundEnd = 0; // its clock starts at 0
+    }
     if (ac.state !== 'running') {
       const c = ac;
       let done = false;
@@ -115,9 +132,12 @@ function heardNow() {
 }
 
 const mf = x => 440 * Math.pow(2, (x - 69) / 12);
-// Sounds started from a scheduler's step() are remembered, so stopping it can silence those not yet heard.
-const keep = (t, g) => {
+// Every sound comes through here (it starts at t and ends at `end`). Those started from a scheduler's step()
+// are remembered, so stopping it can silence the ones not yet heard.
+const keep = (t, g, end) => {
+  soundEnd = Math.max(soundEnd, end);
   if (owner) owner.sounds.push({ t, g });
+  else rest();
   return g;
 };
 
@@ -133,7 +153,7 @@ function tone(type, freq, t, dur, vol, att) {
   g.connect(ac.destination);
   o.start(t);
   o.stop(t + dur + 0.05);
-  return keep(t, g);
+  return keep(t, g, t + dur + 0.05);
 }
 // Metronome click; accent on beat 1.
 export function clickAt(t, accent) {
@@ -169,7 +189,7 @@ export function pluck(m, t) {
   g.connect(ac.destination);
   o.start(t);
   o.stop(t + 1);
-  keep(t, g);
+  keep(t, g, t + 1);
 }
 
 // Starts a scheduler. Returns { stop() }, or null when sound cannot start.
@@ -196,6 +216,7 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
           try {
             x.g.disconnect();
           } catch (e) {}
+    rest();
   };
   s.finish = () => {
     if (!s.stopped) {

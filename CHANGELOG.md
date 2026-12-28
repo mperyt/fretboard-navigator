@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 24 December 2026
+
+- #41 The computer can go to sleep by itself again: ten seconds after the last sound, with nothing playing, Neckster closes its audio connection.
+
 ## 22 December 2026
 
 - #39 Progression: choosing another scale changes only the notes you practise; the backing keeps its chords (and plays on), whatever the scale a preset was opened in. Transpose shows the key and goes back to the original one; Reharmonise from scale… in Edit changes the chords on purpose, with a preview and undo.
