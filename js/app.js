@@ -46,7 +46,9 @@ import { stop, scaleUi } from './view-scale.js';
 import { runUi } from './view-run.js';
 import { progUi, openShared } from './view-prog.js';
 import { progStop, idleText } from './prog-play.js';
+import { layout, anchor } from './pan.js';
 globalThis.__fn = {
+  rt,
   SC,
   cagedWindows,
   boxWin,
@@ -130,7 +132,9 @@ export function ui() {
   legend(m, seven);
   scaleInfo(m, seven);
   draw();
+  anchor(); // on a phone: where the neck is scrolled (each view's own place) and the buttons that depend on it
 }
+layout(); // phone or desktop layout, before the first drawing
 tooltips();
 initKeys();
 document.querySelectorAll('[data-ic]').forEach(el => (el.outerHTML = icon(el.dataset.ic)));
