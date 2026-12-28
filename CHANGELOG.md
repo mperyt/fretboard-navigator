@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 24 December 2026
+
+- #41 The computer can go to sleep by itself again: ten seconds after the last sound, with nothing playing, Neckster closes its audio connection.
+
 ## 22 December 2026
 
 - #40 On a phone, Progression keeps its scrolling chord strip in a compact form, with the beats of the bar, above a bigger neck; Practice and Edit are one switch beside the chart's name, always in the same place; the number of bars opens every bar, in one row up to four bars; Fretboard and Sound hold the less used controls; View, the key, the labels and the presets open where they are tapped; on its side, the controls sit beside the neck with Play always in view.
