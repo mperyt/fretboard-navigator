@@ -27,6 +27,7 @@ export const DEF = {
   rdir: 'up', // up, down or both (the way up, then back down in its own fingering)
   bhint: false, // the Both hint under the neck was seen (after a first Play in Both)
   loop: false,
+  follow: true, // on a phone, the neck follows the note being heard in One string and Diagonal run (Follow)
   chips: CANON,
   csc: 'maj', // the chart's own key scale (maj, min, hmin): what its chips are read in; sc is the scale practised
   ct: 9, // the tonic the chart was opened in (Original key)

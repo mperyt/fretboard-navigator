@@ -33,6 +33,7 @@ import { L, strLab } from './i18n.js';
 import { boxOn } from './box.js';
 import { bendsOn, bendMode, bendPick } from './bends.js';
 import { set, draw } from './app.js';
+import { GEO, noteX, boxL, boxR } from './pan.js';
 export const COL = { root: ['#e5484d', '#ffffff'], core: ['#f5b83d', '#3a2600'], add: ['#4f8ff7', '#ffffff'] };
 export const LUP = '#ff6b4a',
   LDN = '#5ec8ff',
@@ -117,11 +118,11 @@ export function goldMark(x, cy, d) {
 function viewFrets() {
   const n = $('neck').getBoundingClientRect(),
     w = $('neck').closest('.neckwrap').getBoundingClientRect(),
-    k = 1240 / n.width;
+    k = GEO.W / n.width;
   if (!n.width) return [0, FMAX];
   return [
-    Math.max(0, Math.ceil(((w.left - n.left) * k + 17 - 70) / 52 + 0.5)),
-    Math.min(FMAX, Math.floor(((w.right - n.left) * k - 38 - 70) / 52 + 0.5)),
+    Math.max(0, Math.ceil(((w.left - n.left) * k + 17 - GEO.NUT) / GEO.FW + 0.5)),
+    Math.min(FMAX, Math.floor(((w.right - n.left) * k - 38 - GEO.NUT) / GEO.FW + 0.5)),
   ];
 }
 // The Golden bend among the candidates G (rt.bends.gold): the one shown stays while it is in view and nothing else
@@ -153,11 +154,8 @@ export function dotCol(m, pc, ref) {
 }
 export function drawNeck(st) {
   const m = model(st),
-    NUT = 70,
-    FW = 52,
-    Y0 = 30,
-    SP = 30;
-  const fx = f => (f === 0 ? NUT - 24 : NUT + (f - 0.5) * FW),
+    { NUT, FW, Y0, SP } = GEO; // one transform for the notes, lines, rings, boxes, ears and scrolling (js/pan.js)
+  const fx = noteX,
     sy = s => Y0 + s * SP;
   let h = `<rect x="${NUT}" y="${Y0 - 16}" width="${FMAX * FW}" height="${5 * SP + 32}" rx="3" fill="#241510"/>`;
   // The box overlay: in Neck map it dims the notes outside the shape; in Diagonal run it only adds the outline.
@@ -189,8 +187,8 @@ export function drawNeck(st) {
     const B = B0.map(b => b && b.slice());
     const hasB = B.map((b, s) => s).filter(s => B[s]);
     if (hasB.length) for (let s = hasB[0] + 1; s < hasB[hasB.length - 1]; s++) if (!B[s]) B[s] = B[s - 1].slice();
-    const xl = s => (B[s][0] === 0 ? NUT - 46 : NUT + (B[s][0] - 1) * FW),
-      xr = s => NUT + B[s][1] * FW,
+    const xl = s => boxL(B[s][0]),
+      xr = s => boxR(B[s][1]),
       top = s => sy(s) - SP / 2,
       ss = [0, 1, 2, 3, 4, 5].filter(s => B[s]),
       pts = [];
@@ -388,7 +386,7 @@ export function drawNeck(st) {
         h += `<g class="shmark" style="pointer-events:none"><rect x="${fx(f) - 23.5}" y="${sy(s) - bh / 2}" width="3" height="${bh}" rx="1" fill="${cl}" stroke="#ffffff" stroke-width=".8"/><rect x="${fx(f) + 20.5}" y="${sy(s) - bh / 2}" width="3" height="${bh}" rx="1" fill="${cr}" stroke="#ffffff" stroke-width=".8"/></g>`;
       }
       if (pk != null)
-        h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5"/>`;
+        h += `<circle class="pickring" cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="#ffffff" stroke-width="2.5" pointer-events="all"/>`;
       if (inC) {
         const g = !!(GT && GT.has(pc));
         // in front of the nut the ring is on the page, not on the neck: drawn in the ink colour
