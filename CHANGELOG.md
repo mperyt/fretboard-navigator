@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 29 December 2026
+
+- #42 Progression: each chord now fades over its own whole length, so a chord held for several bars is heard until the next one, at any tempo; Stop and Backing off silence it at once.
+
 ## 24 December 2026
 
 - #41 The computer can go to sleep by itself again: ten seconds after the last sound, with nothing playing, Neckster closes its audio connection.
