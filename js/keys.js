@@ -4,6 +4,7 @@ import { rt } from './state.js';
 import { L } from './i18n.js';
 import { setPick } from './view-run.js';
 import { toggleLab } from './header.js';
+import { progPhone, chartOpen, openChart } from './prog-phone.js';
 // The list of shortcuts in the ? dialog.
 export function keyList() {
   const kbd = k => `<kbd>${esc(k)}</kbd>`;
@@ -30,7 +31,10 @@ export function keyList() {
 // Keyboard shortcuts. A key acts only when its control is shown (and enabled) in the current view, never while
 // typing in a text field or a select, nor with Ctrl, Cmd, Alt or Meta held. On a focused button or slider, Space
 // and the arrow keys keep their usual job; elsewhere (the page, the neck, the toolbar background) they are shortcuts.
-const shown = el => !!el && !el.disabled && el.getClientRects().length > 0;
+// A control in a closed sheet of Progression on a phone (Fretboard) counts as shown when the sheet's button is.
+const vis = el => el.getClientRects().length > 0 && !el.closest('[inert]');
+const shown = el =>
+  !!el && !el.disabled && (vis(el) || (!el.hidden && progPhone() && !!el.closest('.tb-sheet') && vis($('pfretbtn'))));
 function openKeys() {
   const d = $('keys');
   if (!d.open) d.showModal();
@@ -47,6 +51,12 @@ export function initKeys() {
     if (e.key === 'Escape' && rt.picking) {
       e.preventDefault();
       setPick(false);
+      return;
+    }
+    // the chart sheet (a phone) closes with Esc; behind it nothing acts, Play, Loop and the tempo do
+    if (e.key === 'Escape' && chartOpen()) {
+      e.preventDefault();
+      openChart(false);
       return;
     }
     const t = e.target,
@@ -81,7 +91,7 @@ export function initKeys() {
     else if (k === 'l' || k === 'L') el = $('loop');
     else if (k === 'd' || k === 'D') {
       // D: Notes and the last numeric labels; no control to click (Labels is a menu)
-      if (!shown($('labsel'))) return;
+      if (!shown($('labsel')) && !shown($('labsum'))) return;
       e.preventDefault();
       toggleLab();
       return;
