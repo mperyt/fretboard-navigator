@@ -1010,6 +1010,93 @@ export function guideTones(c) {
   });
   return out;
 }
+// ---------- Bend targets ----------
+// Bends that land on a tone of chord c from string s, fret f: [{d, pitch, pc, name, fn}], d semitones up (1: a half
+// step, 2: a whole step), pitch the MIDI note reached at the same fret, pc its pitch class, name its spelling in the
+// chord (raw, shown with pretty), fn its place in the chord ('1', 'b3', '3', … '9'). Only the chord decides: not the
+// key, the box or the frets that exist. A slash chord's bass outside the chord is no target.
+export const BEND_STEPS = [1, 2];
+export function bendsAt(s, f, c) {
+  const own = c.pcs.slice(0, c.tones ?? c.pcs.length),
+    ninth = (QM[c.q] || []).includes(14);
+  return BEND_STEPS.map(d => ({ d, pitch: OPEN[s] + f + d }))
+    .map(b => ({ ...b, pc: b.pitch % 12 }))
+    .filter(b => own.includes(b.pc))
+    .map(b => ({ ...b, name: c.raw[b.pc], fn: c.iv[b.pc] === '2' && ninth ? '9' : c.iv[b.pc] }));
+}
+// The strings bends are suggested on (indexes: high e, B, G). The pitch rule above does not depend on it.
+export const BEND_STRINGS = [0, 1, 2];
+// The cues to draw for chord c: [{s, f, to: bendsAt}], from the fretted scale notes of BEND_STRINGS that are inside
+// box (from boxSel or dualSel; null: the whole neck) and among shown ([[string, fret], ...]; null: all of them).
+export function bendTargets(st, m, c, box, shown) {
+  const key = n => n[0] + '-' + n[1],
+    only = [box && box.notes, shown].filter(Boolean).map(l => new Set(l.map(key))),
+    out = [];
+  for (const s of BEND_STRINGS)
+    for (let f = 1; f <= FMAX; f++) {
+      if (!visible(st, m, s, f) || only.some(o => !o.has(key([s, f])))) continue;
+      const to = bendsAt(s, f, c);
+      if (to.length) out.push({ s, f, to });
+    }
+  return out;
+}
+// Golden bend: the one bend to start during a chord (cur) that lands on the next one (next).
+// The same harmony: same root, same tones (a bass note under it changes nothing).
+const ownPcs = c => c.pcs.slice(0, c.tones ?? c.pcs.length);
+export const sameHarmony = (a, b) => a.root === b.root && [...ownPcs(a)].sort().join() === [...ownPcs(b)].sort().join();
+// How strong a landing note is: 0 the next chord's third or seventh, 1 its root or an altered fifth, 2 its fifth,
+// 3 any other tone (suspended, sixth, ninth).
+const goldTier = (b, next) =>
+  guideTones(next).some(g => g.pc === b.pc) ? 0 : ['1', 'b5', '#5'].includes(b.fn) ? 1 : b.fn === '5' ? 2 : 3;
+// Every candidate [{s, f, to, from, tier, fresh}] (to: one bend from bendsAt, from: the starting note in cur): from a
+// fretted note of cur on BEND_STRINGS, inside the box or boxes. drawn: the chord's notes drawn on the neck; only: no
+// other note shows (Chord tones only), else the scale's notes show too.
+export function goldenBends(st, m, cur, next, box, drawn, only) {
+  if (!cur || !next || sameHarmony(cur, next)) return [];
+  const key = n => n[0] + '-' + n[1],
+    D = new Set((drawn || []).map(key)),
+    B = box && new Set(box.notes.map(key)),
+    own = ownPcs(cur),
+    out = [];
+  for (const s of BEND_STRINGS)
+    for (let f = 1; f <= FMAX; f++) {
+      const pc = (OPEN[s] + f) % 12,
+        k = key([s, f]),
+        inScale = visible(st, m, s, f);
+      if (!own.includes(pc) || !(D.has(k) || (!only && inScale))) continue;
+      if (box && !(inScale ? B.has(k) : inBoxAt(box, s, f))) continue;
+      for (const to of bendsAt(s, f, next))
+        out.push({
+          s,
+          f,
+          to,
+          from: { name: cur.raw[pc], fn: bendsAt(s, f - 1, cur)[0].fn },
+          tier: goldTier(to, next),
+          fresh: !own.includes(to.pc),
+        });
+    }
+  return out;
+}
+// The winner among them, on frets lo to hi (what the window shows of the neck), or null: the strongest landing note,
+// then one the old chord does not have, then the half step, then the nearest to the middle of the playing area (the
+// box or boxes, as far as they show), then by string and fret.
+export function goldenPick(list, box, lo = 0, hi = FMAX) {
+  const fr = box ? box.notes.map(n => n[1]) : [],
+    mid = (Math.max(lo, fr.length ? Math.min(...fr) : lo) + Math.min(hi, fr.length ? Math.max(...fr) : hi)) / 2,
+    rank = b => [b.tier, b.fresh ? 0 : 1, b.to.d, Math.abs(b.f - mid), b.s, b.f];
+  return (
+    list
+      .filter(b => b.f >= lo && b.f <= hi)
+      .map(b => [rank(b), b])
+      .sort(([a], [b]) => {
+        const i = a.findIndex((x, j) => x !== b[j]);
+        return i < 0 ? 0 : a[i] - b[i];
+      })
+      .map(x => x[1])[0] || null
+  );
+}
+// How many beats before the change the golden bend shows: two, or about 1.2 s at fast tempi, at most the whole chord.
+export const goldenBeats = (beats, bpm) => Math.min(beats, Math.max(2, (1.2 * bpm) / 60));
 // ---- Chord voicings (Progression) ----
 // CAGED chord shapes as open chords, written from string 6 to string 1 ('x' = not played), with the pitch class of
 // their root. A shape moves up the neck by the distance from that root. Major and minor chords have all five
