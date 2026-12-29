@@ -36,7 +36,11 @@ $('view').addEventListener('keydown', e => {
   T[j].focus();
 });
 // Preferences: the gear opens a small panel with the language and the note names.
-popover($('prefsbtn'), $('prefs'), $('prefwrap'), { focus: () => $('prefs').querySelector('[aria-pressed=true]') });
+// In Progression's short landscape column the header scrolls: the panel is placed over it.
+popover($('prefsbtn'), $('prefs'), $('prefwrap'), {
+  focus: () => $('prefs').querySelector('[aria-pressed=true]'),
+  anchor: () => document.documentElement.classList.contains('pside'),
+});
 
 // The note the two label menus show as an example: the current chord's third (else its second tone), with no chord
 // the scale's third. name: as drawn on the neck.
@@ -166,6 +170,8 @@ function openSum(k) {
   f.classList.toggle('open', !!k);
   $('keysum').setAttribute('aria-expanded', String(k === 'key'));
   $('labsum').setAttribute('aria-expanded', String(k === 'lab'));
+  // short landscape in Progression: the header scrolls in its column, the fields just opened are brought into view
+  if (k && document.documentElement.classList.contains('pside')) $('hd').scrollTop = $('hd').scrollHeight;
 }
 openSum('');
 $('keysum').onclick = () => openSum($('fields').dataset.open === 'key' ? '' : 'key');
@@ -200,7 +206,8 @@ export function fitHeader(force) {
   // one row when the summaries fit there whole. The phone's classes are never taken off to measure: the desktop header
   // is wider than a phone, and the browser would then move the page back to its top.
   if (document.documentElement.classList.contains('cmp')) {
-    const land = document.documentElement.classList.contains('cmp-l');
+    const land =
+      document.documentElement.classList.contains('cmp-l') && !document.documentElement.classList.contains('pside');
     hd.classList.add('cmpnav');
     hd.classList.toggle('row', land);
     if (!land) return;

@@ -94,8 +94,10 @@ export const fillChart = async (page, text) => {
 
 // Saves the progression under a name: Preset menu, Save as…, the name, Save.
 export const savePreset = async (page, name) => {
-  await page.click('#preset button');
-  await page.click('#preset [role=option][data-v="save"]');
+  // on a phone the chart's name opens the same menu
+  const menu = (await page.isVisible('#preset')) ? '#preset' : '#pppick';
+  await page.click(`${menu} button`);
+  await page.click(`${menu} [role=option][data-v="save"]`);
   await page.fill('#pname', name);
   await page.click('#psave');
 };
