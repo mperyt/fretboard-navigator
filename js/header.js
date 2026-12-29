@@ -5,7 +5,7 @@
 import { TON, SC, FAM, DEGN, NN, pretty, prettyD, prettyIv, tonicName, tonicScale, model, ivLabel } from './music.js';
 import { $, esc, seg, picker, popover } from './ui-kit.js';
 import { st, save, rt } from './state.js';
-import { soundChip } from './prog-play.js';
+import { soundChip, hushChip } from './prog-play.js';
 import { L, H, LANGS } from './i18n.js';
 import { labRef, legend, dotMark, dotCol } from './neck.js';
 import { set, draw } from './app.js';
@@ -363,6 +363,7 @@ export function pickChord(i) {
   const m = model(st),
     busy = rt.playing || rt.P;
   set({ chord: i });
+  if (i < 0) hushChip();
   if (!busy && i >= 0) soundChip({ c: m.chords[i], beats: st.bpb });
 }
 // Under the neck: the scale degrees and the chords in the key.

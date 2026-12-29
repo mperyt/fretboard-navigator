@@ -47,7 +47,7 @@ import { initKeys } from './keys.js';
 import { stop, scaleUi } from './view-scale.js';
 import { runUi } from './view-run.js';
 import { progUi, openShared } from './view-prog.js';
-import { progStop, idleText } from './prog-play.js';
+import { progStop, idleText, hushChip } from './prog-play.js';
 import { layout, anchor } from './pan.js';
 globalThis.__fn = {
   rt,
@@ -103,6 +103,7 @@ export function set(p) {
   rt.picking = false;
   rt.runnote = '';
   stop();
+  if ('view' in p || 't' in p) hushChip();
   // another practice scale leaves the chords alone, so the progression plays on (Maciej's brief, 22 Dec 2026)
   if (rt.P && !(st.view === 'prog' && 'sc' in p && !['t', 'chips', 'csc', 'bpb', 'view'].some(k => k in p))) progStop();
   ui();
