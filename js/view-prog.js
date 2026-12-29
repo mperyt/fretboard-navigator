@@ -458,23 +458,25 @@ function suggestScale(sc, before = '') {
 // The chart's key: "B♭ major".
 export const chartKeyName = (t = st.t, sc = st.csc) => pretty(tonicName(t, sc)) + ' ' + L('key_' + sc);
 // The chart's key and how far it is from the one it was opened in ("B♭ major (+1)"), in Edit and in Practice: a menu
-// that moves the tonic (the chips follow it) by -5 to +6 semitones, or back to the original key.
+// that moves the tonic (the chips follow it). The semitones count from the original key, which sits in the middle of
+// the list, the lower keys above it and the higher ones below; the key in use is the selected row.
 export function transposeMenu(host, before = '') {
   const sh = shiftOf(st.ct, st.t),
     sg = k => (k > 0 ? '+' : '−') + Math.abs(k),
-    items = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(k => [
+    items = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6].map(k => [
       k,
-      L('tr_item', { k: sg(k), n: pretty(tonicName((st.t + k + 12) % 12, st.csc)) }),
+      k
+        ? L('tr_item', { k: sg(k), n: pretty(tonicName((st.ct + k + 12) % 12, st.csc)) })
+        : L('tr_orig', { k: chartKeyName(st.ct) }),
     ]);
-  if (sh) items.push([-sh, L('tr_orig', { k: chartKeyName(st.ct) }), true]);
   menu(host, {
     items,
-    value: null,
+    value: sh,
     text: before + chartKeyName() + (sh ? ` (${sg(sh)})` : ''),
     label: before ? undefined : L('transpose'),
     chip: true,
     tip: L('t_transpose'),
-    onSelect: k => set({ t: (st.t + +k + 12) % 12, start: 0, chord: -1 }),
+    onSelect: k => set({ t: (st.ct + +k + 12) % 12, start: 0, chord: -1 }),
   });
 }
 // Reharmonise from scale…: the one way a scale changes the chords, asked for in Edit. rh: the open panel's choices
