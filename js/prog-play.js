@@ -26,7 +26,7 @@ export function progPlay() {
     return;
   }
   stop();
-  if (heard) heard.stop();
+  hushChip();
   rt.PROG = p;
   chipEditor();
   rt.P = {
@@ -36,6 +36,7 @@ export function progPlay() {
     idx: -1,
     last: false,
     gold: false,
+    held: null,
   };
   practicePlay();
   progStart();
@@ -50,17 +51,23 @@ export function progPlay() {
   if (st.pcount && rt.bends && rt.bends.gold) draw();
 }
 // The backing of chord event e from audio time t0: a strum (bass and soft chord) or, with st.pmode 'arp', its
-// arpeggio in eighth notes, over its beats (spb: seconds per beat).
+// arpeggio in eighth notes, over its beats (spb: seconds per beat). The strum fades over the chord's whole length, so
+// long chords never leave a silence (Maciej, 29 Dec 2026); it returns the function that moves its end (backAt).
 function backing(e, t0, spb) {
   if (st.pmode === 'arp')
     arpNotes(e.c, Math.max(1, Math.round(e.beats * 2))).forEach((m, j) => pluck(m, t0 + (j * spb) / 2));
-  else backAt(t0, e.c, e.beats * spb);
+  else return backAt(t0, e.c, e.beats * spb);
+  return null;
 }
 // A click on a chip: its chord once, exactly as the playback's backing plays it (play mode, tempo, beats), whatever
 // the box or the neck shows. A new click, or Play, stops the one still sounding.
 let heard = null;
-export function soundChip(e) {
+// Lets go of that chord: another view or key, None in Chords in the key, or a run that starts.
+export function hushChip() {
   if (heard) heard.stop();
+}
+export function soundChip(e) {
+  hushChip();
   let once = true;
   heard = startScheduler({
     lead: 0.02,
@@ -85,8 +92,11 @@ function progStep(time) {
   else if (st.pclick) clickAt(time, pos % st.bpb === 0);
   if (st.pback && b >= 0)
     rt.PROG.events.forEach(e => {
-      if (e.start < pos || e.start >= pos + 1) return;
-      backing(e, time + (e.start - pos) * spb, spb);
+      if (e.start >= pos + 1 || e.start + e.beats <= pos) return;
+      // the chord held: it still ends with its last beat when the tempo has changed since it started
+      if (e.start < pos) {
+        if (rt.P.held) rt.P.held(time, time + (e.start + e.beats - pos) * spb);
+      } else rt.P.held = backing(e, time + (e.start - pos) * spb, spb);
     });
   rt.P.b++;
   return { dur: spb, mark: { b, pos, spb } };
@@ -153,5 +163,6 @@ $('pcount').onclick = () => {
 $('pback').onclick = () => {
   st.pback = !st.pback;
   save();
+  if (!st.pback && rt.P) rt.P.sched.hush();
   toolbar(boxSw());
 };

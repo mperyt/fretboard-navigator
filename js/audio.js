@@ -54,11 +54,11 @@ function awake() {
 // next sound makes a new one, as the first sound of the visit does. (Closed, not suspended: Safari's
 // resume() can stay pending for good.) Called after each sound outside playback and when playback ends.
 let idle = 0,
-  soundEnd = 0; // audio time at which the last sound scheduled ends
+  sounds = []; // those not yet over: { t, end, g, owner, cut } (see keep)
 function rest() {
   clearTimeout(idle);
   if (!ac || running.size) return;
-  const left = Math.max(0, soundEnd - heardNow());
+  const left = Math.max(0, ...sounds.map(x => x.end - heardNow()));
   idle = setTimeout(fresh, (left + IDLE) * 1000);
 }
 // After the user has been in another tab or app, Safari can leave the AudioContext saying 'running'
@@ -94,7 +94,7 @@ export function ensureAC() {
     if (ac && ac.state === 'closed') ac = null;
     if (!ac) {
       ac = new (window.AudioContext || window.webkitAudioContext)();
-      soundEnd = 0; // its clock starts at 0
+      sounds = []; // its clock starts at 0
     }
     if (ac.state !== 'running') {
       const c = ac;
@@ -132,14 +132,28 @@ function heardNow() {
 }
 
 const mf = x => 440 * Math.pow(2, (x - 69) / 12);
-// Every sound comes through here (it starts at t and ends at `end`). Those started from a scheduler's step()
-// are remembered, so stopping it can silence the ones not yet heard.
-const keep = (t, g, end) => {
-  soundEnd = Math.max(soundEnd, end);
-  if (owner) owner.sounds.push({ t, g });
-  else rest();
-  return g;
+// Every sound comes through here (it starts at t and ends at `end`), with the scheduler whose step() started it:
+// stopping that one silences the sounds not yet heard, and fades the held ones (those with a cut()).
+const keep = (t, g, end, cut) => {
+  sounds = sounds.filter(x => x.end > ac.currentTime);
+  const x = { t, g, end, owner, cut };
+  sounds.push(x);
+  if (!owner) rest();
+  return x;
 };
+function silence(s, heldOnly) {
+  if (!ac) return;
+  const now = ac.currentTime;
+  for (const x of sounds) {
+    if (x.owner !== s || (heldOnly && !x.cut)) continue;
+    if (x.t > now) {
+      x.end = 0;
+      try {
+        x.g.disconnect();
+      } catch (e) {}
+    } else if (x.cut) x.cut(now);
+  }
+}
 
 function tone(type, freq, t, dur, vol, att) {
   const o = ac.createOscillator(),
@@ -153,18 +167,62 @@ function tone(type, freq, t, dur, vol, att) {
   g.connect(ac.destination);
   o.start(t);
   o.stop(t + dur + 0.05);
-  return keep(t, g, t + dur + 0.05);
+  keep(t, g, t + dur + 0.05);
 }
 // Metronome click; accent on beat 1.
 export function clickAt(t, accent) {
   tone('square', accent ? 1760 : 1100, t, 0.04, accent ? 0.12 : 0.06);
 }
-// Backing for chord c (from parseChord): a bass note and a soft chord.
+// A held note: it fades evenly from vol to vol × left over dur seconds, however long that is, then is let go in
+// RELEASE seconds, as the next chord starts. Two gains: `g` is the fade, `r` the letting go.
+const RELEASE = 0.08;
+function ring(freq, t, dur, vol, att, left) {
+  const o = ac.createOscillator(),
+    g = ac.createGain(),
+    r = ac.createGain();
+  o.type = 'triangle';
+  o.frequency.value = freq;
+  let tau = dur / Math.log(1 / left),
+    off = t + dur; // when it is let go
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + att);
+  g.gain.setTargetAtTime(0, t + att, tau);
+  o.connect(g);
+  g.connect(r);
+  r.connect(ac.destination);
+  o.start(t);
+  const letGo = at => {
+    off = at;
+    r.gain.cancelScheduledValues(0);
+    r.gain.setValueAtTime(1, at);
+    r.gain.linearRampToValueAtTime(0, at + RELEASE);
+    o.stop(at + RELEASE + 0.02);
+  };
+  letGo(off);
+  const x = keep(t, r, off + RELEASE + 0.02, at => {
+    if (at >= off) return; // already let go
+    letGo(at);
+    x.end = at + RELEASE + 0.02;
+  });
+  // From audio time `at` on, the rest of the note lasts until `end` instead (the tempo changed): the fade follows.
+  return (at, end) => {
+    if (Math.abs(end - off) < 0.001 || at >= off || end <= at) return;
+    tau *= (end - at) / (off - at);
+    g.gain.setTargetAtTime(0, at, tau);
+    letGo(end);
+    x.end = end + RELEASE + 0.02;
+  };
+}
+// Backing for chord c (from parseChord) held for dur seconds: a bass note and a soft chord, which fades less, so the
+// harmony is still heard at the end of a long chord. Returns fn(at, end), which moves its end (see ring).
 export function backAt(t, c, dur) {
   let b = 36 + (c.bass != null ? c.bass : c.root);
   if (b < 40) b += 12;
-  tone('triangle', mf(b), t, Math.min(dur, 2.5), 0.35, 0.01);
-  c.pcs.forEach(pc => tone('triangle', mf(55 + ((pc - 7 + 12) % 12)), t, Math.min(dur * 0.95, 3), 0.045, 0.04));
+  const notes = [
+    ring(mf(b), t, dur, 0.35, 0.01, 0.2),
+    ...c.pcs.map(pc => ring(mf(55 + ((pc - 7 + 12) % 12)), t, dur, 0.045, 0.04, 0.4)),
+  ];
+  return (at, end) => notes.forEach(f => f(at, end));
 }
 // Plucked note m (MIDI): now, or at audio time t inside a scheduler's step().
 export function pluck(m, t) {
@@ -192,7 +250,7 @@ export function pluck(m, t) {
   keep(t, g, t + 1);
 }
 
-// Starts a scheduler. Returns { stop() }, or null when sound cannot start.
+// Starts a scheduler. Returns { stop(), hush() }, or null when sound cannot start (hush: its held sounds fade now).
 //   lead:  seconds before the first event
 //   step(time): schedule the sounds of the next event at audio time `time` and return
 //               { dur, mark } (seconds to the following event, anything to pass to show), or null to end
@@ -202,7 +260,7 @@ export function pluck(m, t) {
 //           not called after stop()
 export function startScheduler({ lead = 0.05, step, show, done }) {
   if (!ensureAC()) return null;
-  const s = { time: ac.currentTime + lead, end: null, marks: [], sounds: [], timer: 0, raf: 0, stopped: false };
+  const s = { time: ac.currentTime + lead, end: null, marks: [], timer: 0, raf: 0, stopped: false };
   s.stop = () => {
     if (s.stopped) return;
     s.stopped = true;
@@ -210,12 +268,7 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
     awake();
     clearInterval(s.timer);
     cancelAnimationFrame(s.raf);
-    if (ac)
-      for (const x of s.sounds)
-        if (x.t > ac.currentTime)
-          try {
-            x.g.disconnect();
-          } catch (e) {}
+    silence(s);
     rest();
   };
   s.finish = () => {
@@ -257,7 +310,6 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
     const heard = heardNow(),
       past = s.marks.findLastIndex(m => m.t <= heard);
     if (past > 0) s.marks.splice(0, past);
-    s.sounds = s.sounds.filter(x => x.t > now);
   };
   const frame = () => {
     if (s.stopped) return;
@@ -284,5 +336,5 @@ export function startScheduler({ lead = 0.05, step, show, done }) {
   s.timer = setInterval(tick, TICK_MS);
   tick();
   s.raf = requestAnimationFrame(frame);
-  return { stop: s.stop };
+  return { stop: s.stop, hush: () => silence(s, true) };
 }

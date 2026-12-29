@@ -3,6 +3,7 @@
 import { OPEN, pretty, spell, model, seqFor, cagedWindows, boxPair, dualRun } from './music.js';
 import { musicXML } from './musicxml.js';
 import { pluck, startScheduler } from './audio.js';
+import { hushChip } from './prog-play.js';
 import { icon } from './icons.js';
 import { $, seg } from './ui-kit.js';
 import { st, rt, save } from './state.js';
@@ -24,6 +25,7 @@ export function stop() {
 }
 // Runs, one string and box: one scheduler event per eighth note at st.bpm.
 function startSteps(steps) {
+  hushChip();
   // a loop restarts after the first note when the sequence ends on the note it started on
   const loopFrom = steps.length > 1 && pitch(steps[0].n) === pitch(steps[steps.length - 1].n) ? 1 : 0;
   rt.R = { steps, loopFrom, i: 0, shown: -1 };

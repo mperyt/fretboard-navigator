@@ -3084,6 +3084,128 @@ test('progression: a click on a chord chip plays it as the backing does, but not
   await ctx.close();
 });
 
+// The backing's level through a chord, rendered faster than real time by the app's own js/audio.js: the loudness of the
+// sound (in dB) in each beat of a chord of `beats` beats at `bpm`, and just after the next chord would start.
+const chordLevels = (page, beats, bpm, slower) =>
+  page.evaluate(
+    async ([beats, bpm, slower]) => {
+      const spb = 60 / bpm,
+        end = beats * spb * (slower ? 1.5 : 1),
+        c = new OfflineAudioContext(1, Math.ceil(44100 * (end + 1)), 44100);
+      Object.defineProperty(c, 'state', { get: () => 'running' });
+      const AC = window.AudioContext;
+      window.AudioContext = function () {
+        return c;
+      };
+      const { ensureAC, backAt } = await import('/js/audio.js');
+      ensureAC();
+      window.AudioContext = AC;
+      const until = backAt(0, { root: 7, pcs: [7, 10, 2, 5] }, beats * spb); // Gm7
+      if (slower) until(spb, end); // from the second beat on, the chord is to last half as long again
+      const d = (await c.startRendering()).getChannelData(0),
+        db = (a, b) => {
+          let s = 0;
+          const i = Math.round(a * 44100),
+            j = Math.round(b * 44100);
+          for (let k = i; k < j; k++) s += d[k] * d[k];
+          return 10 * Math.log10(s / (j - i) + 1e-12);
+        };
+      const n = 8;
+      return {
+        parts: Array.from({ length: n }, (_, k) => db((k * end) / n, ((k + 1) * end) / n)),
+        after: db(end + 0.1, end + 0.5),
+      };
+    },
+    [beats, bpm, slower],
+  );
+
+test('progression: a chord fades over its whole length, long or short, slow or fast, and ends with it', async () => {
+  for (const [beats, bpm, slower] of [
+    [8, 90],
+    [8, 40],
+    [1, 200],
+    [16, 60],
+    [8, 90, true],
+  ]) {
+    const ctx = await browser.newContext();
+    const { page, errors } = await openPage(ctx);
+    const { parts, after } = await chordLevels(page, beats, bpm, slower);
+    const what = `${beats} beats at ${bpm}: ${parts.map(x => x.toFixed(1)).join(' ')}, then ${after.toFixed(1)}`;
+    for (let i = 2; i < parts.length; i++) assert.ok(parts[i] < parts[i - 1], `it fades: ${what}`);
+    const drop = parts[0] - parts[7];
+    assert.ok(drop > 6 && drop < 15, `still heard at its end: ${what}`);
+    assert.ok(after < -90, `silent once over: ${what}`);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+});
+
+test('progression: a held chord stops with Stop and with Backing off, and follows a tempo change', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  // the level of everything heard, and when each held note is let go
+  await page.addInitScript(`{const con=AudioNode.prototype.connect;
+AudioNode.prototype.connect=function(n,...a){if(n instanceof AudioDestinationNode){const c=this.context;
+if(!c.__an){c.__an=c.createAnalyser();c.__an.fftSize=2048;}con.call(this,c.__an);}return con.call(this,n,...a);};
+const os=OscillatorNode.prototype.stop;OscillatorNode.prototype.stop=function(t){this.__end=t;return os.call(this,t);};
+window.__level=()=>{const d=new Float32Array(2048);__ac.__an.getFloatTimeDomainData(d);return Math.sqrt(d.reduce((s,x)=>s+x*x,0)/2048);};}`);
+  await page.reload();
+  await goView(page, 'prog');
+  if (await page.isHidden('#chartbox')) await page.click('#pchartbtn');
+  await page.fill(
+    '#chart',
+    'Gm7 | . . . . | C7 | . . . . | Ebmaj7 | . . . . | Gm7 | . . . . | Bbmaj7 | F | C7 | . . . . | Ebmaj7 | Cm7 | D7 | . . . .',
+  );
+  const tempo = async v => {
+    await page.fill('#pbpm', String(v));
+    await page.dispatchEvent('#pbpm', 'input');
+  };
+  await tempo(120);
+  for (const b of ['#pcount', '#pclick'])
+    if ((await page.getAttribute(b, 'aria-pressed')) === 'true') await page.click(b);
+  const heldFor = () =>
+    page.evaluate(() => {
+      const o = __osc.filter(x => x.type === 'triangle');
+      return o[0].o.__end - o[0].t;
+    });
+  await page.click('#play');
+  await page.waitForFunction(() => __osc.length >= 5 && __ac.currentTime > __osc[0].t + 2.2);
+  assert.ok(Math.abs((await heldFor()) - 4.1) < 0.02, `8 beats at 120 bpm: ${await heldFor()}`);
+  assert.ok((await page.evaluate(() => __level())) > 0.02, 'it sounds in the held bar');
+  await tempo(60);
+  await page.waitForFunction(() => __ac.currentTime > __osc[0].t + 3.2);
+  assert.ok((await heldFor()) > 5, `slower: the chord is held longer: ${await heldFor()}`);
+  await page.waitForFunction(() => __osc.length >= 10, null, { timeout: 8000 });
+  const gap = await page.evaluate(() => __osc[5].t - (__osc[0].o.__end - 0.1));
+  assert.ok(Math.abs(gap) < 0.02, `the next chord starts as this one is let go: ${gap}`);
+  // Backing off: silence at once, the progression plays on
+  await page.waitForFunction(() => __ac.currentTime > __osc[5].t + 0.3);
+  await page.click('#pback');
+  await page.waitForTimeout(300);
+  assert.ok((await page.evaluate(() => __level())) < 0.0005, 'silent with Backing off');
+  assert.equal(await page.getAttribute('#play', 'aria-label'), 'Stop');
+  await page.click('#pback');
+  await page.click('#play');
+  // Stop: silence at once
+  await page.evaluate(() => (__osc.length = 0));
+  await page.click('#play');
+  await page.waitForFunction(() => __osc.length >= 5 && __ac.currentTime > __osc[0].t + 0.4);
+  assert.ok((await page.evaluate(() => __level())) > 0.02);
+  await page.click('#play');
+  await page.waitForTimeout(300);
+  assert.ok((await page.evaluate(() => __level())) < 0.0005, 'silent after Stop');
+  // a chord heard by a tap is let go when another view opens
+  await page.evaluate(() => (__osc.length = 0));
+  await page.click('#bars .card[data-ci="1"]');
+  await page.waitForFunction(() => __osc.length >= 5 && __ac.currentTime > __osc[0].t + 0.4);
+  assert.ok((await page.evaluate(() => __level())) > 0.02);
+  await goView(page, 'map');
+  await page.waitForTimeout(300);
+  assert.ok((await page.evaluate(() => __level())) < 0.0005, 'silent in another view');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('chords in the key: picking one plays it as a chip click does; None, or a pick that stops playback, plays nothing', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
