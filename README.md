@@ -77,7 +77,9 @@ Firefox on desktop has no install option, but the page works normally in a tab.
 
 If you ever change the icons or `manifest.webmanifest`, also change `CACHE = 'neckster-v7'` in `sw.js` to `neckster-v8` (and so on), so the old cached files are cleared.
 
-Settings and presets are stored in each browser. They are not shared between devices or people, but a progression can be: Share (in Progression) copies a link that holds its chords, key and tempo; whoever opens it can try it and save it as a preset of their own.
+Settings and presets are stored in each browser. They are not shared between devices or people, but a progression can be: Share (in Progression) copies a link that holds its chords, key and tempo; whoever opens it can try it and save it as one of their own.
+
+To write a progression of your own, choose New progression… under the progression's name, then add chords in Edit. An asterisk before the name means that something is not saved yet; Save keeps it, and the … menu copies, renames, reverts, clears or deletes it.
 
 ---
 
