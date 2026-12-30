@@ -50,6 +50,7 @@ export const DEF = {
   pmode: 'chord',
   psel: 0,
   pview: '', // Progression: 'practice' or 'edit' once chosen (Edit chart, Back to practice); '' opens Practice
+  pshared: '', // the name of a chart opened from a link and not saved (psel null)
   pbase: null, // a built-in preset: {id, bpb, bpm} when it was picked (presetModified)
   presets: [{ name: 'Christmas Canon', chips: CANON, bpb: 4, bpm: 90, t: 9, sc: 'maj' }],
 };
@@ -116,10 +117,14 @@ try {
 }
 delete st.pos; // the old "Box from fret" slider, replaced by the CAGED shapes (st.cg)
 if (st.view === 'pos') Object.assign(st, { view: 'map', mbox: true }); // the Box view became Neck map with the box on
-export function save() {
+// Writes the state (or s, before it becomes the state). False when the browser refused (full, or storage blocked).
+export function save(s = st) {
   try {
-    localStorage.setItem('fretnav.v1', JSON.stringify(st));
-  } catch (e) {}
+    localStorage.setItem('fretnav.v1', JSON.stringify(s));
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 // Not saved. playing: a run, string or box plays (R: its scheduler and steps); cur: the note just heard [s, f];
 // P: the progression plays (its scheduler and position); PROG: the progression's events; progSel: the chord shown;

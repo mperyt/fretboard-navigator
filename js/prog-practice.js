@@ -3,23 +3,15 @@
 // Progression area, in the same place in both modes. Practice and Edit are two ways to show the same progression: one
 // selection (rt.progSel), one playback (rt.P), one timeline (timeline() in music.js). Switching never starts or stops
 // playback.
-import { timeline, tlAt, tlNext, BUILTIN, presetModified } from './music.js';
-import { $, esc, menu } from './ui-kit.js';
+import { timeline, tlAt, tlNext } from './music.js';
+import { $, esc } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { L } from './i18n.js';
 import { ui } from './app.js';
 import { compact } from './pan.js';
+import { nameMenu, sourceName, chartMark } from './prog-files.js';
 import { arrange, phoneMark, phoneTick, chartUi, shortPos } from './prog-phone.js';
-import {
-  selectChord,
-  chartDraft,
-  openText,
-  beatsText,
-  presetItems,
-  presetActions,
-  pickPreset,
-  transposeMenu,
-} from './view-prog.js';
+import { selectChord, chartDraft, openText, beatsText, transposeMenu } from './view-prog.js';
 // The timeline drawn in the strip; follow: the strip keeps the chord playing in view (browsing the strip sideways by
 // hand while playing stops it, Follow current chord brings it back); shownK: the chord last kept in view.
 let TL = null,
@@ -32,12 +24,9 @@ export function pview() {
   if (!rt.PROG) return 'edit';
   return st.pview === 'edit' ? 'edit' : 'practice';
 }
-// The chart's name: the chosen preset (with an asterisk once changed), else "Chord chart".
+// The chart's name (with an asterisk while it is not saved), else "Chord chart".
 export function chartName() {
-  const mine = st.presets[st.psel],
-    b = BUILTIN.find(x => 'b:' + x.id === st.psel),
-    name = mine ? mine.name : b ? L('pr_' + b.id) : '';
-  return { name: name || L('pp_untitled'), mod: !!name && presetModified(st) };
+  return { name: sourceName() || L('pp_untitled'), mod: !!chartMark() };
 }
 const cells = () => [...$('pprow').children];
 const cell = k => $('pprow').querySelector(`.pc[data-k="${k}"]`);
@@ -50,21 +39,10 @@ export function where(e) {
 // An event said in full: its number, numeral, symbol, length, place and notes (n: how many there are).
 const cellLabel = (e, n) =>
   L('pp_cell', { n: e.k + 1, m: n, rn: e.rn, c: e.sym, b: beatsText(e.beats), at: where(e), notes: e.notes.join(' ') });
-// The chart's name opens the presets (Maciej, 21 Dec 2026); Save as… and Delete stay in Edit. On a phone the name is in
-// the same place in both modes, so in Edit it has them too (the desktop's Preset menu is hidden there).
+// The chart's name opens the progressions, in Practice and Edit (Maciej, 21 Dec 2026); the desktop's Edit has the same
+// list in its own row (filesUi).
 export function nameUi() {
-  const nm = chartName(),
-    items = pview() === 'practice' ? presetItems() : presetActions();
-  menu($('pppick'), {
-    items,
-    value: items.some(x => String(x[0]) === String(st.psel)) ? st.psel : null,
-    text: nm.name,
-    label: L('preset'),
-    tip: nm.name + '. ' + (nm.mod ? L('t_pmod') : L('t_preset')),
-    mark: nm.mod ? { icon: 'asterisk', label: L('pr_mod') } : null,
-    always: true, // the same preset again brings it back as saved
-    onSelect: v => pickPreset(v),
-  });
+  nameMenu($('pppick'));
 }
 // Called by progUi() on every ui(): the switch, then Practice or the editor, and the strip (not on every beat).
 export function practiceUi() {

@@ -123,20 +123,33 @@ export const chooseStart = async (page, i) => {
   await page.click(`#neck g[data-pick="${i}"]`);
 };
 
+// Opens or closes the chart as text (on a phone it is in More).
+export const chartText = async page =>
+  (await page.isVisible('#pchartbtn')) ? page.click('#pchartbtn') : more(page, 'text');
 // Types a chord chart in Progression: opens the text box (Edit as text) when it is closed, then fills it.
 export const fillChart = async (page, text) => {
-  if (await page.isHidden('#chart')) await page.click('#pchartbtn');
+  if (await page.isHidden('#chart')) await chartText(page);
   await page.fill('#chart', text);
 };
 
-// Saves the progression under a name: Preset menu, Save as…, the name, Save.
-export const savePreset = async (page, name) => {
-  // on a phone the chart's name opens the same menu
+// Does something from the More menu of Progression's editor (saveas, rename, revert, clear, del; on a phone also text,
+// reharm and share).
+export const more = async (page, what) => {
+  await page.click('#pmore button');
+  await page.click(`#pmore [data-v="${what}"]`);
+};
+// Picks a progression (or 'new') under the chart's name.
+export const pickProg = async (page, v) => {
   const menu = (await page.isVisible('#preset')) ? '#preset' : '#pppick';
   await page.click(`${menu} button`);
-  await page.click(`${menu} [role=option][data-v="save"]`);
+  await page.click(`${menu} [role=option][data-v="${v}"]`);
+};
+// Saves the progression as a new one: Save as… (the Save button itself when the chart is not the user's own), the name.
+export const savePreset = async (page, name) => {
+  if (/Save as|sous/.test(await page.getAttribute('#psave', 'aria-label'))) await page.click('#psave');
+  else await more(page, 'saveas');
   await page.fill('#pname', name);
-  await page.click('#psave');
+  await page.click('#pdok');
 };
 
 // The part of the neck in view, in frets: [left, right] at the window's edges (fret f's space is f - 1 to f; the

@@ -22,7 +22,7 @@ export function progPlay() {
   }
   const p = progEv();
   if (p.err) {
-    $('perr').textContent = L('e_nochips');
+    $('perr').textContent = L('pp_nochips');
     return;
   }
   stop();
@@ -146,9 +146,11 @@ export function progStop(ended) {
 // The status line before Play: what will happen (count-in or not, loop or once), or from the second chord on, where
 // Play starts. One line either way: a tap that selects a chord must not move the chords under a finger.
 export const idleText = () =>
-  rt.progSel > 0 && rt.PROG && rt.PROG.events[rt.progSel]
-    ? L('pfrom', { n: rt.progSel + 1 })
-    : L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once'));
+  st.chips.length === 0
+    ? L('pstat_empty', { m: L('bpb_chip', { n: st.bpb }) })
+    : rt.progSel > 0 && rt.PROG && rt.PROG.events[rt.progSel]
+      ? L('pfrom', { n: rt.progSel + 1 })
+      : L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once'));
 $('pclick').onclick = () => {
   st.pclick = !st.pclick;
   save();

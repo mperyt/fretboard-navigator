@@ -47,6 +47,7 @@ $('keys').addEventListener('click', e => {
 export function initKeys() {
   document.addEventListener('keydown', e => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if ($('pdlg').open) return; // a question or a form: its keys are its own
     if ($('keys').open) return; // the help panel: Esc closes it (the browser does that for a modal dialog)
     if (e.key === 'Escape' && rt.picking) {
       e.preventDefault();

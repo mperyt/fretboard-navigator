@@ -20,6 +20,7 @@ let uid = 0;
 //   shorter text shown instead at 700 px wide and below;
 //   tip: tooltip of the button; chip: draw the button as a chip; onSelect(value): called when a new value is picked
 //   icon, on, title: a round icon button instead of a text one (toolbar; filled when on) and a heading in the list;
+//   actions: the items are things to do, not choices (role="menu", no check mark);
 //   (always: also when the selected one is picked again); mark: {icon, label}: an icon before the button's text,
 //   which turns italic (class mk-marked); label is added to the button's name in brackets (e.g. a modified preset).
 // Mouse: click the button, then an item; a click outside closes it. Keyboard: ↓ ↑ Enter or Space open the list on
@@ -40,16 +41,19 @@ function makeMenu(host) {
   let o = { items: [] },
     typed = '',
     typedAt = 0;
-  const opts = () => [...list.querySelectorAll('[role=option]')];
+  // opts.actions: things to do instead of choices (role=menu)
+  const role = () => (o.actions ? 'menuitem' : 'option');
+  const opts = () => [...list.querySelectorAll('[role=option], [role=menuitem]')];
   const isOpen = () => !list.hidden;
   const render = () => {
     list.setAttribute('aria-label', o.label || '');
+    list.setAttribute('role', o.actions ? 'menu' : 'listbox');
     list.innerHTML =
       (o.title ? `<li role="presentation" class="mk-title">${esc(o.title)}</li>` : '') +
       o.items
         .map(
           ([v, t, sep], i) =>
-            `<li role="option" id="${id}-${i}" tabindex="-1" data-v="${esc(v)}"${sep ? ' class="mk-sep"' : ''} aria-selected="${String(v) === String(o.value)}">${icon('check')}<span>${esc(t)}</span></li>`,
+            `<li role="${role()}" id="${id}-${i}" tabindex="-1" data-v="${esc(v)}"${sep ? ' class="mk-sep"' : ''}${o.actions ? '' : ` aria-selected="${String(v) === String(o.value)}"`}>${o.actions ? '' : icon('check')}<span>${esc(t)}</span></li>`,
         )
         .join('');
   };
@@ -98,7 +102,7 @@ function makeMenu(host) {
     }
   };
   list.onclick = e => {
-    const li = e.target.closest('[role=option]');
+    const li = e.target.closest('li[data-v]');
     if (li) pick(li);
   };
   list.onkeydown = e => {
@@ -142,6 +146,7 @@ function makeMenu(host) {
     isOpen,
     update(n) {
       o = n;
+      btn.setAttribute('aria-haspopup', o.actions ? 'menu' : 'listbox');
       const cur = o.items.find(x => String(x[0]) === String(o.value)),
         text = o.text != null ? o.text : cur ? cur[1] : '';
       btn.classList.toggle('mk-chipbtn', !!o.chip);

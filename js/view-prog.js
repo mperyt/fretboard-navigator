@@ -13,7 +13,6 @@ import {
   chipRoot,
   buildChord,
   QPICK,
-  BUILTIN,
   SC,
   tonicScale,
   chromatic,
@@ -23,7 +22,6 @@ import {
   shiftOf,
   shareCode,
   shareRead,
-  presetModified,
 } from './music.js';
 import { icon } from './icons.js';
 import { $, esc, seg, menu } from './ui-kit.js';
@@ -31,14 +29,14 @@ import { st, save, rt } from './state.js';
 import { L, errText } from './i18n.js';
 import { progStop, idleText, soundChip } from './prog-play.js';
 import { set, ui, draw } from './app.js';
-import { practiceUi, markPractice, where } from './prog-practice.js';
+import { practiceUi, markPractice, nameUi, where } from './prog-practice.js';
 import { compact } from './pan.js';
+import { filesUi, sourceName, openDraft } from './prog-files.js';
 import { chipTaps, resetTaps } from './chip-tap.js';
 // "1 beat", "2 beats" (FR « 1 temps », « 2 temps »).
 export const beatsText = b => L(b === 1 ? 'beats_1' : 'beats_n', { n: +b.toFixed(2) });
-// Progression strip: the chart as text and the Save as… form, shown under the strip's head (not saved)
+// Progression strip: the chart as text and the share link, shown under the strip's head (not saved)
 let chartOpen = false,
-  saveOpen = false,
   shareOpen = false;
 export const progEv = () => chipEvents(st.chips, st.t, st.csc, st.bpb);
 // Every change of the chart goes through here (an undo history would be kept here). What plays (or counts in) is
@@ -79,8 +77,10 @@ function renderStrip() {
           : '',
       )
       .join('') +
-    `<button type="button" class="cadd" id="chipadd" aria-label="${esc(L('chip_add'))}" data-tip="${esc(L('chip_add'))}">${icon('add')}</button>`;
-  if (!rt.PROG && !chartDraft()) $('perr').textContent = L('e_nochips');
+    (rt.PROG
+      ? `<button type="button" class="cadd" id="chipadd" aria-label="${esc(L('chip_add'))}" data-tip="${esc(L('chip_add'))}">${icon('add')}</button>`
+      : `<div class="cfirst"><button type="button" class="cadd" id="chipadd">${icon('add')}<span>${esc(L('chip_first'))}</span></button><button type="button" class="btn" id="chippaste">${esc(L('chip_paste'))}</button></div>`);
+  $('stripwrap').classList.toggle('nochips', !rt.PROG);
   chipEditor();
   markStrip();
   if (had && !document.activeElement?.closest('#bars')) focusChip(...hadAt);
@@ -235,6 +235,11 @@ export function chartDraft() {
   const p = parseChart(v, st.bpb);
   return p.err ? errText(p) : '';
 }
+// Gives up the text as typed: the chart is replaced on purpose. The text then follows the chips again.
+export function dropDraft() {
+  $('chart').blur();
+  chartRead = $('chart').value;
+}
 // The strip's head (beats per bar, Edit as text, presets, transpose), the chips, and the chord display chips.
 export function progUi() {
   resetTaps();
@@ -254,8 +259,9 @@ export function progUi() {
   cb.setAttribute('aria-label', L('chart_btn'));
   cb.dataset.tip = L('t_chartbtn');
   $('chartbox').hidden = !chartOpen;
-  $('psavebox').hidden = !saveOpen;
   const sb = $('psharebtn');
+  sb.disabled = !st.chips.length; // a link holds at least one chord
+  if (!st.chips.length) shareOpen = false;
   sb.setAttribute('aria-expanded', String(shareOpen));
   sb.setAttribute('aria-label', L('share_btn'));
   sb.dataset.tip = L('t_share');
@@ -266,8 +272,8 @@ export function progUi() {
     chartRead = $('chart').value = chipsChart(st.chips, st.t, st.csc, st.bpb);
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
-  presetMenu();
-  transposeMenu($('ptrans'), L('transpose') + ': ');
+  filesUi();
+  transposeMenu($('ptrans'), compact() ? '' : L('transpose') + ': ');
   reharmUi();
   $('stripwrap').style.display = st.view === 'prog' ? '' : 'none';
   renderStrip();
@@ -304,11 +310,13 @@ $('chart').oninput = e => {
   if (rt.P) progStop();
   if (chartKey(e.target.value) === chartKey(chartRead)) {
     if (chartRead) $('perr').textContent = '';
+    filesUi();
     return;
   }
   const p = parseChart(e.target.value, st.bpb);
   if (p.err) {
     $('perr').textContent = errText(p);
+    filesUi(); // Save and More know of the draft
     return;
   }
   chartRead = e.target.value;
@@ -319,37 +327,9 @@ $('pbpm').oninput = e => {
   st.pbpm = +e.target.value;
   $('pbpmv').textContent = st.pbpm;
   save();
-  presetMenu();
+  nameUi();
+  filesUi();
 };
-// Presets: the built-in progressions, then the saved ones, then the actions Save as… and Delete (a saved one).
-// psel: 'b:<id>' or the index of a saved one. Also called when the tempo slider moves (the mark may change).
-// The presets to choose from: built-ins, then saved ones (also the list under the chart's name in Practice).
-export function presetItems() {
-  return BUILTIN.map(b => ['b:' + b.id, L('pr_' + b.id)]).concat(st.presets.map((p, i) => [i, p.name]));
-}
-// The presets, then what can be done with them: Save as… and, with a saved one chosen, Delete.
-export function presetActions() {
-  const mine = st.presets[st.psel];
-  return presetItems().concat([['save', L('pr_save'), true]], mine ? [['del', L('pr_del', { n: mine.name })]] : []);
-}
-function presetMenu() {
-  const pitems = presetActions();
-  const known = pitems.some(x => String(x[0]) === String(st.psel)),
-    mod = known && presetModified(st);
-  menu($('preset'), {
-    items: pitems,
-    value: known ? st.psel : null,
-    text: known ? undefined : L('preset'),
-    label: L('preset'),
-    chip: true,
-    tip: mod ? L('t_pmod') : L('t_preset'),
-    // changed since it was picked: an asterisk and italics (picking it again brings it back)
-    mark: mod ? { icon: 'asterisk', label: L('pr_mod') } : null,
-    always: true, // picking the same preset again brings it back as saved
-    onSelect: v => pickPreset(v),
-  });
-}
-
 // Settings of the Progression drawing: saved and drawn again without stopping what plays.
 function look(p) {
   Object.assign(st, p);
@@ -367,10 +347,14 @@ $('bars').addEventListener('click', e => {
       ch = base ? Object.assign({}, base) : { d: 0, a: 0, q: 'tri', b: st.bpb };
     if (!base) ch.b = st.bpb;
     const i = st.chips.length;
-    // a new chart takes the key of the scale being practised
-    change({ chips: st.chips.concat([ch]), ...(i ? {} : { csc: SC[st.sc].par, ct: st.t }) }, { sel: i, edit: i });
+    // a chart that was never given a key takes the key of the scale being practised
+    change(
+      { chips: st.chips.concat([ch]), ...(i || st.psel != null ? {} : { csc: SC[st.sc].par, ct: st.t }) },
+      { sel: i, edit: i },
+    );
     return;
   }
+  if (e.target.closest('#chippaste')) return openText(true);
   const x = e.target.closest('.cx');
   if (x) {
     chipRemove(+x.dataset.ci);
@@ -474,28 +458,9 @@ $('chipedit').addEventListener('keydown', e => {
   e.preventDefault();
   closeEditor();
 });
-// Picking a preset never changes the scale being practised: a preset brings its own key scale (csc). A built-in one
-// keeps the tonic; a saved one brings back its key, beats per bar and tempo.
-export function pickPreset(v) {
-  if (v === 'save') return openSave(null);
-  if (v === 'del') return delPreset();
-  rt.progSel = 0;
-  rt.edit = -1;
-  if (String(v).startsWith('b:')) {
-    const b = BUILTIN.find(x => 'b:' + x.id === v);
-    if (!b) return;
-    set({ psel: v, pbase: { id: v, bpb: st.bpb, bpm: st.pbpm }, chips: b.chips, csc: b.sc, ct: st.t, chord: -1 });
-    suggestScale(b.sc);
-    return;
-  }
-  const p = st.presets[+v];
-  if (!p) return;
-  set({ psel: +v, chips: p.chips, bpb: p.bpb, pbpm: p.bpm, t: p.t, csc: SC[p.sc].par, ct: p.t, chord: -1 });
-  suggestScale(p.sc);
-}
 // After a chart was opened: when it is major and the scale being practised minor, or the other way round, the note
 // says that the scale stays and offers the chart's (sc). before: a text to show first.
-function suggestScale(sc, before = '') {
+export function suggestScale(sc, before = '') {
   const el = $('pnote'),
     major = k => SC[k].par === 'maj';
   el.textContent = before;
@@ -596,12 +561,23 @@ function reharmUi() {
 function closeReharm() {
   rh = null;
   reharmUi();
-  $('preharm').focus();
+  backTo('preharm');
 }
-$('preharm').onclick = () => {
+export function toggleReharm() {
   rh = rh ? null : { sc: st.sc, fit: false };
   reharmUi();
-};
+}
+$('preharm').onclick = toggleReharm;
+// The panels under the strip's head, closed for a new chart.
+export function closePanels() {
+  chartOpen = shareOpen = false;
+  rh = null;
+}
+// The focus goes back to the button that opened a panel; on a phone that is More.
+function backTo(id) {
+  const b = $(id);
+  (b.getClientRects().length ? b : $('pmore').querySelector('button')).focus();
+}
 $('rhcancel').onclick = closeReharm;
 $('rhapply').onclick = () => {
   const csc = SC[rh.sc].par,
@@ -617,7 +593,7 @@ $('prhundo').onclick = () => {
   undo = null;
   change({ chips: u.chips, csc: u.csc });
   $('pnote').textContent = L('rh_undone');
-  $('preharm').focus();
+  backTo('preharm');
 };
 $('prhbox').addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
@@ -626,73 +602,21 @@ $('prhbox').addEventListener('keydown', e => {
 });
 // What a saved preset or a link holds as its scale: the practised one when it is of the chart's key (a minor
 // pentatonic over a minor chart), so it can be offered again, else the chart's key scale.
-const chartSc = () => (SC[st.sc].par === st.csc ? st.sc : st.csc);
-// Save as…: a small form under the strip's head; a name already saved is replaced. name: the name to suggest
-// (a shared progression's), else the chosen saved preset's.
-function openSave(name) {
-  saveOpen = true;
-  $('pname').value = name ?? (st.presets[st.psel] ? st.presets[st.psel].name : '');
-  $('pnerr').textContent = '';
-  ui();
-  $('pname').focus();
-  $('pname').select();
-}
-function closeSave() {
-  saveOpen = false;
-  ui();
-  $('preset').querySelector('button').focus();
-}
-function delPreset() {
-  const p = st.presets[st.psel];
-  if (!p) return;
-  const ps = st.presets.slice();
-  ps.splice(st.psel, 1);
-  set({ presets: ps, psel: null });
-  $('pnote').textContent = L('pr_deleted', { n: p.name });
-}
-$('psave').onclick = () => {
-  const name = $('pname').value.trim();
-  $('pnerr').textContent = '';
-  if (!name) {
-    $('pnerr').textContent = L('e_name');
-    $('pname').focus();
-    return;
-  }
-  if (!st.chips.length) {
-    $('pnerr').textContent = L('e_fix');
-    return;
-  }
-  const p = { name, chips: st.chips, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: chartSc() };
-  const ps = st.presets.slice(),
-    j = ps.findIndex(x => x.name === name);
-  if (j >= 0) ps[j] = p;
-  else ps.push(p);
-  saveOpen = false;
-  set({ presets: ps, psel: j >= 0 ? j : ps.length - 1, ct: st.t });
-  $('pnote').textContent = L('saved', { n: name });
-  $('preset').querySelector('button').focus();
-};
-$('pcancel').onclick = closeSave;
-$('pname').oninput = () => {
-  $('pnerr').textContent = '';
-};
-$('pname').onkeydown = e => {
-  if (e.key !== 'Enter' && e.key !== 'Escape') return;
-  e.preventDefault(); // focus moves to the Preset button: the key must not press it too
-  if (e.key === 'Enter') $('psave').click();
-  else closeSave();
-};
+export const chartSc = () => (SC[st.sc].par === st.csc ? st.sc : st.csc);
 export function openText(on) {
   chartOpen = on;
   ui();
   if (on) $('chart').focus();
 }
 $('pchartbtn').onclick = () => openText(!chartOpen);
+$('pchartx').onclick = () => {
+  openText(false);
+  backTo('pchartbtn');
+};
 // Share: a link to the progression, its key, beats per bar and tempo, and its preset's name (#p= and a code,
 // shareCode). The link goes to this site; from the single file opened from disk, to the hosted one.
 function shareLink() {
-  const b = BUILTIN.find(x => 'b:' + x.id === st.psel),
-    name = st.presets[st.psel] ? st.presets[st.psel].name : b ? L('pr_' + b.id) : '';
+  const name = sourceName();
   const here = /^https?:$/.test(location.protocol) && !/claude\.ai|claudeusercontent|anthropic/.test(location.hostname);
   const base = here ? location.origin + location.pathname : 'https://neckster.pages.dev/';
   return base + '#p=' + shareCode({ name, chips: st.chips, bpb: st.bpb, bpm: st.pbpm, t: st.t, sc: chartSc() });
@@ -710,29 +634,27 @@ function copyLink() {
     no();
   }
 }
-$('psharebtn').onclick = () => {
+export function toggleShare() {
   shareOpen = !shareOpen;
   ui();
   if (shareOpen) copyLink();
   else $('pnote').textContent = '';
-};
+}
+$('psharebtn').onclick = toggleShare;
 $('pcopy').onclick = copyLink;
 $('pshclose').onclick = () => {
   shareOpen = false;
   $('pnote').textContent = '';
   ui();
-  $('psharebtn').focus();
+  backTo('psharebtn');
 };
 $('plink').onkeydown = e => {
   if (e.key !== 'Escape') return;
   e.preventDefault();
   $('pshclose').click();
 };
-// Opening a shared link (#p=…): the progression, its key and tempo replace the chips (nothing else changes, the
-// scale being practised included, no
-// preset is touched), Progression opens and the Save as… form offers its name (made unique: a saved preset of that
-// name is never replaced unasked). A link this version cannot read changes nothing and says so. The hash is then
-// removed, so a reload does not open it again.
+// Opening a shared link (#p=…): its progression becomes the chart (openDraft), once what is not saved is settled. A link
+// this version cannot read changes nothing and says so. The hash is then removed, so a reload does not open it again.
 export function openShared() {
   const m = /^#p=(.*)$/.exec(location.hash);
   if (!m) return;
@@ -745,20 +667,10 @@ export function openShared() {
   } catch (e) {}
   const r = shareRead(code);
   if (r.err) {
-    set({ view: 'prog' });
+    if (st.view !== 'prog') set({ view: 'prog' });
     $('pnote').textContent = L(r.err);
     return;
   }
-  const p = r.p,
-    base = p.name || L('sh_name');
-  let name = base;
-  for (let k = 2; st.presets.some(x => x.name === name); k++) name = base + ' (' + k + ')';
-  rt.progSel = 0;
-  rt.edit = -1;
-  shareOpen = chartOpen = false;
-  const csc = SC[p.sc].par;
-  set({ view: 'prog', chips: p.chips, t: p.t, csc, ct: p.t, bpb: p.bpb, pbpm: p.bpm, psel: null, chord: -1 });
-  openSave(name);
-  suggestScale(p.sc, L('sh_opened', { n: base }));
+  openDraft(r.p);
 }
 window.addEventListener('hashchange', openShared);

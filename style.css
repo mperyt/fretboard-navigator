@@ -722,7 +722,7 @@ input[type='range'] {
 .mk-list[hidden] {
   display: none;
 }
-.mk-list [role='option'] {
+.mk-list li[data-v] {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -733,21 +733,21 @@ input[type='range'] {
   cursor: pointer;
   outline: none;
 }
-.mk-list [role='option'] .ic {
+.mk-list li[data-v] .ic {
   visibility: hidden;
   width: 20px;
   height: 20px;
 }
-.mk-list [role='option'][aria-selected='true'] .ic {
+.mk-list li[data-v][aria-selected='true'] .ic {
   visibility: visible;
 }
-.mk-list [role='option'][aria-selected='true'] {
+.mk-list li[data-v][aria-selected='true'] {
   font-weight: 600;
 }
-.mk-list [role='option']:hover {
+.mk-list li[data-v]:hover {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
 }
-.mk-list [role='option']:focus {
+.mk-list li[data-v]:focus {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   box-shadow: inset 3px 0 0 var(--focus);
 }
@@ -1383,8 +1383,99 @@ kbd {
 /* the strip's head: Preset, Transpose, Beats per bar, Edit as text; the panels it opens sit right under it */
 #pchartbtn,
 #preharm,
+#psharebtn,
 #prhundo {
   border: 0;
+}
+.striphead .row {
+  gap: 6px;
+}
+#preset {
+  max-width: min(100%, 250px);
+}
+.pppick .mk-mark,
+#preset .mk-mark {
+  flex: none;
+}
+/* New progression… stays at the top of the list however long it is */
+.mk-list li[data-v='new'] {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  margin-top: -4px;
+  background: var(--bg);
+  font-weight: 600;
+}
+.mk-list li[data-v='new']:hover,
+.mk-list li[data-v='new']:focus {
+  background: color-mix(in srgb, var(--ink) 12%, var(--bg));
+}
+.nochips .taphint {
+  display: none;
+}
+/* the tools of Edit on one row: icons, their names in the tooltips */
+@media (max-width: 1500px) {
+  .striphead #preharm,
+  .striphead #pchartbtn,
+  .striphead #psharebtn {
+    width: 44px;
+    padding: 0;
+  }
+  #preharm .tb-t,
+  #pchartbtn .tb-t,
+  #psharebtn .tb-t {
+    display: none;
+  }
+}
+/* Save: filled while there is something to save */
+#psave {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  font-weight: 600;
+}
+#psave.can {
+  border-color: var(--sel);
+  background: var(--sel);
+  color: var(--onsel);
+}
+#psave[aria-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.pgph #preharm,
+.pgph #pchartbtn,
+.pgph #psharebtn,
+html:not(.pgph) #pchartx {
+  display: none;
+}
+.pgph #psave {
+  width: auto;
+  gap: 4px;
+  padding: 0 12px 0 8px;
+}
+.pgph .striphead .row {
+  gap: 4px;
+}
+.pgph .striphead .mk-chipbtn {
+  padding: 0 4px 0 12px;
+}
+.pgph #psave .tb-t {
+  display: inline;
+}
+/* an empty chart: its first chord, or the whole chart as text */
+.cfirst {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.cfirst .cadd {
+  gap: 8px;
+  min-height: 64px;
+  padding: 0 22px 0 16px;
+  font-size: 17px;
+  font-weight: 600;
 }
 #prhundo[hidden] {
   display: none;
@@ -1434,9 +1525,6 @@ kbd {
 .rhlist .ch {
   border-color: var(--ink);
   color: var(--ink);
-}
-#pname {
-  width: min(100%, 260px);
 }
 .spanel .btn {
   display: inline-flex;
@@ -2633,25 +2721,6 @@ html.cmp .legend .pickmsg {
 .pgph #pstat {
   font-size: 14px;
 }
-/* the two menus, then the icons together on the next line, where they do not all fit */
-.cmp-p #pstools::after {
-  content: '';
-  flex: 1 0 100%;
-  margin-top: -10px;
-}
-.cmp-p #pstools > button {
-  order: 1;
-}
-@media (max-width: 759px) {
-  .pside #pstools::after {
-    content: '';
-    flex: 1 0 100%;
-    margin-top: -10px;
-  }
-  .pside #pstools > button {
-    order: 1;
-  }
-}
 /* Practice: the strip (or the short overview in its place), then the number of bars, the position, the beats */
 .pprac .prac {
   display: contents;
@@ -3249,4 +3318,157 @@ html.pside .tb-cg.two .cgbox .cgx {
 }
 .cmp-p.pgph.ceopen:has(.strip:not(.practice)) body {
   padding-bottom: calc(var(--dockh, 68px) + min(56vh, 420px) + 8px);
+}
+
+/* ---------- The one dialog of Progression (js/prog-files.js): questions, and the form for a name ---------- */
+html:has(#pdlg[open]) {
+  overflow: hidden;
+}
+.pdlg {
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  overflow: visible; /* its lists may be longer than it is */
+}
+.pdlg::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.pdlg [hidden] {
+  display: none !important;
+}
+.pdlg form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 20px 20px;
+}
+.pdhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-right: -10px;
+}
+.pdhead h2 {
+  margin: 0;
+  font-size: 21px;
+}
+.pdbody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pdbody p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#pdset {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pdf {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pdf > .row {
+  align-items: center;
+  gap: 6px;
+}
+.pdcap {
+  font-size: 14px;
+  font-weight: 600;
+}
+.pdlg .txt {
+  box-sizing: border-box;
+  width: 100%;
+}
+.pdlg .txt[aria-invalid='true'] {
+  border-color: #c0392b;
+}
+#pfbpm {
+  width: 88px;
+}
+.pdlg .err {
+  min-height: 0;
+  font-weight: 600;
+}
+.pdact {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+#pdstop {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+}
+#pdok {
+  border-color: var(--sel);
+  background: var(--sel);
+  color: var(--onsel);
+  font-weight: 600;
+}
+#pdok.danger {
+  border-color: #c0392b;
+  background: #c0392b;
+  color: #fff;
+}
+/* a phone: over the whole visible part of the window (above the keyboard); the buttons stay at its bottom, unless it is
+   too low for that */
+@media (max-width: 600px), (max-height: 500px) {
+  .pdlg {
+    position: fixed;
+    inset: var(--vvt, 0) 0 auto;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .pdlg.form {
+    height: var(--vvh, 100dvh);
+  }
+  .pdlg:not(.form) {
+    max-height: var(--vvh, 100dvh);
+    border-radius: 0 0 14px 14px;
+  }
+  .pdlg form {
+    box-sizing: border-box;
+    min-height: 100%;
+    padding: max(4px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0
+      max(16px, env(safe-area-inset-left));
+  }
+  .pdact {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-top: auto;
+    padding: 8px 0 max(8px, env(safe-area-inset-bottom));
+    background: var(--bg);
+  }
+  .pdlg.low .pdact {
+    position: static;
+  }
+  .pdlg .txt {
+    scroll-margin: 40px 0 90px;
+  }
+}
+/* low: name, key, time signature and tempo side by side */
+@media (max-height: 500px) and (min-width: 600px) {
+  #pdset {
+    flex-flow: row wrap;
+    gap: 8px 20px;
+  }
 }
