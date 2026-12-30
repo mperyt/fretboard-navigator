@@ -1,5 +1,42 @@
 // Helpers shared by the browser tests (not a test file itself).
 
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// A small static server on the repository folder: {base, close()}.
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const TYPES = {
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.md': 'text/plain',
+};
+export async function serve() {
+  const server = http.createServer(async (req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = normalize(join(ROOT, p));
+    if (!file.startsWith(ROOT)) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise(r => server.listen(0, 'localhost', r));
+  return { base: `http://localhost:${server.address().port}/`, close: () => server.close() };
+}
+
 // Records the notes played (MIDI) and the audio time each is scheduled at: the run sound uses a sawtooth
 // oscillator. Also records every oscillator started (__osc: type, time, node), the audio context (__ac),
 // and which nodes were connected (__to) and disconnected (__cut), so a test can tell which sounds were silenced.

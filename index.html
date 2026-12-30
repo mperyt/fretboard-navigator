@@ -87,7 +87,7 @@
       <div class="ppinfo cmp-only" id="ppinfo"><button type="button" id="pchart" aria-expanded="false" aria-controls="chsheet"><span class="pch"><span data-ic="grid"></span><span><span id="pchn"></span><span id="pchm"></span></span><span data-ic="chevron"></span></span></button><div class="pbeats" id="pbeats" aria-hidden="true"></div></div>
       <button type="button" class="tb-btn tb-tog" id="ppfollow" aria-pressed="true" data-i-aria="pp_follow" hidden><span data-ic="my_location"></span><span class="sl" data-i="pp_follow_s">Follow</span></button>
     </div>
-    <div class="striphead"><span id="pstat" class="mute"></span><div class="row" id="pstools"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="preharm" aria-expanded="false" aria-controls="prhbox"><span data-ic="tune"></span><span class="tb-t" data-i="rh_btn">Reharmonise from scale…</span></button><button type="button" class="tb-btn" id="prhundo" hidden><span data-ic="undo"></span></button><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
+    <div class="striphead"><span class="pstatbox"><span id="pstat" class="mute"></span><span class="mute taphint" data-i="tap_hint">Double-tap a chord to edit it.</span></span><div class="row" id="pstools"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="preharm" aria-expanded="false" aria-controls="prhbox"><span data-ic="tune"></span><span class="tb-t" data-i="rh_btn">Reharmonise from scale…</span></button><button type="button" class="tb-btn" id="prhundo" hidden><span data-ic="undo"></span></button><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
   </div>
   <div class="spanel" id="prhbox" role="group" aria-labelledby="prhlab" hidden>
     <span class="splab" id="prhlab" data-i="rh_lab">Give the chart the chords of another scale. Nothing changes until Apply.</span>
@@ -113,7 +113,8 @@
   <p class="pnote" id="pnote" role="status"></p>
   <span class="err" id="perr"></span>
   <div class="chipedit" id="chipedit" role="group" aria-labelledby="cehead" hidden>
-    <div class="cehead"><b id="cehead"></b><button type="button" class="tb-btn" id="ceclose" data-i-aria="close"><span data-ic="close"></span></button></div>
+    <div class="cehead"><span class="cehd"><b id="cehead" tabindex="-1"></b> <span class="mute" id="ceat"></span></span><button type="button" class="tb-btn" id="ceclose" data-i-aria="close"><span data-ic="close"></span></button></div>
+    <p class="cewarn" id="cewarn" data-i="ce_warn" hidden>Playback will stop when you make a change.</p>
     <div class="cerow"><span class="celab" data-i="degree">Degree</span><div class="seg" id="cedeg"></div></div>
     <div class="cerow"><span class="celab" data-i="chord">Chord</span><div class="seg" id="cekind"></div></div>
     <div class="cerow" id="cechr" hidden><span class="celab" data-i="ce_chr">Root and quality</span><div class="row"><div class="seg" id="ceacc"></div><div id="ceq"></div></div></div>

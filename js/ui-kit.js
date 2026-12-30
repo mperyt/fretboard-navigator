@@ -419,13 +419,16 @@ function makePicker(host) {
 
 // Segmented buttons: items [[value, html, tip, aria-label], ...]; on(value) is called on a click.
 export function seg(id, items, curv, on) {
-  const el = $(id);
+  const el = $(id),
+    a = document.activeElement,
+    had = el.contains(a) && a.matches(':focus-visible') ? a.dataset.v : null; // a keyboard keeps its place
   el.innerHTML = items
     .map(
       ([v, l, t, a]) =>
         `<button type="button" data-v="${v}" aria-pressed="${String(v) === String(curv)}"${t ? ` data-tip="${esc(t)}"` : ''}${a ? ` aria-label="${esc(a)}"` : ''}>${l}</button>`,
     )
     .join('');
+  if (had != null) [...el.children].find(b => b.dataset.v === had)?.focus({ preventScroll: true });
   el.onclick = e => {
     const b = e.target.closest('button');
     if (b) on(b.dataset.v);

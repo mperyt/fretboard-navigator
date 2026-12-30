@@ -7,7 +7,7 @@ import { L } from './i18n.js';
 import { syncPlay, toolbar } from './toolbar.js';
 import { boxSw } from './box.js';
 import { stop } from './view-scale.js';
-import { progEv, chipEditor, markStrip, renderStrip } from './view-prog.js';
+import { progEv, markStrip, renderStrip } from './view-prog.js';
 import { draw } from './app.js';
 import { progStart } from './pan.js';
 import { practicePlay, practiceTick } from './prog-practice.js';
@@ -28,7 +28,6 @@ export function progPlay() {
   stop();
   hushChip();
   rt.PROG = p;
-  chipEditor();
   rt.P = {
     b: st.pcount ? -st.bpb : 0,
     from: progFrom(p.events, rt.progSel),
@@ -144,11 +143,12 @@ export function progStop(ended) {
   $('pstat').textContent = idleText();
   draw();
 }
-// The status line before Play: what will happen (count-in or not, loop or once).
-// From the second chip on, it says where Play starts.
+// The status line before Play: what will happen (count-in or not, loop or once), or from the second chord on, where
+// Play starts. One line either way: a tap that selects a chord must not move the chords under a finger.
 export const idleText = () =>
-  L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once')) +
-  (rt.progSel > 0 && rt.PROG && rt.PROG.events[rt.progSel] ? ' ' + L('pfrom', { n: rt.progSel + 1 }) : '');
+  rt.progSel > 0 && rt.PROG && rt.PROG.events[rt.progSel]
+    ? L('pfrom', { n: rt.progSel + 1 })
+    : L('pstat_idle' + (st.pcount ? '' : '_nc') + (st.ploop ? '' : '_once'));
 $('pclick').onclick = () => {
   st.pclick = !st.pclick;
   save();

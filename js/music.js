@@ -489,7 +489,7 @@ export const BUILTIN = [
 // scale (s.csc, the preset's sc): the scale being practised never counts, nor does the tonic (Maciej, 19 Dec 2026).
 // A built-in preset also has s.pbase, the beats per bar and tempo it was picked with ({id, bpb, bpm}; without it,
 // older states compare the chords only).
-const sameChips = (x, xs, y, ys) => {
+export const sameChips = (x, xs, y, ys) => {
   const k = (c, sc) => [c.d, PAR[SC[sc].par][c.d] + (c.a || 0), chipQ(c, sc), c.b].join();
   return x.length === y.length && x.every((c, i) => k(c, xs) === k(y[i], ys));
 };

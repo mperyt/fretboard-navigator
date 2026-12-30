@@ -13,6 +13,7 @@ import { arrange, phoneMark, phoneTick, chartUi, shortPos } from './prog-phone.j
 import {
   selectChord,
   chartDraft,
+  openText,
   beatsText,
   presetItems,
   presetActions,
@@ -41,7 +42,7 @@ export function chartName() {
 const cells = () => [...$('pprow').children];
 const cell = k => $('pprow').querySelector(`.pc[data-k="${k}"]`);
 // Where an event sits, for its label: "bar 3", "bar 16, beat 3" or "bars 3 to 4".
-function where(e) {
+export function where(e) {
   const endBar = Math.floor((e.end - 1e-9) / st.bpb) + 1;
   if (endBar > e.bar) return L('pp_bars', { a: e.bar, b: endBar });
   return e.beat === 1 ? L('pp_bar', { a: e.bar }) : L('pp_barbeat', { a: e.bar, b: e.beat });
@@ -390,6 +391,7 @@ $('pmprac').onclick = () => {
   // a chart typed as text that does not read stays as typed, with its error, until it is fixed or undone
   const err = chartDraft();
   if (err) {
+    openText(true);
     $('perr').textContent = L('pp_draft') + ' ' + err;
     return;
   }

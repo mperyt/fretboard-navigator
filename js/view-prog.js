@@ -17,6 +17,7 @@ import {
   SC,
   tonicScale,
   chromatic,
+  sameChips,
   reharmonise,
   typedKey,
   shiftOf,
@@ -30,7 +31,9 @@ import { st, save, rt } from './state.js';
 import { L, errText } from './i18n.js';
 import { progStop, idleText, soundChip } from './prog-play.js';
 import { set, ui, draw } from './app.js';
-import { practiceUi, markPractice } from './prog-practice.js';
+import { practiceUi, markPractice, where } from './prog-practice.js';
+import { compact } from './pan.js';
+import { chipTaps, resetTaps } from './chip-tap.js';
 // "1 beat", "2 beats" (FR « 1 temps », « 2 temps »).
 export const beatsText = b => L(b === 1 ? 'beats_1' : 'beats_n', { n: +b.toFixed(2) });
 // Progression strip: the chart as text and the Save as… form, shown under the strip's head (not saved)
@@ -38,19 +41,36 @@ let chartOpen = false,
   saveOpen = false,
   shareOpen = false;
 export const progEv = () => chipEvents(st.chips, st.t, st.csc, st.bpb);
+// Every change of the chart goes through here (an undo history would be kept here). What plays (or counts in) is
+// stopped before the change is made and never starts again by itself. at.sel: the chord selected afterwards, at.edit:
+// the chip open in the editor (-1: none); left out, the open editor stays on its chip.
+export function change(patch, at = {}) {
+  if (rt.P) progStop(); // it selects the chord that was playing: at.sel comes after
+  if (at.sel != null) rt.progSel = at.sel;
+  if (at.edit != null) rt.edit = at.edit;
+  set(patch);
+}
+// Where chord i sits, said in full: "bar 3", "bar 16, beat 3", "bars 3 to 4".
+const placeOf = e =>
+  where({ bar: Math.floor(e.start / st.bpb) + 1, beat: (e.start % st.bpb) + 1, end: e.start + e.beats });
 export // The chord chips above the neck, grouped in bars by where they start; + adds one at the end.
 function renderStrip() {
-  const p = progEv();
-  $('perr').textContent = '';
+  const p = progEv(),
+    // a keyboard user keeps the control that had the focus
+    had = document.activeElement?.closest?.('#bars .chip') && document.activeElement.matches(':focus-visible'),
+    hadAt = had && [+document.activeElement.dataset.ci, '.' + document.activeElement.classList[0]];
+  // a chart typed as text that does not read keeps its error, as it keeps its text
+  $('perr').textContent = chartDraft();
   rt.PROG = p.err ? null : p;
   if (rt.edit >= st.chips.length) rt.edit = -1;
   if (rt.PROG && rt.progSel >= rt.PROG.events.length) rt.progSel = 0;
   const by = [];
   if (rt.PROG) rt.PROG.events.forEach(e => (by[e.bar] = by[e.bar] || []).push(e));
-  // A tap on a card selects the chord (the neck shows it); the pencil on the selected chip (or a double click on any
-  // chip) opens the editor.
+  // A click on a card selects the chord (the neck shows it); the pencil, which shows on the card pointed at or reached
+  // with the keyboard, a double click or a double tap opens the editor, while it plays too. Three marks, which can show
+  // together: .on the chord playing (or selected), .edit the chord open in the editor, and the pointer's or the focus.
   const chip = e =>
-    `<div class="chip${e.i === rt.edit ? ' edit' : ''}${e.i === rt.progSel ? ' sel' : ''}" data-ci="${e.i}" style="flex-grow:${e.beats}"><button type="button" class="card" data-ci="${e.i}" aria-label="${esc(L('chip_aria', { n: e.i + 1, rn: e.c.rn, c: e.c.sym, b: beatsText(e.beats) }))}" aria-pressed="${e.i === rt.progSel}"><span class="cn">${esc(e.c.rn)}</span><span class="cs">${esc(e.c.sym)}<small>${esc(beatsText(e.beats))}</small></span><span class="ct">${esc(e.c.notes.join(' '))}</span><span class="pr"></span></button><button type="button" class="cx" data-ci="${e.i}" aria-label="${esc(L('chip_del', { n: e.i + 1 }))}" data-tip="${esc(L('chip_del', { n: e.i + 1 }))}">${icon('close')}</button><button type="button" class="ced" data-ci="${e.i}" aria-label="${esc(L('chip_edit', { n: e.i + 1 }))}" data-tip="${esc(L('chip_edit', { n: e.i + 1 }))}" aria-expanded="${e.i === rt.edit}" aria-controls="chipedit">${icon('edit')}</button></div>`;
+    `<div class="chip${e.i === rt.edit ? ' edit' : ''}${e.i === rt.progSel ? ' sel' : ''}" data-ci="${e.i}" style="flex-grow:${e.beats}"><button type="button" class="card" data-ci="${e.i}" aria-label="${esc(L('chip_aria', { n: e.i + 1, rn: e.c.rn, c: e.c.sym, b: beatsText(e.beats), at: placeOf(e) }))}" aria-pressed="${e.i === rt.progSel}"><span class="cn">${esc(e.c.rn)}</span><span class="cs">${esc(e.c.sym)}<small>${esc(beatsText(e.beats))}</small></span><span class="ct">${esc(e.c.notes.join(' '))}</span><span class="pr"></span></button><button type="button" class="cx" data-ci="${e.i}" aria-label="${esc(L('chip_del', { n: e.i + 1 }))}" data-tip="${esc(L('chip_del', { n: e.i + 1 }))}">${icon('close')}</button><button type="button" class="ced" data-ci="${e.i}" aria-label="${esc(L('chip_edit', { n: e.i + 1, c: e.c.sym, at: placeOf(e) }))}" data-tip="${esc(L('chip_edit', { n: e.i + 1, c: e.c.sym, at: placeOf(e) }))}" aria-expanded="${e.i === rt.edit}" aria-controls="chipedit">${icon('edit')}</button></div>`;
   $('bars').innerHTML =
     by
       .map(g =>
@@ -60,19 +80,23 @@ function renderStrip() {
       )
       .join('') +
     `<button type="button" class="cadd" id="chipadd" aria-label="${esc(L('chip_add'))}" data-tip="${esc(L('chip_add'))}">${icon('add')}</button>`;
-  if (!rt.PROG) $('perr').textContent = L('e_nochips');
+  if (!rt.PROG && !chartDraft()) $('perr').textContent = L('e_nochips');
   chipEditor();
   markStrip();
+  if (had && !document.activeElement?.closest('#bars')) focusChip(...hadAt);
 }
 export // The editor of chip `rt.edit`: degree, triad / seventh / chromatic (♭ ♮ ♯ and any quality), beats, move, remove.
 function chipEditor() {
   const box = $('chipedit'),
     ch = st.chips[rt.edit];
-  box.hidden = !ch || !!rt.P;
+  box.hidden = !ch;
+  document.documentElement.classList.toggle('ceopen', !box.hidden);
   if (box.hidden) return;
+  $('cewarn').hidden = !rt.P;
   const chrom = chromatic(ch),
     c = chipChord(ch, st.t, st.csc);
   $('cehead').textContent = L('chip_n', { n: rt.edit + 1, m: st.chips.length }) + ': ' + c.rn + ' · ' + c.sym;
+  $('ceat').textContent = rt.PROG && rt.PROG.events[rt.edit] ? placeOf(rt.PROG.events[rt.edit]) : '';
   seg(
     'cedeg',
     [0, 1, 2, 3, 4, 5, 6].map(d => [d, esc(chipRN(Object.assign({}, ch, { d }), st.csc))]),
@@ -118,20 +142,67 @@ function chipEditor() {
   $('celeft').disabled = rt.edit === 0;
   $('ceright').disabled = rt.edit === st.chips.length - 1;
 }
-// Change the open chip; the preset keeps its name in the menu, marked as modified (presetModified).
+// Change the open chip (the one the editor was opened on, never the one playing); the preset keeps its name in the
+// menu, marked as modified (presetModified). The value it already has changes nothing. The same chord written another
+// way (Chromatic opens the choice of root and quality) is no change either: what plays goes on.
 function chipSet(patch) {
+  const i = rt.edit,
+    was = st.chips[i],
+    now = Object.assign({}, was, patch);
+  if (Object.keys(patch).every(k => was[k] === now[k])) return;
   const chips = st.chips.slice();
-  chips[rt.edit] = Object.assign({}, chips[rt.edit], patch);
-  set({ chips });
+  chips[i] = now;
+  if (sameChips(st.chips, st.csc, chips, st.csc)) {
+    st.chips = chips;
+    save();
+    ui();
+  } else change({ chips }, { sel: i, edit: i });
 }
 function chipMove(from, to) {
   if (to < 0 || to >= st.chips.length || to === from) return;
-  const chips = st.chips.slice(),
+  const open = st.chips[rt.edit],
+    chips = st.chips.slice(),
     [x] = chips.splice(from, 1);
   chips.splice(to, 0, x);
-  if (rt.edit === from) rt.edit = to;
-  rt.progSel = to;
-  set({ chips });
+  change({ chips }, { sel: to, edit: open ? chips.indexOf(open) : -1 });
+}
+function chipRemove(i) {
+  const open = st.chips[rt.edit],
+    chips = st.chips.slice(),
+    // stopped, the selection stays on its chord; while it played, on the place of the chord removed
+    sel = rt.P ? i : rt.progSel >= i && rt.progSel > 0 ? rt.progSel - 1 : rt.progSel;
+  chips.splice(i, 1);
+  change({ chips }, { sel: Math.max(0, Math.min(sel, chips.length - 1)), edit: chips.indexOf(open) });
+}
+// Opens the editor on chip i (a second time closes it, with toggle). It never makes a sound nor moves what plays;
+// stopped, the chord is selected too. On a phone it is a sheet over the page, which takes the focus.
+export function openEditor(i, toggle) {
+  if (!st.chips[i]) return;
+  if (toggle && rt.edit === i) return closeEditor();
+  rt.edit = i;
+  if (!rt.P) rt.progSel = i;
+  renderStrip();
+  if (!rt.P) {
+    $('pstat').textContent = idleText();
+    draw();
+  }
+  if (compact()) {
+    $('chipedit').scrollTop = 0;
+    $('cehead').focus({ preventScroll: true });
+    // the card stays in sight above the sheet
+    chipEl(i, '.card').scrollIntoView({ block: 'nearest' });
+  } else {
+    focusChip(i, '.ced');
+    if ($('chipedit').getBoundingClientRect().top > innerHeight - 80)
+      $('chipedit').scrollIntoView({ block: 'nearest' });
+  }
+}
+// Closing goes back to the card the editor was opened on, not to the chord playing.
+function closeEditor() {
+  const i = rt.edit;
+  rt.edit = -1;
+  renderStrip();
+  focusChip(i, '.ced');
 }
 export function markStrip() {
   const on = rt.P ? rt.P.idx : rt.progSel;
@@ -140,8 +211,7 @@ export function markStrip() {
     c.classList.toggle('on', i === on);
     if (i !== on || !rt.P) c.querySelector('.pr').style.width = '0';
   });
-  // no editing while the progression plays
-  document.querySelectorAll('#bars .ced').forEach(b => (b.disabled = !!rt.P));
+  $('cewarn').hidden = !rt.P;
   markPractice();
 }
 // Selecting a chord, from a chip or from the Practice strip: the neck shows it, the status line says where Play
@@ -152,7 +222,7 @@ export function selectChord(i, sound) {
   if (rt.P || !rt.PROG || !rt.PROG.events[i]) return;
   if (sound) soundChip(rt.PROG.events[i]);
   if (i === rt.progSel) return;
-  rt.edit = -1;
+  if (rt.edit !== i) rt.edit = -1;
   rt.progSel = i;
   renderStrip();
   draw();
@@ -161,12 +231,13 @@ export function selectChord(i, sound) {
 // The chart typed as text when it does not read (its error, else ''): it is not lost, and Back to practice waits.
 export function chartDraft() {
   const v = $('chart').value;
-  if (!chartOpen || chartKey(v) === chartKey(chartRead)) return '';
+  if (chartKey(v) === chartKey(chartRead)) return '';
   const p = parseChart(v, st.bpb);
   return p.err ? errText(p) : '';
 }
 // The strip's head (beats per bar, Edit as text, presets, transpose), the chips, and the chord display chips.
 export function progUi() {
+  resetTaps();
   // Beats per bar (the meter), a chip in the strip's head, apart from each chord's own beats
   menu($('pbpb'), {
     items: [2, 3, 4, 6].map(n => [n, L('bpb_item', { n })]),
@@ -190,7 +261,9 @@ export function progUi() {
   sb.dataset.tip = L('t_share');
   $('psharebox').hidden = !shareOpen;
   if (shareOpen) $('plink').value = shareLink();
-  if (document.activeElement !== $('chart')) chartRead = $('chart').value = chipsChart(st.chips, st.t, st.csc, st.bpb);
+  // the text follows the chips, but not under someone typing, nor over a text that does not read
+  if (document.activeElement !== $('chart') && !chartDraft())
+    chartRead = $('chart').value = chipsChart(st.chips, st.t, st.csc, st.bpb);
   $('pbpm').value = st.pbpm;
   $('pbpmv').textContent = st.pbpm;
   presetMenu();
@@ -227,23 +300,20 @@ const chartKey = v =>
     .replace(/ ?\| ?/g, '|')
     .trim();
 $('chart').oninput = e => {
+  // the first thing typed stops what plays, whether the text reads or not
+  if (rt.P) progStop();
   if (chartKey(e.target.value) === chartKey(chartRead)) {
     if (chartRead) $('perr').textContent = '';
     return;
   }
   const p = parseChart(e.target.value, st.bpb);
-  if (rt.P) progStop();
   if (p.err) {
     $('perr').textContent = errText(p);
     return;
   }
   chartRead = e.target.value;
-  st.csc = typedKey(p.events, st.t, st.csc, st.sc);
-  st.chips = chartChips(e.target.value, st.bpb, st.t, st.csc);
-  save();
-  rt.progSel = 0;
-  rt.edit = -1;
-  ui();
+  const csc = typedKey(p.events, st.t, st.csc, st.sc);
+  change({ csc, chips: chartChips(e.target.value, st.bpb, st.t, csc) }, { sel: 0, edit: -1 });
 };
 $('pbpm').oninput = e => {
   st.pbpm = +e.target.value;
@@ -287,42 +357,27 @@ function look(p) {
   ui();
 }
 ['ptones', 'pguide', 'pnext'].forEach(id => ($(id).onclick = () => look({ [id]: !st[id] })));
-// Chips: a tap selects the chord and shows it on the neck; the pencil on the selected chip, or a double click,
-// opens its editor (the pencil again closes it); × removes it; + adds a copy of the selected chip at the end and
-// opens its editor. Dragging a chip sideways moves it.
+// Chips: a click selects the chord, shows it on the neck and sounds it (nothing while it plays); the pencil or a
+// double click opens its editor (the pencil again closes it); × removes it; + adds a copy of the selected chip at the
+// end and opens its editor. Dragging a chip sideways moves it. A finger's taps are read in js/chip-tap.js.
 $('bars').addEventListener('click', e => {
   if (dragged) return;
   if (e.target.closest('#chipadd')) {
     const base = st.chips[rt.edit] || st.chips[rt.progSel] || st.chips[st.chips.length - 1],
       ch = base ? Object.assign({}, base) : { d: 0, a: 0, q: 'tri', b: st.bpb };
     if (!base) ch.b = st.bpb;
-    rt.edit = rt.progSel = st.chips.length;
+    const i = st.chips.length;
     // a new chart takes the key of the scale being practised
-    set({ chips: st.chips.concat([ch]), ...(st.chips.length ? {} : { csc: SC[st.sc].par, ct: st.t }) });
+    change({ chips: st.chips.concat([ch]), ...(i ? {} : { csc: SC[st.sc].par, ct: st.t }) }, { sel: i, edit: i });
     return;
   }
   const x = e.target.closest('.cx');
   if (x) {
-    const i = +x.dataset.ci,
-      chips = st.chips.slice();
-    chips.splice(i, 1);
-    if (rt.edit === i) rt.edit = -1;
-    else if (rt.edit > i) rt.edit--;
-    if (rt.progSel >= i && rt.progSel > 0) rt.progSel--;
-    set({ chips });
+    chipRemove(+x.dataset.ci);
     return;
   }
   const ed = e.target.closest('.ced');
-  if (ed) {
-    if (rt.P) return;
-    const i = +ed.dataset.ci;
-    rt.edit = rt.edit === i ? -1 : i;
-    rt.progSel = i;
-    renderStrip();
-    draw();
-    focusChip(i, rt.edit === i ? '.ced' : '.card');
-    return;
-  }
+  if (ed) return openEditor(+ed.dataset.ci, true);
   const c = e.target.closest('.card');
   if (!c || rt.P) return;
   const i = +c.dataset.ci;
@@ -334,16 +389,20 @@ $('bars').addEventListener('click', e => {
 });
 $('bars').addEventListener('dblclick', e => {
   const c = e.target.closest('.card');
-  if (!c || rt.P || dragged) return;
-  const i = +c.dataset.ci;
-  rt.edit = rt.progSel = i;
-  renderStrip();
-  draw();
+  if (c && !dragged) openEditor(+c.dataset.ci);
+});
+chipTaps($('bars'), {
+  card: i => st.chips[i],
+  tap: i => selectChord(i, true),
+  double: i => openEditor(i),
 });
 // renderStrip() rebuilds the chips: give the focus back to the control that had it.
+const chipEl = (i, sel) => document.querySelector(`#bars ${sel}[data-ci="${i}"]`);
 function focusChip(i, sel) {
-  const el = document.querySelector(`#bars ${sel}[data-ci="${i}"]`);
-  if (el) el.focus();
+  const el = chipEl(i, sel);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  chipEl(i, '.card').scrollIntoView({ block: 'nearest' });
 }
 let dragged = false;
 {
@@ -353,7 +412,7 @@ let dragged = false;
   const chipsEls = () => [...document.querySelectorAll('#bars .chip')];
   $('bars').addEventListener('pointerdown', e => {
     const el = e.target.closest('.chip');
-    if (!el || e.target.closest('.cx') || rt.P || e.button) return;
+    if (!el || e.target.closest('.cx') || e.button) return;
     d = { el, i: +el.dataset.ci, x: e.clientX, y: e.clientY, on: false, to: null, id: e.pointerId };
     dragged = false;
   });
@@ -404,18 +463,17 @@ let dragged = false;
 $('celeft').onclick = () => chipMove(rt.edit, rt.edit - 1);
 $('ceright').onclick = () => chipMove(rt.edit, rt.edit + 1);
 $('cedel').onclick = () => {
-  const chips = st.chips.slice();
-  chips.splice(rt.edit, 1);
-  rt.progSel = Math.max(0, Math.min(rt.edit, chips.length - 1));
-  rt.edit = -1;
-  set({ chips });
+  const i = rt.edit,
+    chips = st.chips.slice();
+  chips.splice(i, 1);
+  change({ chips }, { sel: Math.max(0, Math.min(i, chips.length - 1)), edit: -1 });
 };
-$('ceclose').onclick = () => {
-  const i = rt.edit;
-  rt.edit = -1;
-  renderStrip();
-  focusChip(i, '.ced');
-};
+$('ceclose').onclick = closeEditor;
+$('chipedit').addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  e.preventDefault();
+  closeEditor();
+});
 // Picking a preset never changes the scale being practised: a preset brings its own key scale (csc). A built-in one
 // keeps the tonic; a saved one brings back its key, beats per bar and tempo.
 export function pickPreset(v) {
@@ -550,14 +608,14 @@ $('rhapply').onclick = () => {
     chips = rhChips();
   undo = { chips: st.chips, csc: st.csc, now: chips };
   rh = null;
-  set({ chips, csc });
+  change({ chips, csc });
   $('pnote').textContent = L('rh_done', { k: chartKeyName() });
   $('prhundo').focus();
 };
 $('prhundo').onclick = () => {
   const u = undo;
   undo = null;
-  set({ chips: u.chips, csc: u.csc });
+  change({ chips: u.chips, csc: u.csc });
   $('pnote').textContent = L('rh_undone');
   $('preharm').focus();
 };
@@ -624,11 +682,12 @@ $('pname').onkeydown = e => {
   if (e.key === 'Enter') $('psave').click();
   else closeSave();
 };
-$('pchartbtn').onclick = () => {
-  chartOpen = !chartOpen;
+export function openText(on) {
+  chartOpen = on;
   ui();
-  if (chartOpen) $('chart').focus();
-};
+  if (on) $('chart').focus();
+}
+$('pchartbtn').onclick = () => openText(!chartOpen);
 // Share: a link to the progression, its key, beats per bar and tempo, and its preset's name (#p= and a code,
 // shareCode). The link goes to this site; from the single file opened from disk, to the hosted one.
 function shareLink() {

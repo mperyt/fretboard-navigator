@@ -4,9 +4,8 @@
 // and checks every view in both languages, tooltips, playback, the run chain and offline use.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import * as M from '../js/music.js';
@@ -27,41 +26,17 @@ import {
   fillChart,
   savePreset,
   editChart,
+  serve,
 } from './support.mjs';
 import { visFrets, midFret } from './support.mjs';
 import { ACCEPT_CHART, ACCEPT_STATE, CANON_CHART } from './fixtures.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = {
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.webmanifest': 'application/manifest+json',
-  '.png': 'image/png',
-  '.json': 'application/json',
-  '.md': 'text/plain',
-};
 let server, browser, base;
 
 before(async () => {
-  server = http.createServer(async (req, res) => {
-    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p.endsWith('/')) p += 'index.html';
-    const file = normalize(join(ROOT, p));
-    if (!file.startsWith(ROOT)) {
-      res.writeHead(403).end();
-      return;
-    }
-    try {
-      const body = await readFile(file);
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
-    } catch {
-      res.writeHead(404).end();
-    }
-  });
-  await new Promise(r => server.listen(0, 'localhost', r));
-  base = `http://localhost:${server.address().port}/`;
+  server = await serve();
+  base = server.base;
   browser = await chromium.launch();
 });
 after(async () => {
@@ -1549,9 +1524,11 @@ test('a tap on a chord chip selects it; editing is a separate step', async () =>
   await goView(page, 'prog');
   const pressed = () => page.$$eval('#bars .card', b => b.map(x => x.getAttribute('aria-pressed')).join(' '));
   assert.equal(await pressed(), 'true false false false false false false false');
-  // only the selected chip has a pencil
-  assert.equal(await page.isVisible('#bars .ced[data-ci="0"]'), true);
-  assert.equal(await page.isVisible('#bars .ced[data-ci="2"]'), false);
+  // only the chip under the mouse shows its pencil, selected or not
+  const pencil = i => page.$eval(`#bars .ced[data-ci="${i}"]`, e => getComputedStyle(e).opacity === '1');
+  assert.equal(await pencil(0), false);
+  await page.hover('#bars .card[data-ci="2"]');
+  assert.equal(await pencil(2), true);
   // a tap selects and shows the chord on the neck, without the editor
   const neck = () => page.innerHTML('#neck');
   const before = await neck();
@@ -1559,8 +1536,8 @@ test('a tap on a chord chip selects it; editing is a separate step', async () =>
   assert.notEqual(await neck(), before, 'the neck shows the selected chord');
   assert.equal(await pressed(), 'false false true false false false false false');
   assert.equal(await page.isVisible('#chipedit'), false);
-  assert.equal(await page.isVisible('#bars .ced[data-ci="2"]'), true);
-  assert.equal(await page.isVisible('#bars .ced[data-ci="0"]'), false);
+  assert.equal(await pencil(2), true);
+  assert.equal(await pencil(0), false);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.ci), '2', 'focus stays on the chip');
   // a second tap on the same chip leaves it selected and the editor closed
   await page.click('#bars .card[data-ci="2"]');
@@ -1592,7 +1569,7 @@ test('a tap on a chord chip selects it; editing is a separate step', async () =>
     localStorage.setItem('fretnav.v1', JSON.stringify(s));
   });
   await page.reload();
-  assert.equal(await page.getAttribute('#bars .ced[data-ci="0"]', 'aria-label'), 'Modifier l’accord 1');
+  assert.equal(await page.getAttribute('#bars .ced[data-ci="0"]', 'aria-label'), 'Modifier l’accord 1 : A, mesure 1');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1769,7 +1746,7 @@ test('chart text keeps a short last bar when only spaces change (QA R1-R3), "1 b
     assert.equal(await beats(), `${bpb} beats`);
     await page.fill('#chart', 'A |');
     assert.equal(await beats(), '1 beat', `${bpb}/4: A | is one beat`);
-    assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 beat$/);
+    assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 beat, bar 1$/);
     await page.press('#chart', 'End');
     await page.keyboard.type('  ');
     assert.equal(await beats(), '1 beat', `${bpb}/4: spaces keep one beat`);
@@ -1798,7 +1775,7 @@ test('chart text keeps a short last bar when only spaces change (QA R1-R3), "1 b
   await pickLang(page, 'fr');
   await page.fill('#chart', 'A |');
   assert.equal(await beats(), '1 temps');
-  assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 temps$/);
+  assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 temps, mesure 1$/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
