@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 30 December 2026
+
+- #45 Progression: open and look at any chord while it plays (the first change stops it; double tap on a touch screen), and create, save, rename, clear or revert your own progressions, with a warning before unsaved work is replaced.
+
 ## 29 December 2026
 
 - #42 Progression: each chord now fades over its own whole length, so a chord held for several bars is heard until the next one, at any tempo; Stop and Backing off silence it at once.
