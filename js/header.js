@@ -358,13 +358,13 @@ export function headerTips(m) {
   });
 }
 // A chord of the key (-1: none), from Chords in the key or the toolbar's Chords menu on a phone: it sounds once, as a
-// chip click in Progression does (one bar), but not when it stops playback.
+// chip click in Progression does, but not when it stops playback.
 export function pickChord(i) {
   const m = model(st),
     busy = rt.playing || rt.P;
   set({ chord: i });
   if (i < 0) hushChip();
-  if (!busy && i >= 0) soundChip({ c: m.chords[i], beats: st.bpb });
+  if (!busy && i >= 0) soundChip(m.chords[i]);
 }
 // Under the neck: the scale degrees and the chords in the key.
 export function scaleInfo(m, seven) {
