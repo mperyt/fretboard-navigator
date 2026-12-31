@@ -324,6 +324,7 @@ export const STR = {
     fl_grip: '{c} · {g}',
     fl_first: '{c} · {g} · The route starts here. Choose another note of the chord on the neck to start there.',
     fl_stay: 'Stays for the next chord',
+    fl_mute: 'String not played',
     pset: 'Strings',
     t_pset: 'The three strings the triads are played on',
     pset_n: 'Strings {a}–{b}',
@@ -883,6 +884,7 @@ export const STR = {
     fl_first:
       '{c} · {g} · L’enchaînement part d’ici. Choisissez une autre note de l’accord sur le manche pour partir de là.',
     fl_stay: 'Reste pour l’accord suivant',
+    fl_mute: 'Corde non jouée',
     pset: 'Cordes',
     t_pset: 'Les trois cordes sur lesquelles les triades sont jouées',
     pset_n: 'Cordes {a} à {b}',

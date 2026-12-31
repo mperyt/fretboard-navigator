@@ -304,6 +304,7 @@ test('phone and small windows: the line does not move the neck', async () => {
 // ---------- Smooth transitions ----------
 const FLOW = { pvoice: 'flow' },
   ROUTE = (s = {}) => M.smoothRoute(EV, { pvoice: 'flow', ploop: true, ...s }, null).grips;
+const muted = page => page.$$eval('#mutes .mute', q => q.map(g => +g.dataset.s));
 const stays = page =>
   page.$$eval('#neck .stay', q => q.map(c => c.parentNode.dataset.s + '-' + c.parentNode.dataset.f).sort());
 
@@ -318,6 +319,7 @@ test('smooth transitions: one grip, the next one dashed, the notes that stay mar
     assert.deepEqual(l.dashed, b.filter(k => !a.includes(k)), 'next of ' + i); // prettier-ignore
     assert.deepEqual(await stays(page), b.filter(k => a.includes(k)), 'stay ' + i); // prettier-ignore
     assert.ok(l.line.startsWith(EV[i].c.sym + ' · ' + R[i].tab), l.line);
+    assert.deepEqual(await muted(page), [0, 1, 2, 3, 4, 5].filter(s => !R[i].n.some(n => n[0] === s)), 'not played ' + i); // prettier-ignore
     assert.deepEqual([l.outlines, l.swatches], [0, []]);
   };
   let R = ROUTE();
@@ -345,6 +347,7 @@ test('smooth transitions: one grip, the next one dashed, the notes that stay mar
   // the other modes have no start menu
   await choose(page, 'caged');
   assert.ok(await page.isHidden('#pstart'));
+  assert.deepEqual(await muted(page), []);
   await done();
 });
 
@@ -374,6 +377,7 @@ test('smooth transitions: a chord with no grip shows its tones and says so, the 
   await pick(page, ESUS);
   let l = await look(page);
   assert.equal(l.line, 'E9 · No shape available. Showing chord tones.');
+  assert.deepEqual(await muted(page), [], 'no grip, no ×');
   assert.deepEqual(l.ringed, keys(M.tonesIn(ev[ESUS].c, 0, 22)));
   await pick(page, E7);
   const g = M.smoothRoute(ev, { ...FLOW, ploop: true }, null).grips[E7];
@@ -408,6 +412,14 @@ test('smooth transitions on phones, in both languages: the start is in view and 
         return r.left >= 0 && r.right <= innerWidth;
       }, f);
     assert.ok((await inView(6)) && (await inView(7)), at);
+    // the nut is out of the window: the × of the strings not played stay in it
+    const marks = await page.$$eval('#mutes circle', q => q.map(c => c.getBoundingClientRect()).map(r => [r.left, r.right])); // prettier-ignore
+    const wl = await page.$eval('.neckwrap', w => w.getBoundingClientRect().left);
+    assert.equal(marks.length, 2, at);
+    assert.ok(
+      marks.every(([a, b]) => a >= wl && b <= width),
+      at + ' ' + marks,
+    );
     const y = await where();
     await page.tap('#pprow .pc[data-k="1"]');
     assert.deepEqual(await where(), y, at);

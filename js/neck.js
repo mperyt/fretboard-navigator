@@ -130,6 +130,18 @@ export function goldMark(x, cy, d) {
     a = x + 2.5;
   return `<path d="M${x + 3} ${cy - 9.5}H${x + 19}L${x + 25.5} ${cy}L${x + 19} ${cy + 9.5}H${x + 3}Q${x} ${cy + 9.5} ${x} ${cy + 6.5}V${cy - 6.5}Q${x} ${cy - 9.5} ${x + 3} ${cy - 9.5}Z" fill="${GOLD}" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/><path d="M${a} ${cy + 5}Q${a + 4.5} ${cy + 5} ${a + 4.5} ${cy - 1.5}" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/><path d="M${a + 1.2} ${cy - 1}L${a + 4.5} ${cy - 5.8}L${a + 7.8} ${cy - 1}Z" fill="${ink}"/><text x="${x + 16}" y="${cy + 4.8}" font-size="13.5" font-weight="800" text-anchor="middle" fill="${ink}">${BEND[d][0]}</text>`;
 }
+// A string that is not played: a white × on a dark disc, so it reads on the nut, on the neck and on the page.
+export const muteMark = (x, y) =>
+  `<circle cx="${x}" cy="${y}" r="8.5" fill="#120b08"/><path d="M${x - 4} ${y - 4}L${x + 4} ${y + 4}M${x + 4} ${y - 4}L${x - 4} ${y + 4}" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>`;
+// They sit at the nut; once the nut is scrolled out of the window (a phone), at the window's left edge.
+function pinMutes() {
+  const g = $('mutes');
+  if (!g) return;
+  const n = $('neck').getBoundingClientRect(),
+    w = $('neck').closest('.neckwrap').getBoundingClientRect(),
+    left = n.width ? ((w.left - n.left) * GEO.W) / n.width : 0;
+  g.setAttribute('transform', `translate(${Math.max(0, left + 11 - (GEO.NUT - 2))} 0)`);
+}
 // The frets whose note and badge show in the window: the neck scrolls sideways on narrow screens.
 function viewFrets() {
   const n = $('neck').getBoundingClientRect(),
@@ -162,6 +174,8 @@ const repick = () => {
 };
 document.querySelector('.neckwrap').addEventListener('scroll', repick, { passive: true });
 addEventListener('resize', repick);
+document.querySelector('.neckwrap').addEventListener('scroll', pinMutes, { passive: true });
+addEventListener('resize', pinMutes);
 // The colour of pitch class pc on the neck (scale role; a chord tone outside the scale is grey); measured from a
 // chord's root (ref), the tonic is an ordinary scale note.
 export function dotCol(m, pc, ref) {
@@ -433,7 +447,16 @@ export function drawNeck(st) {
         '',
       )}</g>${G ? `<g class="bend gold" data-k="${G.s}-${G.f}" data-d="${G.to.d}">${goldMark(fx(G.f) + 12.5, sy(G.s), G.to.d)}</g>` : ''}</g>`;
   }
+  // Smooth transitions: a × at the nut on each string the grip leaves out, as chord diagrams have it (in the count-in, of
+  // the grip Play starts on). None for a chord that shows its tones.
+  const grip = FL && FL.route.grips[FL.i];
+  if (grip)
+    h += `<g id="mutes" style="pointer-events:none">${[0, 1, 2, 3, 4, 5]
+      .filter(s => !grip.n.some(n => n[0] === s))
+      .map(s => `<g class="mute" data-s="${s}">${muteMark(NUT - 2, sy(s))}</g>`)
+      .join('')}</g>`;
   $('neck').innerHTML = h;
+  pinMutes();
 }
 // Both directions: the lines of the way up (warm) and of the way down (cold). Each move between two notes is one
 // piece (a move along a string is cut at every note of either run on that string, for drawing only). A piece only one
@@ -572,7 +595,7 @@ export function legend(st) {
   } else if (st.view === 'run')
     lh += `<span><span class="lsw" style="background:${st.rdir === 'down' ? LDN : LUP}"></span>${esc(L(st.rdir === 'down' ? 'goingdown' : 'goingup'))}</span><span>${esc(L('dashed'))}</span>`;
   if (st.view === 'prog')
-    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span>${st.pvoice === 'flow' && st.pnext ? `<span><span class="dot ring stay"></span>${esc(L('fl_stay'))}</span>` : ''}<span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
+    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span>${st.pvoice === 'flow' ? `<span><svg class="larr" style="vertical-align:-4px" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">${muteMark(9, 9)}</svg>${esc(L('fl_mute'))}</span>` : ''}${st.pvoice === 'flow' && st.pnext ? `<span><span class="dot ring stay"></span>${esc(L('fl_stay'))}</span>` : ''}<span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
   else if (st.chord >= 0) {
     lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
     // a chord from the parent key over a pentatonic: its tones outside the scale
