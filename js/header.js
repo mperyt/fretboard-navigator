@@ -35,19 +35,13 @@ $('view').addEventListener('keydown', e => {
   const j = k === 'Home' ? 0 : k === 'End' ? T.length - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + T.length) % T.length;
   T[j].focus();
 });
-// Preferences: the gear opens a small panel with the language, the note names and, in Progression, the scale boxes.
+// Preferences: the gear opens a small panel with the language and the note names.
 // In Progression's short landscape column the header scrolls: the panel is placed over it.
 popover($('prefsbtn'), $('prefs'), $('prefwrap'), {
   focus: () => $('prefs').querySelector('[aria-pressed=true]'),
   anchor: () => document.documentElement.classList.contains('pside'),
 });
 
-// Show containing scale boxes (Progression only): redraws only, playback goes on.
-$('scbox').onchange = e => {
-  st.pscbox = e.target.checked;
-  save();
-  draw();
-};
 // The note the two label menus show as an example: the current chord's third (else its second tone), with no chord
 // the scale's third. name: as drawn on the neck.
 function sample(m, ch) {
@@ -67,8 +61,6 @@ const optHtml = (dot, t, d) =>
 const keyName = m => pretty(m.names[0]) + ' ' + L('scl_' + st.sc);
 
 export function headerUi(m) {
-  $('scboxrow').hidden = st.view !== 'prog';
-  $('scbox').checked = st.pscbox;
   $('view').setAttribute('aria-label', L('view'));
   $('view').innerHTML = VIEWS.map(
     v =>
@@ -350,7 +342,6 @@ export function headerTips(m) {
   const TT = {
     nn: L('t_nn'),
     chart: L('t_chart'),
-    scbox: L('t_scbox'),
   };
   Object.entries(TT).forEach(([k, t]) => {
     const el = $('tip-' + k);

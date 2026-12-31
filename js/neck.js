@@ -11,7 +11,6 @@ import {
   runPath,
   dualRun,
   cagedWindows,
-  boxNotes,
   boxSel,
   boxPair,
   dualSel,
@@ -22,7 +21,6 @@ import {
   tonesIn,
   chordVoicings,
   shapeGap,
-  voicingBoxes,
   bendTargets,
   goldenBends,
   goldenPick,
@@ -44,26 +42,18 @@ export const LUP = '#ff6b4a',
 // One colour per CAGED shape, for the box outlines and fills: C blue, A green, G amber, E orange, D violet.
 export const SHAPECOL = { C: '#4fb3ff', A: '#4cc38a', G: '#f5b83d', E: '#ff7a45', D: '#b48cff' };
 // Progression with CAGED forms or Triads, for the state passed in and its box BX (or null): what the drawing, the legend
-// and the line above it share (rt.shapes, js/state.js). The scale boxes that hold a whole form of the current chord are
-// outlined only when asked for (Show containing scale boxes), with CAGED forms and the box off; never for the next chord.
+// and the line above it share (rt.shapes, js/state.js).
 function chordShapes(st, m, BX) {
   const E = (rt.PROG && rt.PROG.events) || [];
   if (st.view !== 'prog' || (st.pvoice || 'all') === 'all' || !E.length) return null;
-  const wins = cagedWindows(st.t, st.sc),
-    auto = st.pscbox && st.pvoice === 'caged' && !st.pbox,
-    boxes = c => (auto && c ? voicingBoxes(c, st, wins).map(k => wins[k]) : []),
-    // in the count-in, the chord Play starts on (its notes show, dashed) says why it has no shape
-    c = curChord(st, m) || (rt.P && E[rt.P.first] ? E[rt.P.first].c : null);
+  // in the count-in, the chord Play starts on (its notes show, dashed) says why it has no shape
+  const c = curChord(st, m) || (rt.P && E[rt.P.first] ? E[rt.P.first].c : null);
   return {
-    boxes: boxes(curChord(st, m)),
-    slots: Math.max(0, ...E.map(e => letters(boxes(e.c)).length)),
     gap: c ? shapeGap(c, st, BX) : '',
     c,
     gaps: E.map(e => [shapeGap(e.c, st, BX), e.c]).filter(([g]) => g),
   };
 }
-// The letters of a list of windows, each once.
-const letters = W => [...new Set(W.map(w => w.shape))];
 // The chord whose tones are ringed as the current chord, in the state passed in: in Progression the chord playing
 // (or, stopped, the selected chip; none during the count-in), elsewhere the chord chosen under the neck, or null.
 export function curChord(st, m) {
@@ -184,19 +174,8 @@ export function drawNeck(st) {
     SH = BW2 ? new Set(BX.shared.map(([s, f]) => s + '-' + f)) : null;
   // One outline around a shape's notes: on each string a band from its lowest to its highest note, half a fret
   // wider on each side (from in front of the nut when it holds an open string), as tall as the string spacing.
-  const boxPts = w => notePts(boxNotes(st, m, w));
-  // The same outline around any notes ([string, fret]); a string with no note between two that have one takes the
-  // band of the string above it, so the outline stays in one piece.
-  const notePts = N => {
-    const B = [];
-    N.forEach(([s, f]) => {
-      const b = B[s] || (B[s] = [f, f]);
-      b[0] = Math.min(b[0], f);
-      b[1] = Math.max(b[1], f);
-    });
-    return bandPts(B);
-  };
-  // The outline from a band [lo, hi] per string.
+  // B0: the band [lo, hi] per string; a string with no note between two that have one takes the band of the string
+  // above it, so the outline stays in one piece.
   const bandPts = B0 => {
     const B = B0.map(b => b && b.slice());
     const hasB = B.map((b, s) => s).filter(s => B[s]);
@@ -240,44 +219,7 @@ export function drawNeck(st) {
       boxLine = `<polygon class="boxline" points="${pts}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="miter" style="pointer-events:none"/>`;
     }
   }
-  let boxAll = '';
-  // Show containing scale boxes (Progression, CAGED forms, the box off): the boxes of the key that hold a whole form
-  // of the current chord, so each form is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light fill
-  // under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires. Where two
-  // outlines run along the same edge, the later one (drawn on top) is dashed with the earlier one's colour, so the
-  // shared edge shows both colours in turn.
-  const drawn = [];
-  const outline = (Q, shape, cls) => {
-    if (!Q.length) return;
-    const pts = ptsStr(Q),
-      col = SHAPECOL[shape],
-      segs = Q.map((p, i) => [p, Q[(i + 1) % Q.length]]).filter(([a, b]) => a[0] !== b[0] || a[1] !== b[1]);
-    h += `<polygon class="boxfill" points="${pts}" fill="${col}" fill-opacity=".14"/>`;
-    boxAll += `<polygon class="${cls}" data-shape="${shape}" points="${pts}" fill="none" stroke="${col}" stroke-opacity=".95" stroke-width="2.5" stroke-linejoin="miter"/>`;
-    drawn.forEach(o =>
-      segs.forEach(([a, b]) =>
-        o.segs.forEach(([c, d]) => {
-          // both horizontal on one line, or both vertical on one line: draw the part they share
-          const k =
-            a[1] === b[1] && c[1] === d[1] && a[1] === c[1]
-              ? 0
-              : a[0] === b[0] && c[0] === d[0] && a[0] === c[0]
-                ? 1
-                : -1;
-          if (k < 0) return;
-          const lo = Math.max(Math.min(a[k], b[k]), Math.min(c[k], d[k])),
-            hi = Math.min(Math.max(a[k], b[k]), Math.max(c[k], d[k]));
-          if (hi - lo < 1) return;
-          const q = a[1 - k],
-            [x1, y1, x2, y2] = k ? [q, lo, q, hi] : [lo, q, hi, q];
-          boxAll += `<line class="boxshare" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${o.col}" stroke-width="2.5" stroke-dasharray="6 6"/>`;
-        }),
-      ),
-    );
-    drawn.push({ segs, col });
-  };
   rt.shapes = chordShapes(st, m, BX);
-  if (rt.shapes) rt.shapes.boxes.forEach(w => outline(boxPts(w), w.shape, 'boxall'));
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
   );
@@ -291,7 +233,7 @@ export function drawNeck(st) {
   );
   for (let f = 0; f <= FMAX; f++)
     h += `<text x="${fx(f)}" y="${Y0 + 5 * SP + 40}" font-size="13" text-anchor="middle" fill="var(--mute)" font-weight="${[3, 5, 7, 9, 12, 15, 17, 19, 21].includes(f) ? 600 : 400}">${f}</text>`;
-  h += boxAll + boxLine;
+  h += boxLine;
   const RP = st.view === 'run' ? runPath(st, m) : [],
     onP = new Set(RP.map(n => n[0] + '-' + n[1]));
   // Pick mode (Diagonal run): the roots that can start a run are bright and ringed; the rest is dimmed.
@@ -647,17 +589,6 @@ export function legend(st) {
       if (P.fell) lh += `<span class="dualmsg" role="status">${esc(L('bx_fell'))}</span>`;
     }
   }
-  // the scale boxes outlined by themselves, one letter each; the group keeps the room of the chord with the most, so the
-  // legend does not change height between chords
-  if (rt.shapes && rt.shapes.slots)
-    lh += `<span class="legauto">${esc(L('scbox_leg'))}<span class="legslots" style="--n:${rt.shapes.slots}">${letters(
-      rt.shapes.boxes,
-    )
-      .map(
-        k =>
-          `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cg_' + k))}</span>`,
-      )
-      .join('')}</span></span>`;
   if (lh !== legShown) $('legend').innerHTML = legShown = lh;
   shapeLine();
 }
