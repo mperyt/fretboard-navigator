@@ -214,13 +214,14 @@ function ring(freq, t, dur, vol, att, left) {
   };
 }
 // Backing for chord c (from parseChord) held for dur seconds: a bass note and a soft chord, which fades less, so the
-// harmony is still heard at the end of a long chord. Returns fn(at, end), which moves its end (see ring).
-export function backAt(t, c, dur) {
+// harmony is still heard at the end of a long chord. With `left`, both fade to that share of their level instead.
+// Returns fn(at, end), which moves its end (see ring).
+export function backAt(t, c, dur, left) {
   let b = 36 + (c.bass != null ? c.bass : c.root);
   if (b < 40) b += 12;
   const notes = [
-    ring(mf(b), t, dur, 0.35, 0.01, 0.2),
-    ...c.pcs.map(pc => ring(mf(55 + ((pc - 7 + 12) % 12)), t, dur, 0.045, 0.04, 0.4)),
+    ring(mf(b), t, dur, 0.35, 0.01, left || 0.2),
+    ...c.pcs.map(pc => ring(mf(55 + ((pc - 7 + 12) % 12)), t, dur, 0.045, 0.04, left || 0.4)),
   ];
   return (at, end) => notes.forEach(f => f(at, end));
 }
