@@ -1092,7 +1092,7 @@ test('share links: a progression survives the round trip; bad or newer links are
   for (const junk of ['', 'zz', '%%%', '!!!!', enc('hello')]) assert.deepEqual(F.shareRead(junk), { err: 'e_share' });
 });
 
-test('presetModified: chords, beats per bar and tempo count; the tonic and the practised scale do not', () => {
+test('presetModified: chords, beats per bar and tempo count; the practised scale does not; the key of a saved one does', () => {
   const b = F.BUILTIN.find(x => x.id === 'iiVI');
   const base = { psel: 'b:iiVI', pbase: { id: 'b:iiVI', bpb: 4, bpm: 90 }, presets: [] };
   const s = Object.assign({}, base, { t: 9, sc: 'maj', csc: 'maj', bpb: 4, pbpm: 90, chips: b.chips });
@@ -1112,10 +1112,25 @@ test('presetModified: chords, beats per bar and tempo count; the tonic and the p
   assert.equal(F.presetModified(Object.assign({}, s, { chips: s.chips.map(c => Object.assign({}, c)) })), false);
   // a saved preset is compared with itself
   const p = { name: 'X', chips: s.chips, bpb: 4, bpm: 90, t: 7, sc: 'maj' };
-  const m = { psel: 0, presets: [p], t: 0, sc: 'min', csc: 'maj', bpb: 4, pbpm: 90, chips: p.chips.slice() };
+  const m = { psel: 0, presets: [p], t: 7, sc: 'min', csc: 'maj', bpb: 4, pbpm: 90, chips: p.chips.slice() };
   assert.equal(F.presetModified(m), false);
   assert.equal(F.presetModified(Object.assign({}, m, { pbpm: 91 })), true);
+  assert.equal(F.presetModified(Object.assign({}, m, { t: 0 })), true, 'its key');
   assert.equal(F.presetModified(Object.assign({}, m, { psel: null })), false, 'no preset');
+  // empty: only its key, beats per bar and tempo to compare
+  const e = Object.assign({}, m, { chips: [], presets: [{ ...p, chips: [] }] });
+  assert.equal(F.presetModified(e), false);
+  assert.equal(F.presetModified({ ...e, csc: 'min' }), true);
+  assert.equal(F.presetModified({ ...e, chips: p.chips }), true);
+});
+
+test('names: compared whatever their case, spaces and accents’ encoding; a free name counts up', () => {
+  assert.equal(F.nameKey('  Été  BLUES '), F.nameKey('E\u0301te\u0301 blues'));
+  assert.notEqual(F.nameKey('Ete blues'), F.nameKey('Été blues'));
+  const taken = ['Blues', 'Blues (2)'].map(F.nameKey);
+  assert.equal(F.freeName('Waltz', taken), 'Waltz');
+  assert.equal(F.freeName('blues', taken), 'blues (3)');
+  assert.equal(F.freeName('Blues (2)', taken), 'Blues (3)');
 });
 
 // ---------- The progression's timeline (Practice strip, playback cursor) ----------

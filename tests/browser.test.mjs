@@ -4,9 +4,8 @@
 // and checks every view in both languages, tooltips, playback, the run chain and offline use.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import * as M from '../js/music.js';
@@ -27,41 +26,20 @@ import {
   fillChart,
   savePreset,
   editChart,
+  serve,
+  more,
+  chartText,
+  pickProg,
 } from './support.mjs';
 import { visFrets, midFret } from './support.mjs';
 import { ACCEPT_CHART, ACCEPT_STATE, CANON_CHART } from './fixtures.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = {
-  '.html': 'text/html',
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.webmanifest': 'application/manifest+json',
-  '.png': 'image/png',
-  '.json': 'application/json',
-  '.md': 'text/plain',
-};
 let server, browser, base;
 
 before(async () => {
-  server = http.createServer(async (req, res) => {
-    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p.endsWith('/')) p += 'index.html';
-    const file = normalize(join(ROOT, p));
-    if (!file.startsWith(ROOT)) {
-      res.writeHead(403).end();
-      return;
-    }
-    try {
-      const body = await readFile(file);
-      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
-    } catch {
-      res.writeHead(404).end();
-    }
-  });
-  await new Promise(r => server.listen(0, 'localhost', r));
-  base = `http://localhost:${server.address().port}/`;
+  server = await serve();
+  base = server.base;
   browser = await chromium.launch();
 });
 after(async () => {
@@ -1549,9 +1527,11 @@ test('a tap on a chord chip selects it; editing is a separate step', async () =>
   await goView(page, 'prog');
   const pressed = () => page.$$eval('#bars .card', b => b.map(x => x.getAttribute('aria-pressed')).join(' '));
   assert.equal(await pressed(), 'true false false false false false false false');
-  // only the selected chip has a pencil
-  assert.equal(await page.isVisible('#bars .ced[data-ci="0"]'), true);
-  assert.equal(await page.isVisible('#bars .ced[data-ci="2"]'), false);
+  // only the chip under the mouse shows its pencil, selected or not
+  const pencil = i => page.$eval(`#bars .ced[data-ci="${i}"]`, e => getComputedStyle(e).opacity === '1');
+  assert.equal(await pencil(0), false);
+  await page.hover('#bars .card[data-ci="2"]');
+  assert.equal(await pencil(2), true);
   // a tap selects and shows the chord on the neck, without the editor
   const neck = () => page.innerHTML('#neck');
   const before = await neck();
@@ -1559,8 +1539,8 @@ test('a tap on a chord chip selects it; editing is a separate step', async () =>
   assert.notEqual(await neck(), before, 'the neck shows the selected chord');
   assert.equal(await pressed(), 'false false true false false false false false');
   assert.equal(await page.isVisible('#chipedit'), false);
-  assert.equal(await page.isVisible('#bars .ced[data-ci="2"]'), true);
-  assert.equal(await page.isVisible('#bars .ced[data-ci="0"]'), false);
+  assert.equal(await pencil(2), true);
+  assert.equal(await pencil(0), false);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.ci), '2', 'focus stays on the chip');
   // a second tap on the same chip leaves it selected and the editor closed
   await page.click('#bars .card[data-ci="2"]');
@@ -1592,7 +1572,7 @@ test('a tap on a chord chip selects it; editing is a separate step', async () =>
     localStorage.setItem('fretnav.v1', JSON.stringify(s));
   });
   await page.reload();
-  assert.equal(await page.getAttribute('#bars .ced[data-ci="0"]', 'aria-label'), 'Modifier l’accord 1');
+  assert.equal(await page.getAttribute('#bars .ced[data-ci="0"]', 'aria-label'), 'Modifier l’accord 1 : A, mesure 1');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1610,8 +1590,8 @@ test('progression presets and transpose', async () => {
   assert.match(await page.textContent('#pnote'), /A major/);
   await page.click('#cebeats button[data-v="2"]');
   assert.equal(await page.textContent('#pnote'), '', 'the notice goes at the next change');
-  await page.click('#preset button');
-  await page.click('#preset [role=option][data-v="b:iiVI"]');
+  await pickProg(page, 'b:iiVI'); // changed: it asks before it brings it back
+  await page.click('#pdok');
   await page.click('#pusescale');
   assert.equal(await page.getAttribute('#scale', 'data-v'), 'maj', 'the suggested scale, when asked');
   await page.click('#preset button');
@@ -1631,6 +1611,7 @@ test('progression presets and transpose', async () => {
   await pickTonic(page, 0);
   await page.click('#preset button');
   await page.click('#preset [role=option]:has-text("Jazz in G")');
+  assert.equal(await page.isVisible('#pdlg'), false, 'a built-in moved to another key is not a change');
   assert.equal(await page.getAttribute('#tonic', 'data-v'), '7');
   assert.equal(await syms(), 'Am7 D7 Gmaj7');
   await pickLang(page, 'fr');
@@ -1667,15 +1648,17 @@ test('a preset changed since it was picked shows an asterisk and italics; pickin
   assert.equal(await marked(), true, 'chip re-timed');
   assert.equal(await page.$eval(`${btn} .mk-mval`, e => getComputedStyle(e).fontStyle), 'italic');
   assert.equal(await page.getAttribute(btn, 'aria-label'), 'Preset: 12-bar blues (modified)');
-  assert.match(await page.getAttribute(btn, 'data-tip'), /Pick it again/);
-  // picking it again brings it back
+  assert.match(await page.getAttribute(btn, 'data-tip'), /not saved/);
+  // picking it again brings it back, once confirmed
   await pick('b:blues');
+  await page.click('#pdok');
   assert.equal(await marked(), false);
   // tempo counts
   await page.fill('#pbpm', '120');
   await page.dispatchEvent('#pbpm', 'input');
   assert.equal(await marked(), true, 'tempo');
   await pick('b:blues');
+  await page.click('#pdok');
   assert.equal(await marked(), false);
   await pickScale(page, 'mpent');
   assert.equal(await marked(), false, 'the practised scale does not');
@@ -1715,42 +1698,38 @@ test('the chord strip holds the meter, the chart as text and saving presets', as
   assert.equal(await page.locator('#bars .card').count(), 3);
   await page.click('#pchartbtn');
   assert.equal(await page.isVisible('#chart'), false);
-  // the Preset menu has Save as… at the end; Delete shows for a saved preset only
+  // the list only opens progressions; the chart typed over the Canon is not saved: discard it
+  await pickProg(page, 'b:IVviIV');
+  await page.click('#pddiscard');
   await page.click('#preset button');
-  await page.click('#preset [role=option][data-v="b:IVviIV"]');
-  await page.click('#preset button');
-  assert.equal(await page.locator('#preset [role=option][data-v="del"]').count(), 0, 'a built-in cannot be deleted');
-  await page.click('#preset [role=option][data-v="save"]');
-  assert.equal(await page.isVisible('#pname'), true);
-  await page.click('#psave');
-  assert.match(await page.textContent('#pnerr'), /name/);
-  await page.fill('#pname', 'Three chords');
-  await page.press('#pname', 'Enter');
-  assert.equal(await page.isVisible('#pname'), false);
+  assert.equal(await page.locator('#preset [data-v=save], #preset [data-v=del]').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.click('#pmore button');
+  assert.equal(
+    await page.locator('#pmore [data-v=del], #pmore [data-v=rename]').count(),
+    0,
+    'a built-in is a template',
+  );
+  await page.keyboard.press('Escape');
+  await savePreset(page, 'Three chords');
   assert.match(await page.textContent('#pnote'), /Three chords/);
   assert.equal((await page.innerText('#preset button')).trim(), 'Three chords');
   let s = await sv();
   assert.equal(s.presets.at(-1).name, 'Three chords');
   assert.equal(s.presets.at(-1).bpb, 3);
-  // Save as… again offers the chosen name, so saving replaces it; Esc cancels
-  await page.click('#preset button');
-  await page.click('#preset [role=option][data-v="save"]');
-  assert.equal(await page.inputValue('#pname'), 'Three chords');
-  await page.press('#pname', 'Escape');
-  assert.equal(await page.isVisible('#pname'), false);
-  // delete the chosen saved preset
+  // delete the chosen saved progression: the one before it takes over
   const n = s.presets.length;
-  await page.click('#preset button');
-  assert.match(await page.innerText('#preset [role=option][data-v="del"]'), /Three chords/);
-  await page.click('#preset [role=option][data-v="del"]');
+  await more(page, 'del');
+  assert.match(await page.innerText('#pdtext'), /Three chords/);
+  await page.click('#pdok');
   s = await sv();
   assert.equal(s.presets.length, n - 1);
-  assert.equal((await page.innerText('#preset button')).trim(), 'Preset');
+  assert.equal((await page.innerText('#preset button')).trim(), 'Christmas Canon');
   // French
   await pickLang(page, 'fr');
   assert.equal(await page.getAttribute('#pchartbtn', 'aria-label'), 'Modifier en texte');
-  await page.click('#preset button');
-  assert.match(await page.innerText('#preset [role=option][data-v="save"]'), /Enregistrer sous/);
+  await page.click('#pmore button');
+  assert.match(await page.innerText('#pmore [data-v=saveas]'), /Enregistrer sous/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1769,7 +1748,7 @@ test('chart text keeps a short last bar when only spaces change (QA R1-R3), "1 b
     assert.equal(await beats(), `${bpb} beats`);
     await page.fill('#chart', 'A |');
     assert.equal(await beats(), '1 beat', `${bpb}/4: A | is one beat`);
-    assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 beat$/);
+    assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 beat, bar 1$/);
     await page.press('#chart', 'End');
     await page.keyboard.type('  ');
     assert.equal(await beats(), '1 beat', `${bpb}/4: spaces keep one beat`);
@@ -1798,7 +1777,7 @@ test('chart text keeps a short last bar when only spaces change (QA R1-R3), "1 b
   await pickLang(page, 'fr');
   await page.fill('#chart', 'A |');
   assert.equal(await beats(), '1 temps');
-  assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 temps$/);
+  assert.match(await page.getAttribute('#bars .card', 'aria-label'), /, 1 temps, mesure 1$/);
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1833,11 +1812,12 @@ test('an older saved state with typed chord charts loads as chips', async () => 
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1') || '{}'));
   await page.click('#preset button');
   assert.deepEqual(
-    await page.$$eval('#preset [role=option]:not(.mk-sep):not([data-v=del])', o => o.slice(6).map(x => x.textContent)),
+    await page.$$eval('#preset [role=option]', o => o.filter(x => /^\d+$/.test(x.dataset.v)).map(x => x.textContent)),
     ['Canon', 'Blues in E'],
     'the preset that does not parse is dropped',
   );
   await page.click('#preset [role=option]:has-text("Blues in E")');
+  await page.click('#pdok'); // the chart typed is not the saved one: Revert to saved
   assert.equal(await rns(), 'I7 IV7 I7 V7');
   assert.equal(await page.getAttribute('#tonic', 'data-v'), '4');
   const t = await page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
@@ -2373,11 +2353,13 @@ test('shortcuts leave typing, focused controls and browser shortcuts alone', asy
   const s = await saved(page);
   assert.deepEqual([s.lab, s.pbpm ?? 90], ['n', 90]);
   // the preset name field too
-  await page.click('#preset button');
-  await page.click('#preset [role=option][data-v="save"]');
+  await page.click('#chart');
+  await page.fill('#chart', 'A | E');
+  await more(page, 'saveas');
   await page.focus('#pname');
   await page.keyboard.type('d');
   assert.equal(await page.getAttribute('#labsel', 'data-v'), 'n');
+  await page.click('#pdcancel');
   // a focused button keeps Space: it presses that button, not Play
   await goView(page, 'run');
   await page.focus('#loop');
@@ -3387,7 +3369,7 @@ test('two boxes: a saved pair that is not valid loads as one box; a new tonic ke
   await ctx.close();
 });
 
-test('progression: share a link; opening it loads the chords and offers to save them, a bad link changes nothing', async () => {
+test('progression: share a link; opening it loads the chords as a draft of its own, a bad link changes nothing', async () => {
   const ctx = await browser.newContext();
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { page, errors } = await openPage(ctx);
@@ -3417,11 +3399,12 @@ test('progression: share a link; opening it loads the chords and offers to save 
   assert.equal(await p2.innerText('#tonic .pk-val > :first-child'), 'G');
   assert.equal(await p2.inputValue('#pbpm'), '120');
   assert.match(await p2.innerText('#pnote'), /Opened a shared progression: “Doo-wop « G »”/);
-  assert.equal(await p2.isVisible('#psavebox'), true);
+  assert.equal(await p2.innerText('#preset .mk-mval'), 'Doo-wop « G »');
+  await p2.click('#psave'); // Save as…: their own of the same name is not its source
   assert.equal(await p2.inputValue('#pname'), 'Doo-wop « G » (2)', 'the name does not replace their own');
   assert.equal(await p2.evaluate(() => location.hash), '', 'the link is used once');
   assert.deepEqual(await p2.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).presets), mine);
-  await p2.click('#psave');
+  await p2.click('#pdok');
   const after = await p2.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')).presets);
   assert.equal(after.length, mine.length + 1);
   assert.equal(after.at(-1).name, 'Doo-wop « G » (2)');
@@ -3963,8 +3946,10 @@ test('Practice: the chart name opens the presets; picking one loads it and stays
   await page.tap('#pppick button');
   const opts = await page.$$eval('#pppick [role=option]', o => o.map(x => x.textContent));
   assert.ok(opts.includes('Minor blues'), opts.join());
+  assert.equal(opts[0], '+ New progression…');
   assert.ok(!opts.some(x => /Save as|Delete/.test(x)), 'Save as… and Delete stay in Edit');
   await page.tap('#pppick [role=option][data-v="b:mblues"]');
+  await page.tap('#pddiscard'); // the chart seeded was never saved
   assert.equal(await page.innerText('#pppick .mk-mval'), 'Minor blues');
   assert.equal(await mode(page), 'practice');
   assert.equal(await page.locator('#pprow .pc').count(), 12);
@@ -4008,21 +3993,18 @@ test('the selected chord stays in view when the window narrows, and back from Ed
   const ctx = await seeded(acceptState(), { viewport: { width: 1920, height: 900 } });
   const { page, errors } = await openPage(ctx);
   await page.click('#pprow .pc[data-k="15"]');
-  assert.ok(await inView(page, 15));
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.waitForFunction(() => {
+  const inside = () => {
     const sc = document.getElementById('ppscroll').getBoundingClientRect(),
       c = document.querySelector('#pprow .pc[data-k="15"]').getBoundingClientRect();
     return c.right <= sc.right + 1 && c.left >= sc.left - 1;
-  });
+  };
+  await page.waitForFunction(inside); // the strip may still be gliding
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForFunction(inside);
   await page.click('#pmedit');
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.click('#pmprac');
-  await page.waitForFunction(() => {
-    const sc = document.getElementById('ppscroll').getBoundingClientRect(),
-      c = document.querySelector('#pprow .pc[data-k="15"]').getBoundingClientRect();
-    return c.right <= sc.right + 1 && c.left >= sc.left - 1;
-  });
+  await page.waitForFunction(inside);
   assert.equal(await page.evaluate(() => window.scrollY), 0);
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -4585,7 +4567,7 @@ test('phone review 5: rotating with the chart text focused keeps it in view, its
     { viewport: { width: 390, height: 650 }, hasTouch: true, isMobile: true },
   );
   const { page, errors } = await openPage(ctx);
-  await page.click('#pchartbtn');
+  await chartText(page);
   await page.click('#chart');
   await page.press('#chart', 'End');
   await page.type('#chart', ' | NOPE');
@@ -4976,6 +4958,8 @@ test('the practised scale never changes the chords: 7 presets, loaded in 5 scale
     const opt = (id, v) => {
       document.querySelector(`#${id} button`).click();
       document.querySelector(`#${id} [role=option][data-v="${v}"]`).click();
+      const [dlg, no, ok] = ['pdlg', 'pddiscard', 'pdok'].map(x => document.getElementById(x));
+      if (dlg.open) (no.hidden ? ok : no).click(); // give up the change, or Revert to saved
     };
     const chart = () =>
       [...document.querySelectorAll('#bars .card')]
@@ -4999,7 +4983,8 @@ test('the practised scale never changes the chords: 7 presets, loaded in 5 scale
             opt('scale', b);
             const now = chart();
             ref = ref ?? now;
-            if (now !== ref || marked()) bad.push([p, t, a, b, now, marked()]);
+            // the user's own progression in another key is a change (Save stores the key); a built-in has no key
+            if (now !== ref || marked() !== (p === '0' && t !== 9)) bad.push([p, t, a, b, now, marked()]);
           }
         }
         out[p + ' ' + t] = ref;
@@ -5153,6 +5138,7 @@ test('an older state keeps the chords it had; saved and shared charts open under
   const { page, errors } = await openPage(ctx);
   assert.equal(await symsOf(page), 'A7 A7 A7 A7 D7 D7 A7 A7 Em7 D7 A7 Em7', 'as it was heard');
   await pickPre(page, 'b:blues');
+  await page.click('#pdok'); // changed: Revert to saved
   assert.match(await symsOf(page), /E7 D7 A7 E7$/, 'picked again: the blues as written');
   await pickPre(page, 1);
   assert.equal(await symsOf(page), 'E7 E7 E7 E7 A7 A7 E7 E7 B7 A7 E7 B7', 'in its saved key and scale');
@@ -5838,6 +5824,7 @@ test('phone, strip: A♭ ii–V–I in score order with and without loop, compac
   const { page, errors } = await openPage(ctx);
   await page.tap('#pppick button');
   await page.tap('#pppick [role=option][data-v="b:iiVI"]');
+  await page.tap('#pddiscard'); // the chart seeded was never saved
   for (const loop of [false, true]) {
     if (loop) await page.tap('#loop');
     assert.deepEqual(await strip(page), ['1 B♭m7 on', '2 E♭7 next', '3 A♭maj7'], `loop ${loop}`);
@@ -6331,13 +6318,10 @@ test('phone, Edit: presets with Save as…, transpose, meter, share; a draft sur
   await savePreset(page, 'In B');
   assert.equal(await page.innerText('#pppick .mk-mval'), 'In B');
   assert.match(await page.innerText('#pnote'), /In B/);
-  await page.tap('#pppick button');
-  assert.ok(await page.isVisible('#pppick [role=option][data-v="del"]'));
-  await page.keyboard.press('Escape');
-  await page.tap('#psharebtn');
+  await more(page, 'share');
   assert.match(await page.inputValue('#plink'), /#p=/);
   await page.tap('#pshclose');
-  await page.tap('#preharm');
+  await more(page, 'reharm');
   assert.ok(await page.isVisible('#prhbox'));
   await page.tap('#rhcancel');
   await page.tap('#pmprac');
@@ -6348,7 +6332,7 @@ test('phone, Edit: presets with Save as…, transpose, meter, share; a draft sur
   assert.equal(await page.locator('#pppick [data-v="save"]').count(), 0, 'Practice picks only');
   await page.keyboard.press('Escape');
   await page.tap('#pmedit');
-  await page.tap('#pchartbtn');
+  await more(page, 'text');
   await page.fill('#chart', 'Am | Xq7');
   await rotate(page, 844, 390);
   assert.equal(await page.inputValue('#chart'), 'Am | Xq7');

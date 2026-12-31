@@ -22,6 +22,8 @@ const CORE = [
   './js/view-scale.js',
   './js/view-run.js',
   './js/view-prog.js',
+  './js/chip-tap.js',
+  './js/prog-files.js',
   './js/prog-play.js',
   './js/prog-practice.js',
   './js/bends.js',

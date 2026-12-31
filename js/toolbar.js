@@ -12,6 +12,7 @@ import { progPlay, idleText } from './prog-play.js';
 import { markStrip } from './view-prog.js';
 import { draw } from './app.js';
 import { wideNow } from './pan.js';
+import { stopUi } from './prog-files.js';
 import { pickChord } from './header.js';
 export // The toolbar's Play button: play_arrow, or stop while something plays in this view.
 function syncPlay() {
@@ -22,8 +23,10 @@ function syncPlay() {
     b.innerHTML = icon(on ? 'stop' : 'play_arrow');
     b.dataset.state = k;
   }
+  b.disabled = st.view === 'prog' && !rt.PROG; // an empty chart
   b.setAttribute('aria-label', L(k));
   b.dataset.tip = L('kt', { t: L(k), k: L('k_space') });
+  stopUi();
 }
 export // The toolbar above the neck: each control shows only in the views named in its data-for; data-mapbox controls
 // (Neck map playback) need the box on in Neck map, data-boxon ones (shape navigation) need the box on. A group

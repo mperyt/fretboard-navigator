@@ -1,5 +1,42 @@
 // Helpers shared by the browser tests (not a test file itself).
 
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// A small static server on the repository folder: {base, close()}.
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const TYPES = {
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.mjs': 'text/javascript',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.md': 'text/plain',
+};
+export async function serve() {
+  const server = http.createServer(async (req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    const file = normalize(join(ROOT, p));
+    if (!file.startsWith(ROOT)) {
+      res.writeHead(403).end();
+      return;
+    }
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' }).end(body);
+    } catch {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise(r => server.listen(0, 'localhost', r));
+  return { base: `http://localhost:${server.address().port}/`, close: () => server.close() };
+}
+
 // Records the notes played (MIDI) and the audio time each is scheduled at: the run sound uses a sawtooth
 // oscillator. Also records every oscillator started (__osc: type, time, node), the audio context (__ac),
 // and which nodes were connected (__to) and disconnected (__cut), so a test can tell which sounds were silenced.
@@ -86,20 +123,33 @@ export const chooseStart = async (page, i) => {
   await page.click(`#neck g[data-pick="${i}"]`);
 };
 
+// Opens or closes the chart as text (on a phone it is in More).
+export const chartText = async page =>
+  (await page.isVisible('#pchartbtn')) ? page.click('#pchartbtn') : more(page, 'text');
 // Types a chord chart in Progression: opens the text box (Edit as text) when it is closed, then fills it.
 export const fillChart = async (page, text) => {
-  if (await page.isHidden('#chart')) await page.click('#pchartbtn');
+  if (await page.isHidden('#chart')) await chartText(page);
   await page.fill('#chart', text);
 };
 
-// Saves the progression under a name: Preset menu, Save as…, the name, Save.
-export const savePreset = async (page, name) => {
-  // on a phone the chart's name opens the same menu
+// Does something from the More menu of Progression's editor (saveas, rename, revert, clear, del; on a phone also text,
+// reharm and share).
+export const more = async (page, what) => {
+  await page.click('#pmore button');
+  await page.click(`#pmore [data-v="${what}"]`);
+};
+// Picks a progression (or 'new') under the chart's name.
+export const pickProg = async (page, v) => {
   const menu = (await page.isVisible('#preset')) ? '#preset' : '#pppick';
   await page.click(`${menu} button`);
-  await page.click(`${menu} [role=option][data-v="save"]`);
+  await page.click(`${menu} [role=option][data-v="${v}"]`);
+};
+// Saves the progression as a new one: Save as… (the Save button itself when the chart is not the user's own), the name.
+export const savePreset = async (page, name) => {
+  if (/Save as|sous/.test(await page.getAttribute('#psave', 'aria-label'))) await page.click('#psave');
+  else await more(page, 'saveas');
   await page.fill('#pname', name);
-  await page.click('#psave');
+  await page.click('#pdok');
 };
 
 // The part of the neck in view, in frets: [left, right] at the window's edges (fret f's space is f - 1 to f; the

@@ -486,10 +486,11 @@ export const BUILTIN = [
 ];
 // Whether the progression in state s no longer matches its chosen preset (s.psel): a chord added, removed, edited,
 // moved or re-timed, or another beats per bar or tempo. Chords are compared as they sound, each list in its own key
-// scale (s.csc, the preset's sc): the scale being practised never counts, nor does the tonic (Maciej, 19 Dec 2026).
+// scale (s.csc, the preset's sc): the scale being practised never counts. The tonic counts for the user's own ones, which
+// hold their key; a built-in is a pattern in any key.
 // A built-in preset also has s.pbase, the beats per bar and tempo it was picked with ({id, bpb, bpm}; without it,
 // older states compare the chords only).
-const sameChips = (x, xs, y, ys) => {
+export const sameChips = (x, xs, y, ys) => {
   const k = (c, sc) => [c.d, PAR[SC[sc].par][c.d] + (c.a || 0), chipQ(c, sc), c.b].join();
   return x.length === y.length && x.every((c, i) => k(c, xs) === k(y[i], ys));
 };
@@ -503,7 +504,23 @@ export function presetModified(s) {
   }
   const p = s.presets[s.psel];
   if (!p) return false;
-  return s.bpb !== p.bpb || s.pbpm !== p.bpm || !sameChips(s.chips, s.csc, p.chips, p.sc);
+  return (
+    s.t !== p.t ||
+    s.bpb !== p.bpb ||
+    s.pbpm !== p.bpm ||
+    !sameChips(s.chips, s.csc, p.chips, p.sc) ||
+    (!s.chips.length && s.csc !== SC[p.sc].par) // no chord to tell the key from
+  );
+}
+// A name as it is compared with others: whatever its case, its spaces and the way its accents are encoded.
+export const nameKey = n => n.normalize('NFKC').replace(/\s+/g, ' ').trim().toUpperCase().toLowerCase();
+// base, or "base (2)", "base (3)"…: the first whose key is not among those taken.
+export function freeName(base, taken) {
+  const m = /^(.*\S) \((\d+)\)$/.exec(base),
+    stem = m && taken.includes(nameKey(base)) ? m[1] : base;
+  let n = base;
+  for (let k = 2; taken.includes(nameKey(n)); k++) n = `${stem} (${k})`;
+  return n;
 }
 // Turn a progression to plain letter chords for the chart text: bars of bpb beats, '.' holds a beat; a last bar of
 // chords only that is shorter than bpb is closed by |, so parseChart gives back the same beats.

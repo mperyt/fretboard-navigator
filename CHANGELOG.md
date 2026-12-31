@@ -4,6 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 30 December 2026
 
+- #45 Progression: open and look at any chord while it plays (the first change stops it; double tap on a touch screen), and create, save, rename, clear or revert your own progressions, with a warning before unsaved work is replaced.
 - #44 A chord you tap to hear it now sounds for a short, fixed time (1.5 seconds), however many beats it has and whatever the tempo; chords in playback still last their whole length.
 
 ## 29 December 2026

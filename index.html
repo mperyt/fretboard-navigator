@@ -87,8 +87,9 @@
       <div class="ppinfo cmp-only" id="ppinfo"><button type="button" id="pchart" aria-expanded="false" aria-controls="chsheet"><span class="pch"><span data-ic="grid"></span><span><span id="pchn"></span><span id="pchm"></span></span><span data-ic="chevron"></span></span></button><div class="pbeats" id="pbeats" aria-hidden="true"></div></div>
       <button type="button" class="tb-btn tb-tog" id="ppfollow" aria-pressed="true" data-i-aria="pp_follow" hidden><span data-ic="my_location"></span><span class="sl" data-i="pp_follow_s">Follow</span></button>
     </div>
-    <div class="striphead"><span id="pstat" class="mute"></span><div class="row" id="pstools"><div id="preset"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="preharm" aria-expanded="false" aria-controls="prhbox"><span data-ic="tune"></span><span class="tb-t" data-i="rh_btn">Reharmonise from scale…</span></button><button type="button" class="tb-btn" id="prhundo" hidden><span data-ic="undo"></span></button><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
+    <div class="striphead"><span class="pstatbox"><span id="pstat" class="mute"></span><span class="mute taphint" data-i="tap_hint">Double-tap a chord to edit it.</span></span><div class="row" id="pstools"><div id="preset"></div><button type="button" class="tb-btn tb-lab" id="psave"><span data-ic="save"></span><span class="tb-t" id="psavet">Save</span></button><div id="pmore"></div><div id="ptrans"></div><div id="pbpb"></div><button type="button" class="tb-btn tb-lab" id="preharm" aria-expanded="false" aria-controls="prhbox"><span data-ic="tune"></span><span class="tb-t" data-i="rh_btn">Reharmonise from scale…</span></button><button type="button" class="tb-btn" id="prhundo" hidden><span data-ic="undo"></span></button><button type="button" class="tb-btn tb-lab" id="pchartbtn" aria-expanded="false" aria-controls="chartbox"><span data-ic="edit_note"></span><span class="tb-t" data-i="chart_btn">Edit as text</span></button><button type="button" class="tb-btn tb-lab" id="psharebtn" aria-expanded="false" aria-controls="psharebox"><span data-ic="share"></span><span class="tb-t" data-i="share_btn">Share</span></button></div></div>
   </div>
+  <span class="err" id="pserr" role="alert"></span>
   <div class="spanel" id="prhbox" role="group" aria-labelledby="prhlab" hidden>
     <span class="splab" id="prhlab" data-i="rh_lab">Give the chart the chords of another scale. Nothing changes until Apply.</span>
     <div class="row"><div id="rhscale"></div><span class="splab" id="rhparent"></span></div>
@@ -96,24 +97,20 @@
     <ol class="rhlist" id="rhlist" data-i-aria="rh_list"></ol>
     <div class="row"><button type="button" class="btn" id="rhapply" data-i="rh_apply">Apply</button><button type="button" class="btn" id="rhcancel" data-i="cancel">Cancel</button><span class="splab" id="rhsum" role="status"></span></div>
   </div>
-  <div class="spanel" id="psavebox" role="group" aria-labelledby="psavelab" hidden>
-    <span class="splab" id="psavelab" data-i="saveas">Save chord chart, key and tempo as</span>
-    <div class="row"><input type="text" id="pname" class="txt" data-i-ph="ph_preset" data-i-aria="aria_pname"><button type="button" class="btn" id="psave"><span data-ic="save"></span><span data-i="save">Save</span></button><button type="button" class="btn" id="pcancel" data-i="cancel">Cancel</button></div>
-    <span class="err" id="pnerr" role="status"></span>
-  </div>
   <div class="spanel" id="psharebox" role="group" aria-labelledby="psharelab" hidden>
     <span class="splab" id="psharelab" data-i="share_lab">Link to this progression, its key and tempo</span>
     <div class="row"><input type="text" id="plink" class="txt" readonly spellcheck="false" data-i-aria="share_lab"><button type="button" class="btn" id="pcopy"><span data-ic="content_copy"></span><span data-i="copy">Copy</span></button><button type="button" class="btn" id="pshclose" data-i="close">Close</button></div>
   </div>
   <div class="spanel" id="chartbox" hidden>
     <span class="splab"><label for="chart" data-i="chart">Chord chart as text</label><button type="button" class="tip" id="tip-chart">i</button></span>
-    <input type="text" id="chart" spellcheck="false" autocomplete="off" class="txt">
+    <div class="row"><input type="text" id="chart" spellcheck="false" autocomplete="off" class="txt"><button type="button" class="btn" id="pchartx" data-i="close">Close</button></div>
   </div>
   <div class="bars" id="bars"></div>
   <p class="pnote" id="pnote" role="status"></p>
   <span class="err" id="perr"></span>
   <div class="chipedit" id="chipedit" role="group" aria-labelledby="cehead" hidden>
-    <div class="cehead"><b id="cehead"></b><button type="button" class="tb-btn" id="ceclose" data-i-aria="close"><span data-ic="close"></span></button></div>
+    <div class="cehead"><span class="cehd"><b id="cehead" tabindex="-1"></b> <span class="mute" id="ceat"></span></span><button type="button" class="tb-btn" id="ceclose" data-i-aria="close"><span data-ic="close"></span></button></div>
+    <p class="cewarn" id="cewarn" data-i="ce_warn" hidden>Playback will stop when you make a change.</p>
     <div class="cerow"><span class="celab" data-i="degree">Degree</span><div class="seg" id="cedeg"></div></div>
     <div class="cerow"><span class="celab" data-i="chord">Chord</span><div class="seg" id="cekind"></div></div>
     <div class="cerow" id="cechr" hidden><span class="celab" data-i="ce_chr">Root and quality</span><div class="row"><div class="seg" id="ceacc"></div><div id="ceq"></div></div></div>
@@ -211,6 +208,23 @@
   <div class="ch-body" id="chbody"><ol class="ch-bars" id="chbars" data-i-aria="pp_strip"></ol></div>
   <div class="ch-say"><b id="chsel" role="status"></b><span class="mute" id="chhint"></span></div>
 </section>
+<dialog class="pdlg" id="pdlg" aria-labelledby="pdh" aria-describedby="pdtext">
+  <form id="pdform" novalidate autocomplete="off">
+    <div class="pdhead"><h2 id="pdh"></h2><button type="button" class="tb-btn" id="pdx" data-i-aria="close"><span data-ic="close"></span></button></div>
+    <div class="pdbody">
+      <p id="pdtext"></p>
+      <div class="pdf" id="pdnamebox"><label class="pdcap" for="pname" data-i="pf_name">Name</label><input type="text" id="pname" class="txt" maxlength="80" enterkeyhint="done" aria-describedby="pnerr"><span class="err" id="pnerr" role="alert"></span></div>
+      <div id="pdset" hidden>
+        <div class="pdf" role="group" aria-labelledby="pfkeycap"><span class="pdcap" id="pfkeycap" data-i="pf_key">Key</span><div class="row"><div id="pftonic"></div><div id="pfmode"></div></div></div>
+        <div class="pdf"><span class="pdcap" id="pfbpbcap" data-i="pf_meter">Time signature</span><div class="seg" id="pfbpb" role="group" aria-labelledby="pfbpbcap"></div></div>
+        <div class="pdf"><label class="pdcap" for="pfbpm" data-i="tempo">Tempo</label><div class="row"><input type="text" inputmode="numeric" id="pfbpm" class="txt" maxlength="3" enterkeyhint="done" aria-describedby="pfbpmerr"><span class="mute">bpm</span></div><span class="err" id="pfbpmerr" role="alert"></span></div>
+      </div>
+      <p class="mute" id="pdro" hidden></p>
+      <span class="err" id="pderr" role="alert"></span>
+    </div>
+    <div class="pdact"><button type="button" class="btn" id="pdstop" hidden><span data-ic="stop"></span><span data-i="pf_stop">Stop playback</span></button><button type="button" class="btn" id="pdcancel" data-i="cancel">Cancel</button><button type="button" class="btn" id="pddiscard" data-i="pf_discard" hidden>Discard</button><button type="submit" class="btn" id="pdok"></button></div>
+  </form>
+</dialog>
 <dialog id="keys" aria-labelledby="keysh">
   <div class="keyshead"><h2 id="keysh" data-i="keys_h">Keyboard shortcuts</h2><button type="button" class="tb-btn" id="keysclose" data-i-aria="close"><span data-ic="close"></span></button></div>
   <table id="keystab"></table>
