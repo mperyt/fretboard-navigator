@@ -143,6 +143,9 @@ export const rt = {
   // Bend targets as last drawn: {c: the chord, list: the cues, filter: Chord tones only hides them all, gold: null or
   // the Golden bend: {c, next: the two chords, same, list: candidates, box, key, due: its time has come, pick}}
   bends: null,
+  // Progression, as last drawn, for the legend and the line above it: {gap: why the chord shows its tones instead of a shape
+  // ('' or shapeGap), c: that chord, gaps: [gap, chord] of every chord of the chart with one}
+  shapes: null,
   gold: null, // the Golden bend's winner {key, k}: kept until the change of chord while it stays in view
   pairp: null, // a box's ear being dragged: the boxes shown {cg, cgd}, not saved yet
 };

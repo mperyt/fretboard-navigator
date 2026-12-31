@@ -7,7 +7,7 @@
     "serve": "npx --yes serve -l 8080 .",
     "build": "node scripts/build.mjs",
     "test": "node --test tests/logic.test.mjs",
-    "test:browser": "node --test tests/browser.test.mjs tests/editor.test.mjs tests/single-file.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs tests/editor.test.mjs tests/shapes.test.mjs tests/single-file.test.mjs",
     "test:all": "node --test tests/*.test.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

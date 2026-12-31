@@ -1363,6 +1363,21 @@ kbd {
 .ring.root {
   border-width: 4px;
 }
+/* why a chord shows its tones instead of a shape: one place for all the texts the chart needs, so its height stays */
+.shapeinfo {
+  display: grid;
+  padding: 10px max(4vw, 16px) 0;
+  font-size: 15px;
+}
+.shapeinfo[hidden] {
+  display: none;
+}
+.shapeinfo > span {
+  grid-area: 1 / 1;
+}
+.shapeinfo .gh {
+  visibility: hidden;
+}
 .legref {
   color: var(--ink);
   font-weight: 600;

@@ -6,7 +6,6 @@ import { $, esc, menu, tipOff } from './ui-kit.js';
 import { st, rt, save } from './state.js';
 import { L } from './i18n.js';
 import { set, draw, ui } from './app.js';
-import { legend } from './neck.js';
 import { toolbar } from './toolbar.js';
 import { GEO, boxL, boxR, anchor } from './pan.js';
 export const boxOn = S => (S.view === 'map' && S.mbox) || (S.view === 'run' && S.rbox) || (S.view === 'prog' && S.pbox);
@@ -224,11 +223,9 @@ export function earsUi() {
     e.dataset.tip = L(two ? 't_bx_ear' : 't_bx_ear1');
   }
 }
-// Redraws what a new pair changes, without stopping what plays: the toolbar, the legend, the neck.
+// Redraws what a new pair changes, without stopping what plays: the toolbar, the neck and its legend.
 function refresh() {
-  const m = model(st);
-  toolbar(boxUi(m));
-  legend(m, m.s.idx.length === 7);
+  toolbar(boxUi(model(st)));
   draw();
   anchor(); // a new box: brought into view on a phone
 }
@@ -239,8 +236,6 @@ export function cancelDrag() {
   if (!drag && !rt.pairp) return;
   drag = null;
   rt.pairp = null;
-  const m = model(st);
-  legend(m, m.s.idx.length === 7);
   draw();
 }
 // Box n of the pair to shape k: saved (pairSet; in Neck map Play stops, as Play plays the boxes).
@@ -314,8 +309,6 @@ for (const n of [1, 2]) {
     if (!rt.pairp || rt.pairp.cg !== p.cg || rt.pairp.cgd !== p.cgd) {
       rt.pairp = p;
       draw();
-      const m = model(st);
-      legend(m, m.s.idx.length === 7);
     }
   });
   e.addEventListener('pointerup', ev => {

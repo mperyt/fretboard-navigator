@@ -2,6 +2,10 @@
 
 One line per pull request, newest first, grouped by day. Each pull request adds its own line under the date it is opened; the line says what changed for the person using the app, in plain words. The footer of the app shows the version it runs: build date and short commit.
 
+## 31 December 2026
+
+- #46 Progression: CAGED forms no longer draw scale boxes that change with every chord; with Box on, only shapes that fit whole in your box show, and a line under the neck says when a chord has none.
+
 ## 30 December 2026
 
 - #45 Progression: open and look at any chord while it plays (the first change stops it; double tap on a touch screen), and create, save, rename, clear or revert your own progressions, with a warning before unsaved work is replaced.

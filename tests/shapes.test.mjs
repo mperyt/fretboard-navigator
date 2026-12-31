@@ -1,0 +1,272 @@
+// Browser tests of the chord shapes in Progression and the scale boxes: what each control draws, the legend and the line
+// that explains a missing shape. The chart is A minor after hours (Maciej's brief, 31 Dec 2026: ACCEPT_CHART), in A natural
+// minor, CAGED forms, Next chord and Loop on. Run with `npm run test:browser`.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { AUDIO_SPY, serve } from './support.mjs';
+import { ACCEPT_CHART, ACCEPT_STATE } from './fixtures.mjs';
+import * as M from '../js/music.js';
+
+let server, browser;
+before(async () => {
+  server = await serve();
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  server?.close();
+});
+const CHIPS = M.chartChips(ACCEPT_CHART, 4, 9, 'min'),
+  EV = M.chipEvents(CHIPS, 9, 'min', 4).events,
+  WINS = M.cagedWindows(9, 'min'),
+  // the chart's chords by their place: bar 7 is Cmaj7, bar 9 Bm7♭5, bar 14 Esus4 then E7, bar 16 beat 3 the diminished
+  [BM, CMAJ, FMAJ, BM9, ESUS, E7, DIM] = [0, 5, 6, 7, 12, 13, 15];
+const S = {
+  ...ACCEPT_STATE,
+  csc: 'min',
+  ct: 9,
+  chips: CHIPS,
+  pview: 'practice',
+  pvoice: 'caged',
+  pnext: true,
+  pbox: false,
+};
+async function open(state = {}, opts = { viewport: { width: 1440, height: 900 } }) {
+  const ctx = await browser.newContext(opts),
+    page = await ctx.newPage(),
+    errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.addInitScript(AUDIO_SPY);
+  await page.addInitScript(
+    s => {
+      if (!sessionStorage.seeded) {
+        sessionStorage.seeded = '1';
+        localStorage.setItem('fretnav.v1', JSON.stringify(s));
+      }
+    },
+    { ...S, ...state },
+  );
+  await page.goto(server.base);
+  await page.evaluate(() => document.fonts.ready);
+  const done = async () => {
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  };
+  return { page, done };
+}
+const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
+// What the neck and the legend show: outlines, how many box outlines are drawn; swatches, the boxes in the legend;
+// manual, the boxes chosen; ringed and dashed, the current and the next chord's positions; line, the explanation.
+const LOOK = () => {
+  const q = s => [...document.querySelectorAll(s)],
+    up = e => e.toUpperCase(),
+    hex = c => {
+      const m = c.match(/\d+/g);
+      return c[0] === '#' ? up(c) : up('#' + m.slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('')); // prettier-ignore
+    },
+    fx = n => Math.round((n - 70) / 52 + 0.5),
+    sy = window.__sy || (window.__sy = q('#neck g[data-s="0"] circle')[0].getAttribute('cy') - 0),
+    sp = q('#neck g[data-s="1"] circle')[0].getAttribute('cy') - sy;
+  return {
+    idx: window.__fn.rt.P ? window.__fn.rt.P.idx : window.__fn.rt.progSel,
+    outlines: q('#neck polygon[stroke]:not(.boxline)').length,
+    swatches: q('#legend .lbox').map(x => hex(x.style.borderColor)),
+    manual: q('#neck #boxshape, #neck #boxshape2').map(x => x.getAttribute('points')),
+    ringed: q('#neck g[data-s]')
+      .filter(g => [...g.querySelectorAll('circle[r="17.5"]')].some(c => !c.getAttribute('stroke-dasharray')))
+      .map(g => g.dataset.s + '-' + g.dataset.f)
+      .sort(),
+    dashed: q('#neck > circle[stroke-dasharray="4 3"]')
+      .map(c => Math.round((c.getAttribute('cy') - sy) / sp) + '-' + fx(+c.getAttribute('cx')))
+      .sort(),
+    line: q('#shapetext').map(x => x.textContent)[0] || '',
+    legend: document.getElementById('legend').textContent,
+  };
+};
+const look = page => page.evaluate(LOOK);
+const uniq = a => [...new Set(a)];
+const pick = (page, i) => page.click(`#pprow .pc[data-k="${i}"]`);
+const keys = n => uniq(n.map(([s, f]) => s + '-' + f)).sort();
+const forms = i => keys(M.cagedVoicings(EV[i].c).flatMap(x => x.n));
+const choose = async (page, v) => {
+  await page.click('#pvoice button');
+  await page.click(`#pvoice [role=option][data-v=${v}]`);
+};
+// The box from the letters and first frets of the windows, as the app keeps it: cg, cgd.
+const M9 = M.model({ t: 9, sc: 'min' }),
+  sel = i => M.boxSel({ t: 9, sc: 'min' }, M9, WINS[i]);
+
+test('CAGED forms and Triads, box off: every shape across the neck and no scale box, nor one in the legend', async () => {
+  const { page, done } = await open();
+  for (const [v, shapes] of [
+    ['triad', c => M.triadVoicings(c, 0)],
+    ['caged', c => M.cagedVoicings(c)],
+  ]) {
+    await choose(page, v);
+    for (const i of [CMAJ, BM9, ESUS, E7]) {
+      await pick(page, i);
+      const l = await look(page),
+        at = v + ' ' + EV[i].c.sym;
+      assert.deepEqual([l.outlines, l.swatches], [0, []], at);
+      assert.doesNotMatch(l.legend, /box/i, at);
+      if (v === 'triad' || i !== ESUS) assert.deepEqual(l.ringed, keys(shapes(EV[i].c).flatMap(x => x.n)), at);
+    }
+  }
+  await done();
+});
+
+// Records what shows at every chord of one loop, from the first drawing of each: {idx, ...LOOK, tops}.
+const RECORD = look => {
+  const LOOK = eval('(' + look + ')');
+  window.__rec = [];
+  new MutationObserver(() => {
+    const l = LOOK();
+    l.tops = ['neck', 'legend', 'degh', 'play'].map(i =>
+      Math.round(document.getElementById(i).getBoundingClientRect().top + scrollY),
+    );
+    window.__rec.push(l);
+  }).observe(document.getElementById('neck'), { childList: true });
+};
+test('a whole loop: no scale box with the box off, manual boxes that never move, the legend in step, nothing shifts', async () => {
+  const base = { pbpm: 220, pcount: true, pback: false, pclick: false },
+    runs = {
+      plain: {},
+      pair: { pbox: true, cg: 2, cgd: 1 },
+    };
+  const got = Object.fromEntries(
+    await Promise.all(
+      Object.entries(runs).map(async ([k, s]) => {
+        const { page, done } = await open({ ...base, ...s });
+        await page.evaluate(RECORD, LOOK.toString());
+        await page.click('#play');
+        await page.waitForFunction(() => window.__fn.rt.P.idx === 15, null, { timeout: 40000 });
+        await page.waitForFunction(() => window.__fn.rt.P.idx === 1, null, { timeout: 9000 });
+        const rec = await page.evaluate(() => window.__rec);
+        await page.click('#play');
+        await done();
+        return [k, rec];
+      }),
+    ),
+  );
+  for (const [k, rec] of Object.entries(got)) {
+    assert.equal(uniq(rec.map(r => r.idx)).filter(i => i >= 0).length, 16, k + ': every chord');
+    assert.equal(uniq(rec.map(r => String(r.tops))).length, 1, k + ': nothing on the page moves');
+    assert.equal(rec[rec.length - 1].idx, 1, k + ': past the end of the loop');
+  }
+  for (const r of got.plain) {
+    assert.deepEqual([r.outlines, r.swatches], [0, []]);
+    if (r.idx >= 0 && r.idx !== ESUS) assert.deepEqual(r.ringed, forms(r.idx));
+    if (r.idx >= 0) assert.equal(r.line, r.idx === ESUS ? 'Esus4 · No shape available. Showing chord tones.' : '');
+  }
+  const parts = [sel(2), sel(3)];
+  for (const r of got.pair) {
+    assert.deepEqual([r.outlines, r.swatches.length], [2, 2], 'the two boxes chosen, no other');
+    assert.deepEqual(r.manual, got.pair[0].manual);
+    assert.equal(r.manual.length, 2);
+    if (r.idx < 0) continue;
+    const c = EV[r.idx].c,
+      whole = M.cagedVoicings(c).filter(x => parts.some(p => x.n.every(([s, f]) => M.inBoxAt(p, s, f))));
+    assert.deepEqual(r.ringed, keys(whole.length ? whole.flatMap(x => x.n) : M.tonesInBox(c, { ...M.dualSel({ t: 9, sc: 'min' }, M9, WINS[2], WINS[3]) })), c.sym); // prettier-ignore
+  }
+});
+
+test('two boxes: only shapes whole in one of them; a chord never moves the boxes', async () => {
+  const { page, done } = await open({ cg: 2, cgd: 1 });
+  await pick(page, CMAJ);
+  await page.click('#boxsw');
+  let l = await look(page);
+  assert.deepEqual([l.outlines, l.manual.length, l.swatches.length], [2, 2, 2]);
+  assert.match(l.legend, /E box, frets 5 to 8[\s\S]*D box, frets 7 to 10/);
+  // Cmaj7 in the D box (8x998x), nothing pieced together from the two boxes
+  assert.deepEqual(
+    l.ringed,
+    keys(M.cagedVoicings(EV[CMAJ].c).find(x => x.shape === 'E' && x.n.some(n => n[1] === 8)).n),
+  );
+  const box = l.manual;
+  for (const i of [FMAJ, BM, ESUS]) {
+    await pick(page, i);
+    l = await look(page);
+    assert.deepEqual(l.manual, box);
+    const { cg, cgd, pbox } = await saved(page);
+    assert.deepEqual([cg, cgd, pbox], [2, 1, true]);
+  }
+  await done();
+});
+
+test('no whole shape in the box, or no shape at all: chord tones of the region and one line that says which', async () => {
+  for (const [lang, fit, none] of [
+    [
+      'en',
+      'No complete shape fits here. Showing chord tones in this area.',
+      'Esus4 · No shape available. Showing chord tones.',
+    ],
+    [
+      'fr',
+      'Aucune forme complète dans cette zone. Affichage des notes de l’accord dans cette zone.',
+      'Esus4 · Aucune forme disponible. Affichage des notes de l’accord.',
+    ],
+  ]) {
+    const { page, done } = await open({ lang, pbox: true, cg: 2, pguide: true }); // the E box, frets 5 to 8
+    await pick(page, CMAJ);
+    let l = await look(page);
+    assert.equal(l.line, fit);
+    assert.deepEqual(l.ringed, keys(M.tonesInBox(EV[CMAJ].c, sel(2))));
+    assert.ok(l.ringed.every(k => +k.split('-')[1] >= 5 && +k.split('-')[1] <= 8));
+    await pick(page, ESUS);
+    l = await look(page);
+    assert.equal(l.line, none);
+    assert.deepEqual(l.ringed, keys(M.tonesInBox(EV[ESUS].c, sel(2))));
+    await pick(page, BM);
+    l = await look(page);
+    assert.equal(l.line, '', 'gone on the next chord with a shape');
+    assert.deepEqual(l.ringed, keys(M.chordVoicings(EV[BM].c, { pvoice: 'caged' }, sel(2)).flatMap(x => x.n)));
+    // box off: the missing template only, across the neck; the mode does not change
+    await page.click('#boxsw');
+    await pick(page, CMAJ);
+    assert.equal((await look(page)).line, '');
+    await pick(page, ESUS);
+    l = await look(page);
+    assert.equal(l.line, none);
+    assert.deepEqual(l.ringed, keys(M.tonesIn(EV[ESUS].c, 0, 22)));
+    assert.equal((await saved(page)).pvoice, 'caged');
+    assert.equal(await page.getAttribute('#shapeinfo', 'aria-live'), null, 'not announced');
+    // No shape says nothing
+    await choose(page, 'all');
+    assert.ok(await page.isHidden('#shapeinfo'));
+    await done();
+  }
+});
+
+test('phone and small windows: the line does not move the neck', async () => {
+  for (const [width, height] of [
+    [1024, 768],
+    [390, 650],
+    [343, 550],
+    [844, 390],
+  ])
+    for (const lang of ['en', 'fr']) {
+      const at = `${width}×${height} ${lang}`,
+        touch = width !== 1024;
+      const { page, done } = await open(
+        { lang, pbox: true, cg: 2 },
+        { viewport: { width, height }, hasTouch: touch, isMobile: touch },
+      );
+      const tops = () =>
+        page.evaluate(() =>
+          ['neck', 'play', 'legend', 'degh'].map(i =>
+            Math.round(document.getElementById(i).getBoundingClientRect().top + scrollY),
+          ),
+        );
+      const press = s => (touch ? page.tap(s) : page.click(s));
+      await press(`#pprow .pc[data-k="${BM}"]`);
+      const y = await tops();
+      for (const i of [1, 2]) {
+        await press(`#pprow .pc[data-k="${i}"]`);
+        assert.deepEqual(await tops(), y, at + ' ' + EV[i].c.sym);
+      }
+      assert.ok(await page.isVisible('#play'), at);
+      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, at);
+      await done();
+    }
+});

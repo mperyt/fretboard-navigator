@@ -7,7 +7,7 @@ import { $, esc, seg, picker, popover } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { soundChip, hushChip } from './prog-play.js';
 import { L, H, LANGS } from './i18n.js';
-import { labRef, legend, dotMark, dotCol } from './neck.js';
+import { labRef, dotMark, dotCol } from './neck.js';
 import { set, draw } from './app.js';
 import { icon } from './icons.js';
 
@@ -238,7 +238,6 @@ function relabel(p) {
   save();
   const m = model(st);
   labUi(m);
-  legend(m, m.s.idx.length === 7);
   draw();
 }
 // D: from Notes to the last numeric mode (Intervals or Both) and back.
@@ -275,12 +274,11 @@ export function labUi(m) {
   refUi(m);
   fitHeader();
 }
-let shownRef = null;
 // Measure intervals from: hidden with note names only (the choice is kept). Its value is the reference in use: the
 // scale tonic, or the root of the chord whose rings are drawn (never the dashed next chord); with no chord, Chord
 // root is shown but cannot be chosen, and a choice of it made before is kept until a chord comes back.
 // Called on every draw, so it follows the chord while a progression plays; the field keeps room for its longest
-// value, so its width does not change between beats; the legend is redrawn only when the reference changes.
+// value, so its width does not change between beats.
 export function refUi(m = model(st)) {
   const host = $('refsel'),
     R = labRef(st, m),
@@ -338,13 +336,6 @@ export function refUi(m = model(st)) {
       if (v !== st.ref) relabel({ ref: v });
     },
   });
-  const k = R.num + '|' + value + '|' + !!R.ref + '|' + R.fb;
-  if (shownRef !== null && k !== shownRef && $('legref')) {
-    shownRef = k;
-    legend(m, m.s.idx.length === 7);
-    return;
-  }
-  shownRef = k;
 }
 // The (i) buttons of Preferences and the strip: their tooltips.
 export function headerTips(m) {
