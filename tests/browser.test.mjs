@@ -1828,6 +1828,12 @@ test('an older saved state with typed chord charts loads as chips', async () => 
   await ctx.close();
 });
 
+// Preferences, Show containing scale boxes (off by default; more in tests/shapes.test.mjs).
+const showScaleBoxes = async page => {
+  await page.click('#prefsbtn');
+  await page.click('label:has(#scbox)');
+  await page.click('#prefsx');
+};
 test('progression: neighbouring boxes share their edges in both colours', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
@@ -1836,6 +1842,7 @@ test('progression: neighbouring boxes share their edges in both colours', async 
   await fillChart(page, 'C');
   await page.click('#pvoice .mk-mbtn');
   await page.click('#pvoice [role=option][data-v=caged]');
+  await showScaleBoxes(page);
   // C major, I chord: every box holds a C chord form, and each one overlaps the next
   const outs = await page.$$eval('#neck .boxall', e => e.map(x => x.getAttribute('stroke')));
   assert.deepEqual(outs.slice(0, 5), ['#4fb3ff', '#4cc38a', '#f5b83d', '#ff7a45', '#b48cff'], 'C A G E D colours');
@@ -1876,7 +1883,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const tones = await dots();
   assert.ok(tones < scaleDots, `${tones} < ${scaleDots}`);
   assert.equal((await ringed()).length, tones, 'every note shown is a chord tone');
-  // CAGED forms, box off: every Dm7 form across the neck, and the boxes of the key that hold one outlined
+  // CAGED forms, box off: every Dm7 form across the neck, and, once asked for, the boxes of the key that hold one
   assert.ok(await page.isHidden('#pset'), 'no string set menu before Triad');
   assert.equal(await page.locator('#neck .boxall').count(), 0, 'no box outlines with All chord tones');
   await page.click('#pvoice .mk-mbtn');
@@ -1889,6 +1896,8 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   const dm7 = [...new Set(M.cagedVoicings(M.parseChord('Dm7')).flatMap(x => x.n.map(n => n[0] + '-' + n[1])))];
   assert.deepEqual((await ringed()).sort(), dm7.sort());
   assert.ok(dm7.includes('0-5') && dm7.includes('3-7') && dm7.includes('5-10'), 'A-form at 5 and E-form at 10');
+  assert.equal(await page.locator('#neck .boxall').count(), 0, 'no scale box by default');
+  await showScaleBoxes(page);
   const holdsC = M.voicingBoxes(M.parseChord('Dm7'), { pvoice: 'caged' }, M.cagedWindows(0, 'maj'));
   assert.ok(
     holdsC.length > 0 && holdsC.length < M.cagedWindows(0, 'maj').length,
@@ -1901,7 +1910,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
     holdsC.map(k => M.cagedWindows(0, 'maj')[k].shape),
   );
   assert.equal(new Set(shapes.map(x => x[1])).size, new Set(shapes.map(x => x[0])).size, 'one colour per box');
-  assert.match(await page.textContent('#legend'), new RegExp(shapes[0][0] + ' box'));
+  assert.match(await page.textContent('#legend'), new RegExp('Scale boxes:' + shapes[0][0]));
   assert.doesNotMatch(await page.textContent('#legend'), /form/, 'no chord form in the legend');
   // Triad on strings 2 to 4: every D F A triad along the neck, from D3 G2 B3 to D19 G19 B18
   await page.click('#pvoice .mk-mbtn');
@@ -1909,10 +1918,9 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   assert.ok(await page.isVisible('#pset'));
   await page.click('#pset .mk-mbtn');
   await page.click('#pset [role=option][data-v="1"]');
-  // Triads: the key's boxes that hold a triad, named as boxes in the legend
-  const holds = M.voicingBoxes(M.parseChord('Dm7'), { pvoice: 'triad', pset: 1 }, M.cagedWindows(0, 'maj'));
-  assert.equal(await page.locator('#neck .boxall').count(), holds.length);
-  assert.match(await page.textContent('#legend'), new RegExp(M.cagedWindows(0, 'maj')[holds[0]].shape + ' box'));
+  // Triads: never a scale box
+  assert.equal(await page.locator('#neck .boxall').count(), 0);
+  assert.doesNotMatch(await page.textContent('#legend'), /Scale boxes/);
   assert.deepEqual((await ringed()).sort(), [
     '1-10',
     '1-15',

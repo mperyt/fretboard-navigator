@@ -506,20 +506,20 @@ test('progression voicings: every one across the neck, inside the box when it is
       F.cagedVoicings(c).flatMap(x => x.n),
     ),
   );
-  // box on (C major, A shape, frets 2 to 5): the CAGED shapes inside the box only
+  // box on (C major, A shape, frets 2 to 5): the CAGED shapes that fit whole in the box only; a chord with none shows
+  // its tones there, never a shape outside
   const abox = F.cagedWindows(0, 'maj').find(w => w.shape === 'A' && w.lo === 2);
-  assert.deepEqual(F.progVoicings(ev, { pvoice: 'caged' }, abox).map(voice), [
-    'A5 D7 G5 B6 e5', // no Dm7 shape fits frets 2 to 5: the one with the fewest notes outside
-    'E3 A5 D3 G4 B3 e3',
-    'A3 D5 G4 B5 e3',
-  ]);
+  const ab = F.progVoicings(ev, { pvoice: 'caged' }, abox);
+  assert.deepEqual(ab.slice(1).map(voice), ['E3 A5 D3 G4 B3 e3', 'A3 D5 G4 B5 e3']);
+  assert.deepEqual(ab[0], F.tonesIn(ev[0].c, 2, 5), 'no Dm7 shape fits frets 2 to 5');
   assert.deepEqual(F.progVoicings(ev, { pvoice: 'all' }, null), [null, null, null], 'all chord tones: no voicing');
   // box on (C major, G shape, frets 5 to 8): every chord as far as it can inside the box
   const box = F.cagedWindows(0, 'maj').find(w => w.shape === 'G' && w.lo === 5);
   const tv = F.progVoicings(ev, { pvoice: 'triad', pset: 0 }, box),
     out = n => n.filter(([, f]) => f < 5 || f > 8).length;
-  assert.deepEqual(tv.map(out), [0, 0, 1], 'Cmaj7 has no triad on strings 1-3 inside frets 5 to 8: one note outside');
-  assert.deepEqual(tv.map(voice), ['G7 B6 e5', 'G7 B8 e7', 'G9 B8 e8']);
+  assert.deepEqual(tv.map(out), [0, 0, 0], 'nothing outside the box');
+  assert.deepEqual(tv.slice(0, 2).map(voice), ['G7 B6 e5', 'G7 B8 e7']);
+  assert.deepEqual(tv[2], F.tonesIn(ev[2].c, 5, 8), 'Cmaj7 has no triad on strings 1-3 inside frets 5 to 8');
   // triads with the box off: every triad on the string set, all along the neck
   const all = F.progVoicings(ev, { pvoice: 'triad', pset: 0 }, null);
   assert.equal(all[0].length, 3 * F.triadVoicings(chord('Dm7'), 0).length);
@@ -546,6 +546,36 @@ test('progression voicings: every one across the neck, inside the box when it is
   );
   assert.equal(F.chordVoicings(chord('Dm7'), { pvoice: 'all' }, null), null);
   assert.equal(F.chordVoicings(chord('Csus4'), { pvoice: 'caged' }, null), null);
+});
+
+test('two boxes: a shape fits whole in one of them, never pieced together; why a chord has no shape', () => {
+  const S = { t: 9, sc: 'min', pvoice: 'caged' },
+    m = F.model(S),
+    W = F.cagedWindows(9, 'min'),
+    two = (i, j) => F.dualSel(S, m, W[i], W[j]),
+    one = i => F.boxSel(S, m, W[i]),
+    names = (c, b) => (F.chordVoicings(chord(c), S, b) || []).map(x => x.shape + Math.min(...x.n.map(n => n[1])));
+  // every shape in a pair is in one of its boxes, and every one of either box is there, once
+  for (const c of ['Bm7b5', 'E7', 'Am7', 'Cmaj7', 'Fmaj7', 'A#dim7', 'Am', 'G'])
+    for (let i = 0; i < W.length - 1; i++)
+      assert.deepEqual(
+        names(c, two(i, i + 1)).sort(),
+        [...new Set([...names(c, one(i)), ...names(c, one(i + 1))])].sort(),
+        c + ' ' + i,
+      );
+  // the C triad G9 B8 e8 has one note in the box 9-13 and two in the box 5-8: in the pair, but whole in neither
+  const T = { ...S, pvoice: 'triad', pset: 0 },
+    p = two(2, 4);
+  assert.ok(F.inBoxAt(p, 2, 9) && F.inBoxAt(p, 1, 8) && F.inBoxAt(p, 0, 8));
+  assert.ok(!(F.chordVoicings(chord('C'), T, p) || []).some(x => voice(x.n) === 'G9 B8 e8'));
+  // the reason: no shape of the kind, none that fits, no tone either; '' when there is one or none was asked for
+  assert.equal(F.shapeGap(chord('Cmaj7'), S, one(2)), 'fit');
+  assert.equal(F.shapeGap(chord('Cmaj7'), S, one(1)), '');
+  assert.equal(F.shapeGap(chord('Csus4'), S, one(2)), 'none');
+  assert.equal(F.shapeGap(chord('Csus4'), S, null), 'none');
+  assert.equal(F.shapeGap(chord('E5'), T, null), 'none', 'a power chord has no triad');
+  assert.equal(F.shapeGap(chord('C'), S, { lo: 23, hi: 24 }), 'empty');
+  assert.equal(F.shapeGap(chord('Csus4'), { ...S, pvoice: 'all' }, null), '');
 });
 
 test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next chord, common tones stay', () => {
@@ -639,7 +669,7 @@ test('arpeggios go up from the root to the octave and back down, in eighth notes
   assert.equal(F.arpNotes(F.parseChord('Dm'), 4).length, 4);
 });
 
-test('boxes that hold a voicing: only those are outlined with the box off', () => {
+test('boxes that hold a voicing: those Show containing scale boxes outlines', () => {
   const w = F.cagedWindows(9, 'maj'),
     name = i => w[i].shape + w[i].lo + '-' + w[i].hi;
   // every box holds the I chord's own CAGED shape
