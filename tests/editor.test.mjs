@@ -172,6 +172,7 @@ test('count-in, loop wrap and a change as the chord changes: the edit goes to th
 test('what goes on playing and what stops it: views, panels, text, reharmonise, add, remove, move', async () => {
   const { page, done } = await open({}, { viewport: { width: 1280, height: 900 } });
   await page.click('#play');
+  await heard(page, 0); // the status line gets shorter on the first beat and the cards move up: not under the click below
   await page.click('#pmprac');
   await page.click('#pmedit');
   await page.click(pencil(4), { force: true });
