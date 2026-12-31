@@ -265,7 +265,7 @@ Maciej's brief "Keep the backing chords stable during scale practice" (22 Dec 20
 - Opening a preset (built-in or saved) or a link sets `csc` and `ct`, never `sc`. When one is major and the other minor, `#pnote` says so and offers the chart's scale (`#pusescale`, `suggestScale`). A saved chart's or link's `sc` holds the practised scale when it is of the chart's key, else `csc`; its parent reads the chips, so the format did not change and older ones sound as they were saved.
 - Older states (no `csc`) take the parent of the scale they were seen in: the chords stay as heard, until a preset is picked again.
 - A chart typed as text keeps its chords; its key becomes the practised scale's parent only when more of the chords belong to it (`typedKey`: numerals and Triad / Seventh only). The first chord of an empty chart takes the practised scale's key.
-- `transposeMenu()` draws `#ptrans` (Edit) and `#ppkey` (Practice): the chart's key and its distance from `ct` ("B♭ major (+1)"), with "Original key: A major" at the end of the list once moved.
+- `transposeMenu()` draws `#ptrans` (Edit) and `#ppkey` (Practice): the chart's key and its distance from `ct` ("B♭ major (+1)"), the list counting semitones from `ct` too (−5 to +6), with "Original key: A major" in the middle and the key in use selected (Maciej, 29 Dec 2026).
 - Reharmonise from scale… (`#preharm`, `#prhbox`, Edit only): a scale (a pentatonic uses its parent key, which is named), Keep or Fit for the chromatic chords, the chords before and after; `reharmonise()` in `js/music.js`. Nothing is saved before Apply; Undo (`#prhundo`) stays until the chords are edited or another chart is opened, not after a reload.
 
 ### Progression chips (Roman numerals)

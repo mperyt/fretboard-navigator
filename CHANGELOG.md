@@ -8,6 +8,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 29 December 2026
 
+- #43 Progression: the Transpose list counts semitones from the original key, which sits in the middle, with the key in use ticked.
 - #42 Progression: each chord now fades over its own whole length, so a chord held for several bars is heard until the next one, at any tempo; Stop and Backing off silence it at once.
 
 ## 24 December 2026
