@@ -58,14 +58,19 @@ function backing(e, t0, spb) {
   else return backAt(t0, e.c, e.beats * spb);
   return null;
 }
-// A click on a chip: its chord once, exactly as the playback's backing plays it (play mode, tempo, beats), whatever
-// the box or the neck shows. A new click, or Play, stops the one still sounding.
+// A chord heard by a tap, while nothing plays (a chip, the Practice strip, Chords in the key): a short sound, the same
+// length whatever its beats and the tempo (Maciej, 30 Dec 2026). The strum lasts TAP seconds and fades to TAP_LEFT of
+// its level; with st.pmode 'arp', the chord tones once from the root up to the octave, one every TAP_STEP seconds.
+// A new tap, or Play, stops the one still sounding.
+const TAP = 1.5,
+  TAP_LEFT = 0.05,
+  TAP_STEP = 0.15;
 let heard = null;
 // Lets go of that chord: another view or key, None in Chords in the key, or a run that starts.
 export function hushChip() {
   if (heard) heard.stop();
 }
-export function soundChip(e) {
+export function soundChip(c) {
   hushChip();
   let once = true;
   heard = startScheduler({
@@ -73,9 +78,11 @@ export function soundChip(e) {
     step: t => {
       if (!once) return null;
       once = false;
-      const spb = 60 / st.pbpm;
-      backing(e, t, spb);
-      return { dur: e.beats * spb, mark: null };
+      if (st.pmode === 'arp') {
+        const up = arpNotes(c, 12);
+        up.slice(0, up.indexOf(Math.max(...up)) + 1).forEach((m, j) => pluck(m, t + j * TAP_STEP));
+      } else backAt(t, c, TAP, TAP_LEFT);
+      return { dur: TAP, mark: null };
     },
     show: () => {},
     done: () => (heard = null),

@@ -215,12 +215,12 @@ export function markStrip() {
   markPractice();
 }
 // Selecting a chord, from a chip or from the Practice strip: the neck shows it, the status line says where Play
-// starts, and with sound it plays once as the backing does. Not while the progression plays (it changes nothing
+// starts, and with sound it sounds briefly (soundChip). Not while the progression plays (it changes nothing
 // then), and it never opens the editor (selecting another chord closes it). Playback starts on a chord's first beat
 // (progFrom): there is no seeking inside a chord.
 export function selectChord(i, sound) {
   if (rt.P || !rt.PROG || !rt.PROG.events[i]) return;
-  if (sound) soundChip(rt.PROG.events[i]);
+  if (sound) soundChip(rt.PROG.events[i].c);
   if (i === rt.progSel) return;
   if (rt.edit !== i) rt.edit = -1;
   rt.progSel = i;

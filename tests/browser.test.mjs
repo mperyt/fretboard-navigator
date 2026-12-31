@@ -3007,7 +3007,7 @@ test('two boxes in Diagonal run and Progression: moving an ear changes neither t
   await ctx.close();
 });
 
-test('progression: a click on a chord chip plays it as the backing does, but not while playing nor on the pencil', async () => {
+test('progression: a click on a chord chip sounds it briefly, but not while playing nor on the pencil', async () => {
   const ctx = await browser.newContext();
   const { page, errors } = await openPage(ctx);
   await goView(page, 'prog');
@@ -3025,23 +3025,23 @@ test('progression: a click on a chord chip plays it as the backing does, but not
   await page.dblclick('#bars .card[data-ci="3"]'); // a double click opens the editor and plays once
   assert.equal(await tri(), 12);
   assert.equal(await page.isVisible('#chipedit'), true);
-  // Arpeggio mode at 120 bpm: the chord's arpeggio in eighth notes over its 4 beats, as in playback
+  // Arpeggio mode: the chord tones once, from the root up to the octave, at a pace of its own
   await page.click('#pmode button');
   await page.click('#pmode [role=option][data-v="arp"]');
   await page.fill('#pbpm', '120');
   await page.dispatchEvent('#pbpm', 'input');
   await page.evaluate(() => (window.__notes.length = window.__times.length = 0));
   await page.click('#bars .card[data-ci="0"]'); // A
-  await page.waitForFunction(() => window.__notes.length >= 8);
+  await page.waitForFunction(() => window.__notes.length >= 4);
   const exp = await page.evaluate(() =>
     window.__fn.arpNotes(
       window.__fn.chipEvents(JSON.parse(localStorage.getItem('fretnav.v1')).chips, 9, 'maj', 4).events[0].c,
-      8,
+      4,
     ),
   );
   assert.deepEqual(await page.evaluate(() => window.__notes), exp);
   const t = await page.evaluate(() => window.__times);
-  for (let i = 1; i < t.length; i++) assert.ok(Math.abs(t[i] - t[i - 1] - 0.25) < 0.001, 'eighth notes at 120 bpm');
+  for (let i = 1; i < t.length; i++) assert.ok(Math.abs(t[i] - t[i - 1] - 0.15) < 0.001, 'a note every 0.15 s');
   // a new click silences the arpeggio still to come
   await page.click('#bars .card[data-ci="1"]');
   const cut = await page.evaluate(() => {
@@ -3120,6 +3120,39 @@ test('progression: a chord fades over its whole length, long or short, slow or f
     assert.deepEqual(errors, []);
     await ctx.close();
   }
+});
+
+test('a tapped chord sounds for the same short time, whatever its beats and the tempo', async () => {
+  const ctx = await browser.newContext();
+  const { page, errors } = await openPage(ctx);
+  await page.addInitScript(
+    `{const os=OscillatorNode.prototype.stop;OscillatorNode.prototype.stop=function(t){this.__end=t;return os.call(this,t);};}`,
+  );
+  await page.reload();
+  // taps, and gives how long each note of the chord sounds once it has ended by itself
+  const lasts = async sel => {
+    await page.evaluate(() => (window.__osc.length = 0));
+    await page.click(sel);
+    await page.waitForFunction(() => __osc.length >= 4 && __ac.currentTime > __osc[0].t + 1.8);
+    return page.evaluate(() => __osc.map(x => x.o.__end - x.t));
+  };
+  const short = (list, what) => {
+    for (const d of list) assert.ok(Math.abs(d - 1.6) < 0.01, `${what}: ${d}`);
+  };
+  short(await lasts('#chords button[data-v="4"]'), 'Chords in the key');
+  await goView(page, 'prog');
+  if (await page.isHidden('#chartbox')) await page.click('#pchartbtn');
+  await page.fill('#chart', 'Gm7 | . . . . | C7 F | Bb');
+  for (const bpm of ['50', '180']) {
+    await page.fill('#pbpm', bpm);
+    await page.dispatchEvent('#pbpm', 'input');
+    short(await lasts('#bars .card[data-ci="0"]'), `8 beats at ${bpm}`);
+    short(await lasts('#bars .card[data-ci="1"]'), `2 beats at ${bpm}`);
+  }
+  await page.click('#pmprac');
+  short(await lasts('#pprow .pc >> nth=0'), 'Practice strip');
+  assert.deepEqual(errors, []);
+  await ctx.close();
 });
 
 test('progression: a held chord stops with Stop and with Backing off, and follows a tempo change', async () => {
