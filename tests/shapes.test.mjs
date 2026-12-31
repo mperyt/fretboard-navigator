@@ -22,6 +22,9 @@ const CHIPS = M.chartChips(ACCEPT_CHART, 4, 9, 'min'),
   WINS = M.cagedWindows(9, 'min'),
   // the chart's chords by their place: bar 7 is Cmaj7, bar 9 Bm7♭5, bar 14 Esus4 then E7, bar 16 beat 3 the diminished
   [BM, CMAJ, FMAJ, BM9, ESUS, E7, DIM] = [0, 5, 6, 7, 12, 13, 15];
+// the same chart with a chord that has no CAGED form in the place of Esus4: E6
+const CHIPS6 = M.chartChips(ACCEPT_CHART.replace('Esus4', 'E6'), 4, 9, 'min'),
+  E6 = M.chipEvents(CHIPS6, 9, 'min', 4).events[ESUS].c;
 const S = {
   ...ACCEPT_STATE,
   csc: 'min',
@@ -89,6 +92,8 @@ const uniq = a => [...new Set(a)];
 const pick = (page, i) => page.click(`#pprow .pc[data-k="${i}"]`);
 const keys = n => uniq(n.map(([s, f]) => s + '-' + f)).sort();
 const forms = i => keys(M.cagedVoicings(EV[i].c).flatMap(x => x.n));
+const voicingBoxes = i => M.voicingBoxes(EV[i].c, { pvoice: 'caged' }, WINS),
+  voicingLetters = i => uniq(voicingBoxes(i).map(j => WINS[j].shape)).join('');
 const choose = async (page, v) => {
   await page.click('#pvoice button');
   await page.click(`#pvoice [role=option][data-v=${v}]`);
@@ -127,14 +132,15 @@ test('CAGED forms, box off: no scale box by default; Show containing scale boxes
   for (const [i, n, letters] of [
     [CMAJ, 4, 'GD'],
     [BM9, 6, 'AGE'],
-    [ESUS, 0, ''],
+    [ESUS, voicingBoxes(ESUS).length, voicingLetters(ESUS)],
     [E7, 4, 'AD'],
   ]) {
     await pick(page, i);
     const off = await look(page);
     assert.deepEqual([off.auto, off.swatches, off.manual], [[], [], []], EV[i].c.sym);
     assert.doesNotMatch(off.legend, /box/i);
-    if (i !== ESUS) assert.deepEqual(off.ringed, forms(i), 'every form across the neck');
+    assert.deepEqual(off.ringed, forms(i), 'every form across the neck');
+    assert.equal(off.line, '');
     await scbox(page);
     const on = await look(page);
     assert.equal(on.auto.length, n);
@@ -199,8 +205,8 @@ test('a whole loop: no scale box by default, manual boxes that never move, the l
   }
   for (const r of got.plain) {
     assert.deepEqual([r.auto, r.manual, r.swatches], [[], [], []]);
-    if (r.idx >= 0 && r.idx !== ESUS) assert.deepEqual(r.ringed, forms(r.idx));
-    if (r.idx >= 0) assert.equal(r.line, r.idx === ESUS ? 'Esus4 · No shape available. Showing chord tones.' : '');
+    if (r.idx >= 0) assert.deepEqual(r.ringed, forms(r.idx));
+    assert.equal(r.line, '', 'every chord of the chart has forms');
   }
   for (const r of got.auto) {
     const n = r.idx < 0 ? 0 : M.voicingBoxes(EV[r.idx].c, { pvoice: 'caged' }, WINS).length;
@@ -246,20 +252,46 @@ test('a manual pair suspends the scale boxes and gives them back; a chord never 
   await done();
 });
 
+test('bar 14: Esus4 shows its grips, E7 follows on beat 3; no fallback, no box, no line', async () => {
+  const { page, done } = await open();
+  await pick(page, ESUS);
+  const sus = await look(page);
+  assert.deepEqual(sus.ringed, forms(ESUS));
+  // 022200 and x799(10)7 whole (string index 0 = high e)
+  for (const k of ['5-0', '4-2', '3-2', '2-2', '1-0', '0-0', '4-7', '3-9', '2-9', '1-10', '0-7'])
+    assert.ok(sus.ringed.includes(k), k);
+  assert.ok(sus.ringed.length < M.tonesIn(EV[ESUS].c, 0, 22).length, 'not every chord tone');
+  assert.deepEqual(
+    sus.dashed,
+    forms(E7).filter(k => !sus.ringed.includes(k)),
+    'the next chord: E7, where a note does not stay',
+  );
+  await pick(page, E7);
+  const e7 = await look(page);
+  assert.deepEqual(e7.ringed, forms(E7));
+  for (const k of ['5-0', '4-2', '3-0', '2-1', '1-0', '0-0', '4-7', '3-9', '2-7', '1-9', '0-7'])
+    assert.ok(e7.ringed.includes(k), k);
+  for (const l of [sus, e7]) {
+    assert.deepEqual([l.auto, l.swatches, l.manual, l.line], [[], [], [], '']);
+    assert.doesNotMatch(l.legend, /box/i);
+  }
+  await done();
+});
+
 test('no whole shape in the box, or no shape at all: chord tones of the region and one line that says which', async () => {
   for (const [lang, fit, none] of [
     [
       'en',
       'No complete shape fits here. Showing chord tones in this area.',
-      'Esus4 · No shape available. Showing chord tones.',
+      'E6 · No shape available. Showing chord tones.',
     ],
     [
       'fr',
       'Aucune forme complète dans cette zone. Affichage des notes de l’accord dans cette zone.',
-      'Esus4 · Aucune forme disponible. Affichage des notes de l’accord.',
+      'E6 · Aucune forme disponible. Affichage des notes de l’accord.',
     ],
   ]) {
-    const { page, done } = await open({ lang, pbox: true, cg: 2, pguide: true }); // the E box, frets 5 to 8
+    const { page, done } = await open({ lang, chips: CHIPS6, pbox: true, cg: 2, pguide: true }); // the E box, frets 5 to 8
     await pick(page, CMAJ);
     let l = await look(page);
     assert.equal(l.line, fit);
@@ -268,7 +300,7 @@ test('no whole shape in the box, or no shape at all: chord tones of the region a
     await pick(page, ESUS);
     l = await look(page);
     assert.equal(l.line, none);
-    assert.deepEqual(l.ringed, keys(M.tonesInBox(EV[ESUS].c, sel(2))));
+    assert.deepEqual(l.ringed, keys(M.tonesInBox(E6, sel(2))));
     await pick(page, BM);
     l = await look(page);
     assert.equal(l.line, '', 'gone on the next chord with a shape');
@@ -280,7 +312,7 @@ test('no whole shape in the box, or no shape at all: chord tones of the region a
     await pick(page, ESUS);
     l = await look(page);
     assert.equal(l.line, none);
-    assert.deepEqual(l.ringed, keys(M.tonesIn(EV[ESUS].c, 0, 22)));
+    assert.deepEqual(l.ringed, keys(M.tonesIn(E6, 0, 22)));
     assert.equal((await saved(page)).pvoice, 'caged');
     assert.equal(await page.getAttribute('#shapeinfo', 'aria-live'), null, 'not announced');
     // No shape says nothing

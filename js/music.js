@@ -1117,10 +1117,13 @@ export const goldenBeats = (beats, bpm) => Math.min(beats, Math.max(2, (1.2 * bp
 // ---- Chord voicings (Progression) ----
 // CAGED chord shapes as open chords, written from string 6 to string 1 ('x' = not played), with the pitch class of
 // their root. A shape moves up the neck by the distance from that root. Major and minor chords have all five
-// shapes; seventh chords only the usual E-form and A-form barre shapes.
+// shapes; seventh chords only the usual E-form and A-form barre shapes. Suspended chords have the five too: root, 4th
+// (or 2nd) and 5th, never the 3rd (the C and G forms leave out a string where the 3rd would sound or the hand run out).
 const CAGED_CH = {
   maj: { E: '022100', A: 'x02220', C: 'x32010', G: '320003', D: 'xx0232' },
   min: { E: '022000', A: 'x02210', C: 'x3101x', G: '310033', D: 'xx0231' },
+  sus4: { E: '022200', A: 'x02230', C: 'x3301x', G: '3x0013', D: 'xx0233' },
+  sus2: { E: '024400', A: 'x02200', C: 'x3001x', G: '300033', D: 'xx0230' },
   7: { E: '020100', A: 'x02020' },
   maj7: { E: '0x110x', A: 'x02120' },
   m7: { E: '020000', A: 'x02010' },
@@ -1130,12 +1133,14 @@ const CAGED_CH = {
 const CAGED_ROOT = { E: 4, A: 9, C: 0, G: 7, D: 2 };
 // '0x00-1x' -> frets for strings 6..1 (a '-' joins the next digit)
 const shapeFrets = p => p.match(/-?\d|x/g).map(x => (x === 'x' ? null : +x));
-// The shape family of a chord, from its own tones: maj, min, 7, maj7, m7, m7b5, dim7, or null (other chords).
+// The shape family of a chord, from its own tones: maj, min, sus4, sus2, 7, maj7, m7, m7b5, dim7, or null (other chords).
 export function chordKind(c) {
   const iv = new Set(c.pcs.slice(0, c.tones ?? c.pcs.length).map(pc => (pc - c.root + 12) % 12)),
     h = (...a) => a.every(x => iv.has(x)) && iv.size === a.length + 1;
   if (h(4, 7)) return 'maj';
   if (h(3, 7)) return 'min';
+  if (h(5, 7)) return 'sus4';
+  if (h(2, 7)) return 'sus2';
   if (h(4, 7, 10)) return '7';
   if (h(4, 7, 11)) return 'maj7';
   if (h(3, 7, 10)) return 'm7';
@@ -1143,6 +1148,13 @@ export function chordKind(c) {
   if (h(3, 6, 9)) return 'dim7';
   return null;
 }
+// The most frets between the lowest and the highest fretted note of a form. Only the E form of sus2 (024400) goes
+// past it, once a barre replaces the open strings: it is playable as an open chord only.
+const REACH = 3;
+const reach = n => {
+  const fr = n.map(x => x[1]).filter(f => f > 0);
+  return Math.max(...fr) - Math.min(...fr);
+};
 // Every CAGED voicing of chord c on frets 0..FMAX: [{shape, n: [[string, fret], ...]}].
 export function cagedVoicings(c) {
   const k = chordKind(c),
@@ -1153,7 +1165,7 @@ export function cagedVoicings(c) {
     for (let o = (c.root - CAGED_ROOT[shape] + 12) % 12; o <= FMAX; o += 12) {
       const n = [];
       fr.forEach((f, s) => f != null && n.push([s, f + o]));
-      if (n.every(([, f]) => f >= 0 && f <= FMAX)) out.push({ shape, n });
+      if (n.every(([, f]) => f >= 0 && f <= FMAX) && reach(n) <= REACH) out.push({ shape, n });
     }
   }
   return out;
@@ -1198,7 +1210,7 @@ export const tonesInBox = (c, b, pad = 0) =>
 // The voicing of every chord of a progression, in order: [[string, fret], ...] each, or null for "all chord tones".
 // st.pvoice: all, caged, triad; st.pset: triad string set; box: the box window {lo, hi}, a box from boxSel, or null.
 // CAGED shapes and triads: every one, all along the neck; with the box on, every one that fits whole in the box (with
-// two boxes, in one of them). A chord with none (no voicing of that kind: CAGED sus, aug, 6th, 9th chords...; triad:
+// two boxes, in one of them). A chord with none (no voicing of that kind: CAGED aug, 7sus4, 6th, 9th chords...; triad:
 // power chords; or none that fits, see shapeGap) shows all its tones, inside the box when it is on.
 export function progVoicings(events, st, box) {
   return events.map(({ c }) => {

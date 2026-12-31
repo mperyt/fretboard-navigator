@@ -471,7 +471,7 @@ test('CAGED voicings: the movable chord shapes, every octave that fits', () => {
   // seventh chords: E-form and A-form only
   assert.deepEqual([...new Set(F.cagedVoicings(chord('G7')).map(x => x.shape))], ['E', 'A']);
   assert.ok(v('Bm7b5').includes('A A2 D3 G2 B3'));
-  assert.deepEqual(F.cagedVoicings(chord('Csus4')), [], 'no CAGED shape for a sus chord');
+  assert.deepEqual(F.cagedVoicings(chord('C9')), [], 'no CAGED shape for a ninth chord');
   // every voicing plays only chord tones, on frets 0..22
   for (const s of ['C', 'Dm', 'E7', 'Fmaj7', 'Gm7', 'Bm7b5', 'C#dim7'])
     for (const x of F.cagedVoicings(chord(s)))
@@ -479,6 +479,83 @@ test('CAGED voicings: the movable chord shapes, every octave that fits', () => {
         assert.ok(f >= 0 && f <= 22);
         assert.ok(chord(s).pcs.includes((OPEN[st] + f) % 12), s + ' ' + x.shape);
       }
+});
+
+test('CAGED voicings of suspended chords: root, 4th or 2nd, 5th, no 3rd, in every key', () => {
+  // a grip as it is written, string 6 to string 1
+  const tab = x => [5, 4, 3, 2, 1, 0].map(s => x.n.find(n => n[0] === s)?.[1] ?? 'x').join(' '),
+    v = s => F.cagedVoicings(chord(s)).map(x => x.shape + ' ' + tab(x));
+  // Maciej's bar 14, open and movable: Esus4 to E7
+  assert.ok(v('Esus4').includes('E 0 2 2 2 0 0'));
+  assert.ok(v('E7').includes('E 0 2 0 1 0 0'));
+  assert.ok(v('Esus4').includes('A x 7 9 9 10 7'));
+  assert.ok(v('E7').includes('A x 7 9 7 9 7'));
+  // every form as an open chord
+  for (const [s, grip] of [
+    ['Asus4', 'A x 0 2 2 3 0'],
+    ['Csus4', 'C x 3 3 0 1 x'],
+    ['Gsus4', 'G 3 x 0 0 1 3'],
+    ['Dsus4', 'D x x 0 2 3 3'],
+    ['Esus2', 'E 0 2 4 4 0 0'],
+    ['Asus2', 'A x 0 2 2 0 0'],
+    ['Csus2', 'C x 3 0 0 1 x'],
+    ['Gsus2', 'G 3 0 0 0 3 3'],
+    ['Dsus2', 'D x x 0 2 3 0'],
+  ])
+    assert.ok(v(s).includes(grip), s + ' ' + grip);
+  const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  for (const [q, ivs] of [
+    ['sus4', [0, 5, 7]],
+    ['sus2', [0, 2, 7]],
+  ])
+    NAMES.forEach((name, root) => {
+      const all = F.cagedVoicings(chord(name + q));
+      for (const x of all) {
+        const at = name + q + ' ' + x.shape + ' ' + tab(x),
+          fr = x.n.map(n => n[1]),
+          low = x.n.reduce((a, b) => (a[0] > b[0] ? a : b));
+        assert.ok(Math.min(...fr) >= 0 && Math.max(...fr) <= 22, at);
+        assert.equal(new Set(x.n.map(n => n[0])).size, x.n.length, 'one note per string: ' + at);
+        assert.deepEqual(
+          [...new Set(x.n.map(([s, f]) => (OPEN[s] + f - root + 120) % 12))].sort((a, b) => a - b),
+          ivs,
+          at,
+        );
+        assert.equal((OPEN[low[0]] + low[1]) % 12, root, 'the root is the lowest note: ' + at);
+        const held = fr.filter(f => f > 0);
+        assert.ok(Math.max(...held) - Math.min(...held) <= 3, 'within four frets: ' + at);
+      }
+      // each form in every key and octave from the nut to fret 22, except the E form of sus2: open only (024400)
+      for (const [shape, r, top] of [
+        ['E', 4, q === 'sus4' ? 2 : 4],
+        ['A', 9, q === 'sus4' ? 3 : 2],
+        ['C', 0, 3],
+        ['G', 7, 3],
+        ['D', 2, 3],
+      ]) {
+        // prettier-ignore
+        const o = (root - r + 12) % 12,
+          open = shape === 'E' && q === 'sus2',
+          want = open ? (o === 0 ? [0] : []) : [o, o + 12].filter(x => x + top <= 22);
+        assert.deepEqual(
+          all.filter(x => x.shape === shape).map(x => Math.min(...x.n.map(n => n[1]))),
+          want,
+          name + q + ' ' + shape,
+        );
+      }
+    });
+  // the other chords keep the forms they had
+  for (const [s, n] of [
+    ['Bm7b5', 4],
+    ['Bbdim7', 4],
+    ['E7', 4],
+    ['Cmaj7', 4],
+  ])
+    // prettier-ignore
+    assert.equal(F.cagedVoicings(chord(s)).length, n, s);
+  // still without forms
+  for (const s of ['E7sus4', 'Caug', 'Cdim', 'C6', 'Cm6', 'C9', 'Cadd9', 'C5'])
+    assert.deepEqual(F.cagedVoicings(chord(s)), [], s);
 });
 
 test('triad voicings: root, 3rd and 5th once each on three adjacent strings', () => {
@@ -528,14 +605,14 @@ test('progression voicings: every one across the neck, inside the box when it is
   );
   // a chord with no CAGED shape shows all its tones: across the neck, or inside the box
   assert.deepEqual(
-    F.progVoicings(F.parseChart('Csus4', 4).events, { pvoice: 'caged' }, null)[0],
-    F.tonesIn(chord('Csus4'), 0, 22),
+    F.progVoicings(F.parseChart('C6', 4).events, { pvoice: 'caged' }, null)[0],
+    F.tonesIn(chord('C6'), 0, 22),
   );
   assert.deepEqual(
-    F.progVoicings(F.parseChart('Csus4', 4).events, { pvoice: 'caged' }, box)[0],
-    F.tonesIn(chord('Csus4'), 5, 8),
+    F.progVoicings(F.parseChart('C6', 4).events, { pvoice: 'caged' }, box)[0],
+    F.tonesIn(chord('C6'), 5, 8),
   );
-  // each form whole, for its outline: the Dm7 forms with their letters, the box-on pick, none for All or Csus4
+  // each form whole, for its outline: the Dm7 forms with their letters, the box-on pick, none for All or C6
   assert.deepEqual(
     F.chordVoicings(chord('Dm7'), { pvoice: 'caged' }, null).map(x => x.shape),
     F.cagedVoicings(chord('Dm7')).map(x => x.shape),
@@ -545,7 +622,7 @@ test('progression voicings: every one across the neck, inside the box when it is
     ['E'],
   );
   assert.equal(F.chordVoicings(chord('Dm7'), { pvoice: 'all' }, null), null);
-  assert.equal(F.chordVoicings(chord('Csus4'), { pvoice: 'caged' }, null), null);
+  assert.equal(F.chordVoicings(chord('C6'), { pvoice: 'caged' }, null), null);
 });
 
 test('two boxes: a shape fits whole in one of them, never pieced together; why a chord has no shape', () => {
@@ -571,11 +648,11 @@ test('two boxes: a shape fits whole in one of them, never pieced together; why a
   // the reason: no shape of the kind, none that fits, no tone either; '' when there is one or none was asked for
   assert.equal(F.shapeGap(chord('Cmaj7'), S, one(2)), 'fit');
   assert.equal(F.shapeGap(chord('Cmaj7'), S, one(1)), '');
-  assert.equal(F.shapeGap(chord('Csus4'), S, one(2)), 'none');
-  assert.equal(F.shapeGap(chord('Csus4'), S, null), 'none');
+  assert.equal(F.shapeGap(chord('C6'), S, one(2)), 'none');
+  assert.equal(F.shapeGap(chord('C6'), S, null), 'none');
   assert.equal(F.shapeGap(chord('E5'), T, null), 'none', 'a power chord has no triad');
   assert.equal(F.shapeGap(chord('C'), S, { lo: 23, hi: 24 }), 'empty');
-  assert.equal(F.shapeGap(chord('Csus4'), { ...S, pvoice: 'all' }, null), '');
+  assert.equal(F.shapeGap(chord('C6'), { ...S, pvoice: 'all' }, null), '');
 });
 
 test('guide tone moves: each 3rd or 7th to the nearest guide tone of the next chord, common tones stay', () => {
