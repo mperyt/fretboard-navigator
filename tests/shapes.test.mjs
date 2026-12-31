@@ -56,7 +56,7 @@ async function open(state = {}, opts = { viewport: { width: 1440, height: 900 } 
   return { page, done };
 }
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('fretnav.v1')));
-// What the neck and the legend show: auto, the scale boxes outlined by themselves; swatches, the boxes in the legend;
+// What the neck and the legend show: outlines, how many box outlines are drawn; swatches, the boxes in the legend;
 // manual, the boxes chosen; ringed and dashed, the current and the next chord's positions; line, the explanation.
 const LOOK = () => {
   const q = s => [...document.querySelectorAll(s)],
@@ -70,7 +70,7 @@ const LOOK = () => {
     sp = q('#neck g[data-s="1"] circle')[0].getAttribute('cy') - sy;
   return {
     idx: window.__fn.rt.P ? window.__fn.rt.P.idx : window.__fn.rt.progSel,
-    auto: q('#neck .boxall').map(x => up(x.getAttribute('stroke'))),
+    outlines: q('#neck polygon[stroke]:not(.boxline)').length,
     swatches: q('#legend .lbox').map(x => hex(x.style.borderColor)),
     manual: q('#neck #boxshape, #neck #boxshape2').map(x => x.getAttribute('points')),
     ringed: q('#neck g[data-s]')
@@ -93,68 +93,26 @@ const choose = async (page, v) => {
   await page.click('#pvoice button');
   await page.click(`#pvoice [role=option][data-v=${v}]`);
 };
-const scbox = async page => {
-  await page.click('#prefsbtn');
-  await page.click('label:has(#scbox)');
-  await page.click('#prefsx');
-};
 // The box from the letters and first frets of the windows, as the app keeps it: cg, cgd.
 const M9 = M.model({ t: 9, sc: 'min' }),
   sel = i => M.boxSel({ t: 9, sc: 'min' }, M9, WINS[i]);
 
-test('the legend names the scale boxes on the neck, never those of an earlier chord', async () => {
-  const { page, done } = await open({ pscbox: true });
-  await pick(page, CMAJ);
-  await choose(page, 'all');
-  await choose(page, 'caged');
-  for (const i of [CMAJ, ESUS, BM, CMAJ, E7]) {
-    await pick(page, i);
-    const l = await look(page);
-    assert.deepEqual(l.swatches, uniq(l.auto), EV[i].c.sym);
-  }
-  // while it plays
-  await page.click('#play');
-  for (const i of [DIM, BM]) {
-    await page.waitForFunction(i => window.__fn.rt.P.idx === i, i, { polling: 'raf', timeout: 15000 });
-    const l = await look(page);
-    assert.deepEqual(l.swatches, uniq(l.auto), 'playing ' + EV[l.idx].c.sym);
-  }
-  await done();
-});
-
-test('CAGED forms, box off: no scale box by default; Show containing scale boxes outlines them, the notes the same', async () => {
+test('CAGED forms and Triads, box off: every shape across the neck and no scale box, nor one in the legend', async () => {
   const { page, done } = await open();
-  for (const [i, n, letters] of [
-    [CMAJ, 4, 'GD'],
-    [BM9, 6, 'AGE'],
-    [ESUS, 0, ''],
-    [E7, 4, 'AD'],
-  ]) {
-    await pick(page, i);
-    const off = await look(page);
-    assert.deepEqual([off.auto, off.swatches, off.manual], [[], [], []], EV[i].c.sym);
-    assert.doesNotMatch(off.legend, /box/i);
-    if (i !== ESUS) assert.deepEqual(off.ringed, forms(i), 'every form across the neck');
-    await scbox(page);
-    const on = await look(page);
-    assert.equal(on.auto.length, n);
-    assert.equal(uniq(on.auto).length, letters.length);
-    assert.match(on.legend, new RegExp(n ? `Scale boxes:${letters}$` : 'Scale boxes:$'));
-    assert.deepEqual([on.ringed, on.dashed], [off.ringed, off.dashed], 'the notes do not change');
-    await scbox(page);
-  }
-  // only CAGED forms: Triads and No shape draw none, the choice is kept
-  await scbox(page);
-  await pick(page, CMAJ);
-  for (const [v, n] of [
-    ['triad', 0],
-    ['all', 0],
-    ['caged', 4],
+  for (const [v, shapes] of [
+    ['triad', c => M.triadVoicings(c, 0)],
+    ['caged', c => M.cagedVoicings(c)],
   ]) {
     await choose(page, v);
-    assert.equal((await look(page)).auto.length, n, v);
+    for (const i of [CMAJ, BM9, ESUS, E7]) {
+      await pick(page, i);
+      const l = await look(page),
+        at = v + ' ' + EV[i].c.sym;
+      assert.deepEqual([l.outlines, l.swatches], [0, []], at);
+      assert.doesNotMatch(l.legend, /box/i, at);
+      if (v === 'triad' || i !== ESUS) assert.deepEqual(l.ringed, keys(shapes(EV[i].c).flatMap(x => x.n)), at);
+    }
   }
-  assert.equal((await saved(page)).pscbox, true);
   await done();
 });
 
@@ -170,12 +128,11 @@ const RECORD = look => {
     window.__rec.push(l);
   }).observe(document.getElementById('neck'), { childList: true });
 };
-test('a whole loop: no scale box by default, manual boxes that never move, the legend in step, nothing shifts', async () => {
+test('a whole loop: no scale box with the box off, manual boxes that never move, the legend in step, nothing shifts', async () => {
   const base = { pbpm: 220, pcount: true, pback: false, pclick: false },
     runs = {
       plain: {},
-      auto: { pscbox: true },
-      pair: { pscbox: true, pbox: true, cg: 2, cgd: 1 },
+      pair: { pbox: true, cg: 2, cgd: 1 },
     };
   const got = Object.fromEntries(
     await Promise.all(
@@ -198,18 +155,13 @@ test('a whole loop: no scale box by default, manual boxes that never move, the l
     assert.equal(rec[rec.length - 1].idx, 1, k + ': past the end of the loop');
   }
   for (const r of got.plain) {
-    assert.deepEqual([r.auto, r.manual, r.swatches], [[], [], []]);
+    assert.deepEqual([r.outlines, r.swatches], [0, []]);
     if (r.idx >= 0 && r.idx !== ESUS) assert.deepEqual(r.ringed, forms(r.idx));
     if (r.idx >= 0) assert.equal(r.line, r.idx === ESUS ? 'Esus4 · No shape available. Showing chord tones.' : '');
   }
-  for (const r of got.auto) {
-    const n = r.idx < 0 ? 0 : M.voicingBoxes(EV[r.idx].c, { pvoice: 'caged' }, WINS).length;
-    assert.equal(r.auto.length, n, 'boxes of ' + r.idx + ', none in the count-in');
-    assert.deepEqual(r.swatches, uniq(r.auto));
-  }
   const parts = [sel(2), sel(3)];
   for (const r of got.pair) {
-    assert.deepEqual(r.auto, [], 'the boxes chosen take the place of the others');
+    assert.deepEqual([r.outlines, r.swatches.length], [2, 2], 'the two boxes chosen, no other');
     assert.deepEqual(r.manual, got.pair[0].manual);
     assert.equal(r.manual.length, 2);
     if (r.idx < 0) continue;
@@ -219,13 +171,12 @@ test('a whole loop: no scale box by default, manual boxes that never move, the l
   }
 });
 
-test('a manual pair suspends the scale boxes and gives them back; a chord never moves the boxes', async () => {
-  const { page, done } = await open({ pscbox: true, cg: 2, cgd: 1 });
+test('two boxes: only shapes whole in one of them; a chord never moves the boxes', async () => {
+  const { page, done } = await open({ cg: 2, cgd: 1 });
   await pick(page, CMAJ);
-  assert.equal((await look(page)).auto.length, 4);
   await page.click('#boxsw');
   let l = await look(page);
-  assert.deepEqual([l.auto.length, l.manual.length, l.swatches.length], [0, 2, 2]);
+  assert.deepEqual([l.outlines, l.manual.length, l.swatches.length], [2, 2, 2]);
   assert.match(l.legend, /E box, frets 5 to 8[\s\S]*D box, frets 7 to 10/);
   // Cmaj7 in the D box (8x998x), nothing pieced together from the two boxes
   assert.deepEqual(
@@ -240,9 +191,6 @@ test('a manual pair suspends the scale boxes and gives them back; a chord never 
     const { cg, cgd, pbox } = await saved(page);
     assert.deepEqual([cg, cgd, pbox], [2, 1, true]);
   }
-  await page.click('#boxsw');
-  await pick(page, CMAJ);
-  assert.equal((await look(page)).auto.length, 4, 'the choice comes back with the box off');
   await done();
 });
 
@@ -290,40 +238,7 @@ test('no whole shape in the box, or no shape at all: chord tones of the region a
   }
 });
 
-test('Show containing scale boxes: a labelled checkbox in Preferences, kept here, never in a chart or a link', async () => {
-  const { page, done } = await open({ pview: 'edit', bpb: 4, presets: [], pshared: 'Late' });
-  assert.equal((await saved(page)).pscbox, undefined, 'an older state');
-  await page.click('#prefsbtn');
-  const box = page.getByRole('checkbox', { name: 'Show containing scale boxes' });
-  assert.equal(await box.isChecked(), false);
-  assert.ok((await page.locator('label:has(#scbox)').boundingBox()).height >= 44);
-  assert.equal(await page.innerText('#scboxnote'), 'Only applies to CAGED forms when Box is off.');
-  assert.match(await page.getAttribute('#tip-scbox', 'data-tip'), /Cmaj7 \(x35453\) fits inside the G box/);
-  await box.focus();
-  await page.keyboard.press('Space');
-  await page.keyboard.press('Escape');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'prefsbtn');
-  assert.ok((await look(page)).auto.length > 0);
-  // a link and a saved progression do not hold it
-  await page.click('#psharebtn');
-  const link = await page.inputValue('#plink');
-  const r = M.shareRead(link.split('#p=')[1]).p;
-  assert.deepEqual(Object.keys(r).sort(), ['bpb', 'bpm', 'chips', 'name', 'sc', 't']);
-  await page.click('#psave');
-  await page.fill('#pname', 'Late');
-  await page.click('#pdok');
-  const s = await saved(page);
-  assert.deepEqual(Object.keys(s.presets[0]).sort(), ['bpb', 'bpm', 'chips', 'name', 'sc', 't']);
-  await page.reload();
-  assert.equal(await page.evaluate(() => document.getElementById('scbox').checked), true, 'remembered');
-  // only in Progression
-  await page.click('#view [data-v=map]');
-  await page.click('#prefsbtn');
-  assert.ok(await page.isHidden('#scboxrow'));
-  await done();
-});
-
-test('phone and small windows: the choice is in reach, whole in the window, and the line does not move the neck', async () => {
+test('phone and small windows: the line does not move the neck', async () => {
   for (const [width, height] of [
     [1024, 768],
     [390, 650],
@@ -351,12 +266,6 @@ test('phone and small windows: the choice is in reach, whole in the window, and 
         assert.deepEqual(await tops(), y, at + ' ' + EV[i].c.sym);
       }
       assert.ok(await page.isVisible('#play'), at);
-      await press('#prefsbtn');
-      await page.locator('label:has(#scbox)').scrollIntoViewIfNeeded();
-      const r = await page.locator('label:has(#scbox)').boundingBox();
-      assert.ok(r.x >= 0 && r.x + r.width <= width && r.y >= 0 && r.y + r.height <= height, at + JSON.stringify(r));
-      await press('label:has(#scbox)');
-      assert.equal((await saved(page)).pscbox, true, at);
       assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, at);
       await done();
     }

@@ -669,26 +669,6 @@ test('arpeggios go up from the root to the octave and back down, in eighth notes
   assert.equal(F.arpNotes(F.parseChord('Dm'), 4).length, 4);
 });
 
-test('boxes that hold a voicing: those Show containing scale boxes outlines', () => {
-  const w = F.cagedWindows(9, 'maj'),
-    name = i => w[i].shape + w[i].lo + '-' + w[i].hi;
-  // every box holds the I chord's own CAGED shape
-  const a = F.voicingBoxes(chord('A'), { pvoice: 'caged' }, w);
-  assert.ok(['G2-5', 'E4-7', 'D6-10', 'C9-12', 'A11-14'].every(n => a.map(name).includes(n)));
-  // each box listed holds a whole voicing
-  for (const c of ['A', 'E', 'F#m', 'D'])
-    for (const pvoice of ['caged', 'triad'])
-      for (const i of F.voicingBoxes(chord(c), { pvoice, pset: 1 }, w)) {
-        const v = pvoice === 'caged' ? F.cagedVoicings(chord(c)) : F.triadVoicings(chord(c), 1);
-        assert.ok(
-          v.some(x => x.n.every(([, f]) => f >= w[i].lo && f <= w[i].hi)),
-          c + ' ' + pvoice + ' ' + name(i),
-        );
-      }
-  // a box that holds no whole Bm7b5 E-form or A-form shape is left out
-  assert.ok(F.voicingBoxes(chord('Bm7b5'), { pvoice: 'caged' }, w).length < w.length);
-});
-
 // ---- Both directions (Diagonal run): the way up, then back down in its own fingering ----
 // The reference case of Maciej's brief (17 Dec 2026): A minor pentatonic, up "Next string", down "Root + 1",
 // from A on string 6 fret 5. Pairs are [string number, fret], string 6 = low E.

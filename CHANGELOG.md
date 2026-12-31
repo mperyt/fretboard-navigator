@@ -4,7 +4,7 @@ One line per pull request, newest first, grouped by day. Each pull request adds 
 
 ## 31 December 2026
 
-- #46 Progression: CAGED forms no longer draw scale boxes that change with every chord (a choice in Preferences brings them back); with Box on, only shapes that fit whole in your box show, and a line under the neck says when a chord has none.
+- #46 Progression: CAGED forms no longer draw scale boxes that change with every chord; with Box on, only shapes that fit whole in your box show, and a line under the neck says when a chord has none.
 
 ## 30 December 2026
 

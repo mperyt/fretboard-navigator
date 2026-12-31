@@ -229,45 +229,9 @@ h1 {
   gap: 6px;
   padding: 6px 8px 10px;
 }
-.prefrow[hidden] {
-  display: none;
-}
 .prefcap {
   font-size: 14px;
   color: var(--mute);
-}
-/* a checkbox in Preferences: the whole row is its target, its condition under it */
-.prefline {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.prefline .tip {
-  flex: none;
-  margin-right: 13px;
-}
-.prefchk {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  font-size: 16px;
-  cursor: pointer;
-}
-.prefchk input {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  accent-color: var(--sel);
-}
-.prefnote {
-  font-size: 14px;
-  color: var(--mute);
-}
-.prefs .prefline,
-.prefs .prefnote {
-  max-width: 320px;
 }
 #lang button {
   display: inline-flex;
@@ -1398,17 +1362,6 @@ kbd {
 }
 .ring.root {
   border-width: 4px;
-}
-/* the scale boxes outlined by themselves: equal places, room for the chord that has the most (--n) */
-.legauto {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 10px;
-}
-.legslots {
-  display: inline-grid;
-  grid-template-columns: repeat(var(--n), 50px);
-  min-height: 1.3em;
 }
 /* why a chord shows its tones instead of a shape: one place for all the texts the chart needs, so its height stays */
 .shapeinfo {
