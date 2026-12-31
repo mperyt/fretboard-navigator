@@ -36,7 +36,8 @@ export const DEF = {
   pclick: true,
   pback: true,
   ptones: false, // Progression: only the chord's notes (true) or the scale with the chord tones ringed
-  pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad
+  pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad, flow (Smooth transitions)
+  pstart: '', // Smooth transitions: the tab of the grip the route starts on ('x2323x'); '' = the app chooses
   pset: 0, // triad strings: 0 = strings 1-3, 1 = 2-4, 2 = 3-5, 3 = 4-6
   pguide: false, // guide tones (3rd and 7th) and how they move to the next chord
   pnext: true, // the next chord's tones during the whole chord (false: on its last beat only)
@@ -144,7 +145,8 @@ export const rt = {
   // the Golden bend: {c, next: the two chords, same, list: candidates, box, key, due: its time has come, pick}}
   bends: null,
   // Progression, as last drawn, for the legend and the line above it: {gap: why the chord shows its tones instead of a shape
-  // ('' or shapeGap), c: that chord, gaps: [gap, chord] of every chord of the chart with one}
+  // ('' or shapeGap), c: that chord, gaps: [gap, chord] of every chord of the chart with one, flow: Smooth transitions:
+  // {route, i: the chord shown, pick: a tap on the neck can choose the starting grip} or null}
   shapes: null,
   gold: null, // the Golden bend's winner {key, k}: kept until the change of chord while it stays in view
   pairp: null, // a box's ear being dragged: the boxes shown {cg, cgd}, not saved yet

@@ -1858,7 +1858,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   await page.click('#pvoice .mk-mbtn');
   assert.deepEqual(
     await page.$$eval('#pvoice [role=option]', o => o.map(x => x.dataset.v)),
-    ['all', 'caged', 'triad'],
+    ['all', 'caged', 'triad', 'flow'],
     'no Arpeggio voicing',
   );
   await page.click('#pvoice [role=option][data-v=caged]');

@@ -533,7 +533,8 @@ input[type='range'] {
 #b3,
 #b3d,
 #pvoice,
-#pset {
+#pset,
+#pstart {
   margin: 0 4px;
 }
 /* Both directions: the way up's chip and the way down's chip, marked with their line colours */
@@ -1359,6 +1360,11 @@ kbd {
 .ring.next {
   border-style: dashed;
   border-width: 2px;
+}
+.ring.stay {
+  border-width: 2px;
+  outline: 1.5px dashed var(--ink);
+  outline-offset: 2px;
 }
 .ring.root {
   border-width: 4px;
@@ -2590,7 +2596,8 @@ html.cmp .legend .pickmsg {
   display: inline;
 }
 .pgph .tb-sheet #pvoice,
-.pgph .tb-sheet #pset {
+.pgph .tb-sheet #pset,
+.pgph .tb-sheet #pstart {
   margin: 0;
 }
 /* Bend targets there: a chip with its name and an arrow, as the other menus, filled when on */

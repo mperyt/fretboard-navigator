@@ -25,6 +25,9 @@ import {
   goldenBends,
   goldenPick,
   sameHarmony,
+  boxShown,
+  smoothRoute,
+  startAt,
 } from './music.js';
 import { pluck } from './audio.js';
 import { $, esc } from './ui-kit.js';
@@ -33,6 +36,7 @@ import { L, strLab } from './i18n.js';
 import { boxOn } from './box.js';
 import { bendsOn, bendMode, bendPick } from './bends.js';
 import { set, draw } from './app.js';
+import { look } from './view-prog.js';
 import { GEO, noteX, boxL, boxR } from './pan.js';
 export const COL = { root: ['#e5484d', '#ffffff'], core: ['#f5b83d', '#3a2600'], add: ['#4f8ff7', '#ffffff'] };
 export const LUP = '#ff6b4a',
@@ -41,16 +45,24 @@ export const LUP = '#ff6b4a',
 // Draws the neck for the state passed in, which hides the app state of the same name.
 // One colour per CAGED shape, for the box outlines and fills: C blue, A green, G amber, E orange, D violet.
 export const SHAPECOL = { C: '#4fb3ff', A: '#4cc38a', G: '#f5b83d', E: '#ff7a45', D: '#b48cff' };
-// Progression with CAGED forms or Triads, for the state passed in and its box BX (or null): what the drawing, the legend
+// Smooth transitions: the route through the chart in the state passed in (smoothRoute), or null in another mode.
+export function flowRoute(st) {
+  if (st.view !== 'prog' || st.pvoice !== 'flow' || !rt.PROG) return null;
+  return smoothRoute(rt.PROG.events, st, boxOn(st) ? boxShown(st, model(st)) : null);
+}
+// Progression with CAGED forms, Triads or Smooth transitions, for the state passed in and its box BX (or null): what the drawing, the legend
 // and the line above it share (rt.shapes, js/state.js).
 function chordShapes(st, m, BX) {
   const E = (rt.PROG && rt.PROG.events) || [];
   if (st.view !== 'prog' || (st.pvoice || 'all') === 'all' || !E.length) return null;
   // in the count-in, the chord Play starts on (its notes show, dashed) says why it has no shape
   const c = curChord(st, m) || (rt.P && E[rt.P.first] ? E[rt.P.first].c : null);
+  const route = flowRoute(st),
+    i = !rt.P ? Math.min(rt.progSel, E.length - 1) : rt.P.idx < 0 ? rt.P.first : rt.P.idx;
   return {
     gap: c ? shapeGap(c, st, BX) : '',
     c,
+    flow: route && { route, i, pick: !rt.P && i === route.first },
     gaps: E.map(e => [shapeGap(e.c, st, BX), e.c]).filter(([g]) => g),
   };
 }
@@ -299,6 +311,15 @@ export function drawNeck(st) {
   const R = labRef(st, m),
     LB = st.lab === 'd' || st.lab === 'b' ? st.lab : 'n',
     keyName = pretty(m.names[0]) + ' ' + L('scl_' + st.sc);
+  // Smooth transitions: STAY the notes of the grip that stay for the next chord; START the other notes of the first
+  // chord, a tap on one chooses the grip the route starts on (startAt).
+  const FL = rt.shapes && rt.shapes.flow,
+    STAY = new Set(FL && nx ? [...CP].filter(k => NP.has(k)) : []),
+    START = new Map();
+  if (FL && FL.pick)
+    for (const g of FL.route.starts)
+      for (const [s, f] of g.n)
+        if (!CP.has(s + '-' + f) && !START.has(s + '-' + f)) START.set(s + '-' + f, startAt(FL.route.starts, s, f).tab);
   const ring = (s, f, w, dash, col = '#ffffff') =>
     `<circle cx="${fx(f)}" cy="${sy(s)}" r="17.5" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ' stroke-dasharray="4 3"' : ''}/>`;
   for (let s = 0; s < 6; s++)
@@ -310,8 +331,9 @@ export function drawNeck(st) {
       const inC = pv ? !!(CP && CP.has(k)) : !!(ch && ch.pcs.includes(pc)),
         inN = pv ? !!(NP && NP.has(k) && !inC) : false;
       if (inN) h += ring(s, f, 2, true, f === 0 ? 'var(--ink)' : '#ffffff');
-      if (pv && st.ptones && ch && !inC) continue; // chord tones only
-      if (!d && !inC) continue; // a chord tone outside the scale: a grey dot
+      const alt = START.get(k);
+      if (pv && st.ptones && ch && !inC && !alt) continue; // chord tones only
+      if (!d && !inC && !alt) continue; // a chord tone outside the scale: a grey dot
       let op = 1;
       if (st.view === 'run' && !inP) op = 0.22;
       // Both directions: only the notes of the two runs (the rest of the scale would hide the routes)
@@ -320,13 +342,14 @@ export function drawNeck(st) {
       if (BW && st.view === 'map' && !inBox.has(k)) op = 0.22;
       if (pv && ch && !inC) op = 0.4;
       if (BW && pv && !inC && !inBox.has(k)) op = 0.22;
+      if (alt) op = 0.7;
       const pk = PK ? PK.get(k) : undefined;
       if (PK) op = pk != null ? 1 : 0.22;
       // measured from a chord's root, the scale tonic is an ordinary scale note (the chord's root has the thick ring)
       const c = dotCol(m, pc, R.ref);
       const name = d ? pretty(d.name) : ch.nm[pc] || '',
         iv = LB === 'n' ? '' : prettyIv(ivLabel(pc, m, R.ref, ch));
-      h += `<g data-s="${s}" data-f="${f}"${pk != null ? ` data-pick="${pk}"` : ''} style="cursor:${PK && pk == null ? 'default' : 'pointer'}" opacity="${op}">`;
+      h += `<g data-s="${s}" data-f="${f}"${pk != null ? ` data-pick="${pk}"` : ''}${alt ? ` data-start="${alt}"` : ''} style="cursor:${PK && pk == null ? 'default' : 'pointer'}" opacity="${op}">`;
       // with intervals shown: the detail on hover ("G♯ · 7 in A major · 3 of E")
       if (LB !== 'n')
         h += `<title>${esc(
@@ -356,6 +379,8 @@ export function drawNeck(st) {
           g ? GUIDE : f === 0 ? 'var(--ink)' : '#ffffff',
         );
       }
+      if (STAY.has(k))
+        h += `<circle class="stay" cx="${fx(f)}" cy="${sy(s)}" r="21.5" fill="none" stroke="${f === 0 ? 'var(--ink)' : '#ffffff'}" stroke-width="2" stroke-dasharray="4 3"/>`;
       h += dotMark(fx(f), sy(s), LB, name, iv, c) + '</g>';
     }
   if (rt.cur)
@@ -547,7 +572,7 @@ export function legend(st) {
   } else if (st.view === 'run')
     lh += `<span><span class="lsw" style="background:${st.rdir === 'down' ? LDN : LUP}"></span>${esc(L(st.rdir === 'down' ? 'goingdown' : 'goingup'))}</span><span>${esc(L('dashed'))}</span>`;
   if (st.view === 'prog')
-    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
+    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span>${st.pvoice === 'flow' && st.pnext ? `<span><span class="dot ring stay"></span>${esc(L('fl_stay'))}</span>` : ''}<span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
   else if (st.chord >= 0) {
     lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
     // a chord from the parent key over a pentatonic: its tones outside the scale
@@ -594,18 +619,23 @@ export function legend(st) {
 }
 // The line above the legend: why the chord shows its tones instead of a shape. It is there as soon as one chord of the
 // chart needs it, as tall as its longest text (the unseen copies), so nothing moves when the chord changes. It is not
-// announced: it changes with the music.
+// announced: it changes with the music. With Smooth transitions it also names the grip shown, as guitarists write it.
 let lineShown = '';
 function shapeLine() {
   const S = rt.shapes,
     say = ([g, c]) => esc(L('shape_' + g, { c: c.sym || c.name })),
+    F = S && S.flow,
+    grip = (i, pick) => esc(L(pick ? 'fl_first' : 'fl_grip', { c: rt.PROG.events[i].c.sym, g: F.route.grips[i].tab })),
     all = S ? [...new Set(S.gaps.map(say))] : [],
-    h = all.map(t => `<span class="gh" aria-hidden="true">${t}</span>`).join(''),
-    now = S && S.gap ? say([S.gap, S.c]) : '',
+    // with a route, the longest text of the chart by far: the first chord's, with how to change the start
+    h = (F && F.route.first >= 0 ? all.concat(grip(F.route.first, true)) : all)
+      .map(t => `<span class="gh" aria-hidden="true">${t}</span>`)
+      .join(''),
+    now = S && S.gap ? say([S.gap, S.c]) : F && F.route.grips[F.i] ? grip(F.i, F.pick) : '',
     key = h + '|' + now;
   if (key === lineShown) return;
   lineShown = key;
-  $('shapeinfo').hidden = !all.length;
+  $('shapeinfo').hidden = !h;
   $('shapeinfo').innerHTML = h + `<span id="shapetext">${now}</span>`;
 }
 $('neck').addEventListener('click', e => {
@@ -621,6 +651,7 @@ $('neck').addEventListener('click', e => {
     f = +g.dataset.f;
   pluck(OPEN[s] + f);
   bendPick(s, f);
+  if (g.dataset.start) look({ pstart: g.dataset.start });
   if (!rt.playing) {
     rt.cur = [s, f];
     draw();

@@ -9,7 +9,8 @@ import { boxSw } from './box.js';
 import { keyList } from './keys.js';
 import { play } from './view-scale.js';
 import { progPlay, idleText } from './prog-play.js';
-import { markStrip } from './view-prog.js';
+import { markStrip, look } from './view-prog.js';
+import { flowRoute } from './neck.js';
 import { draw } from './app.js';
 import { wideNow } from './pan.js';
 import { stopUi } from './prog-files.js';
@@ -43,6 +44,7 @@ function toolbar(bon) {
       ('free' in el.dataset && st.rstyle !== 'free') ||
       ('oct' in el.dataset && (st.rstyle !== 'oct' || model(st).s.idx.length === 7)) ||
       ('triad' in el.dataset && st.pvoice !== 'triad') ||
+      ('flow' in el.dataset && !startMenu()) ||
       ('both' in el.dataset && st.rdir !== 'both') ||
       ('wide' in el.dataset && (!wideNow('route') || (el.id === 'rhome' && rt.picking))) ||
       ('chord' in el.dataset && st.chord < 0);
@@ -100,6 +102,25 @@ function toolbar(bon) {
   $('keysbtn').setAttribute('aria-label', L('keys_h'));
   $('keysbtn').dataset.tip = L('kt', { t: L('keys_h'), k: '?' });
   keyList();
+}
+// Smooth transitions: the grip the route starts on, a menu of the first chord's grips, lowest first (in the box when it
+// is on). A tap on the neck chooses it too (js/neck.js). False when there is no route: the menu is hidden.
+function startMenu() {
+  const R = flowRoute(st);
+  if (!R || R.first < 0) return false;
+  const on = R.grips[R.first].tab,
+    mine = R.starts.some(g => g.tab === st.pstart),
+    item = g => L('fl_item', { g: g.tab, a: g.pos });
+  menu($('pstart'), {
+    items: [['', L('fl_auto')]].concat(R.starts.map(g => [g.tab, item(g)])),
+    value: mine ? st.pstart : '',
+    text: L('fl_start_is', { g: on }),
+    label: L('fl_start'),
+    tip: L('t_fl_start'),
+    chip: true,
+    onSelect: v => look({ pstart: v }),
+  });
+  return true;
 }
 // Neck map on a phone: the chords in the key as a menu in the toolbar (the list under the neck is out of sight), and
 // a button to clear the chord. The same choice as Chords in the key: it sounds the chord, as a tap there does.

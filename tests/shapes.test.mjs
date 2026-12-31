@@ -300,3 +300,122 @@ test('phone and small windows: the line does not move the neck', async () => {
       await done();
     }
 });
+
+// ---------- Smooth transitions ----------
+const FLOW = { pvoice: 'flow' },
+  ROUTE = (s = {}) => M.smoothRoute(EV, { pvoice: 'flow', ploop: true, ...s }, null).grips;
+const stays = page =>
+  page.$$eval('#neck .stay', q => q.map(c => c.parentNode.dataset.s + '-' + c.parentNode.dataset.f).sort());
+
+test('smooth transitions: one grip, the next one dashed, the notes that stay marked; the start by menu and by tap', async () => {
+  const { page, done } = await open();
+  await choose(page, 'flow');
+  const check = async (R, i) => {
+    const l = await look(page),
+      a = keys(R[i].n),
+      b = keys(R[(i + 1) % 16].n);
+    assert.deepEqual(l.ringed, a, 'chord ' + i);
+    assert.deepEqual(l.dashed, b.filter(k => !a.includes(k)), 'next of ' + i); // prettier-ignore
+    assert.deepEqual(await stays(page), b.filter(k => a.includes(k)), 'stay ' + i); // prettier-ignore
+    assert.ok(l.line.startsWith(EV[i].c.sym + ' · ' + R[i].tab), l.line);
+    assert.deepEqual([l.outlines, l.swatches], [0, []]);
+  };
+  let R = ROUTE();
+  await check(R, 0);
+  // a tap on another note of the first chord
+  await page.click('#neck g[data-s="3"][data-f="7"]');
+  assert.equal((await saved(page)).pstart, 'xx7767');
+  R = ROUTE({ pstart: 'xx7767' });
+  for (const i of [0, 1, 2, 12, 15]) {
+    if (i) await pick(page, i);
+    await check(R, i);
+  }
+  // on another chord a tap only sounds the note
+  assert.equal(await page.locator('#neck [data-start]').count(), 0);
+  // the menu; Automatic goes back
+  await page.click('#pstart button');
+  await page.click('#pstart [role=option][data-v="7x776x"]');
+  await check(ROUTE({ pstart: '7x776x' }), 15);
+  await page.click('#pstart button');
+  await page.click('#pstart [role=option][data-v=""]');
+  await check(ROUTE(), 15);
+  // without loop nothing follows the last chord
+  await page.click('#loop');
+  assert.deepEqual([(await look(page)).dashed, await stays(page)], [[], []]);
+  // the other modes have no start menu
+  await choose(page, 'caged');
+  assert.ok(await page.isHidden('#pstart'));
+  await done();
+});
+
+test('smooth transitions: played from the middle over the turn, each preview becomes the next grip, nothing shifts', async () => {
+  const { page, done } = await open({ ...FLOW, pstart: 'xx7767', pbpm: 220, pback: false, pclick: false });
+  await pick(page, 12);
+  await page.evaluate(RECORD, LOOK.toString());
+  await page.click('#play');
+  await page.waitForFunction(() => window.__fn.rt.P.idx === 2, null, { timeout: 20000 });
+  const rec = (await page.evaluate(() => window.__rec)).filter(r => r.idx >= 0);
+  await page.click('#play');
+  const R = ROUTE({ pstart: 'xx7767' });
+  assert.deepEqual(uniq(rec.map(r => r.idx)), [12, 13, 14, 15, 0, 1, 2]);
+  rec.forEach((r, n) => {
+    assert.deepEqual(r.ringed, keys(R[r.idx].n), EV[r.idx].c.sym);
+    const p = rec[n - 1];
+    if (p && p.idx !== r.idx) assert.deepEqual(r.ringed.filter(k => !p.ringed.includes(k)), p.dashed); // prettier-ignore
+  });
+  assert.equal(uniq(rec.map(r => String(r.tops))).length, 1, 'nothing on the page moves');
+  await done();
+});
+
+test('smooth transitions: a chord with no grip shows its tones and says so, the route goes on; the box holds it', async () => {
+  const chips = M.chartChips(ACCEPT_CHART.replace('Esus4', 'E9'), 4, 9, 'min'),
+    ev = M.chipEvents(chips, 9, 'min', 4).events;
+  const { page, done } = await open({ ...FLOW, chips });
+  await pick(page, ESUS);
+  let l = await look(page);
+  assert.equal(l.line, 'E9 · No shape available. Showing chord tones.');
+  assert.deepEqual(l.ringed, keys(M.tonesIn(ev[ESUS].c, 0, 22)));
+  await pick(page, E7);
+  const g = M.smoothRoute(ev, { ...FLOW, ploop: true }, null).grips[E7];
+  assert.deepEqual((await look(page)).ringed, keys(g.n));
+  await page.click('#boxsw');
+  const { cg } = await saved(page);
+  l = await look(page);
+  assert.equal(l.manual.length, 1);
+  assert.deepEqual(l.ringed, keys(M.smoothRoute(ev, { ...FLOW, ploop: true }, sel(cg)).grips[E7].n));
+  await done();
+});
+
+test('smooth transitions on phones, in both languages: the start is in view and in reach, the neck stays put', async () => {
+  for (const [width, height, lang] of [
+    [390, 650, 'en'],
+    [343, 550, 'fr'],
+    [844, 390, 'fr'],
+  ]) {
+    const at = `${width}×${height} ${lang}`;
+    const { page, done } = await open(
+      { ...FLOW, lang, pstart: 'xx7767' },
+      { viewport: { width, height }, hasTouch: true, isMobile: true },
+    );
+    const where = () =>
+      page.evaluate(() => {
+        const r = document.getElementById('neck').getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top + scrollY)];
+      });
+    const inView = f =>
+      page.evaluate(f => {
+        const r = document.querySelector(`#neck g[data-f="${f}"] circle`).getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth;
+      }, f);
+    assert.ok((await inView(6)) && (await inView(7)), at);
+    const y = await where();
+    await page.tap('#pprow .pc[data-k="1"]');
+    assert.deepEqual(await where(), y, at);
+    await page.tap('#pfretbtn');
+    await page.tap('#pstart button');
+    await page.tap('#pstart [role=option][data-v="xx(12)(14)(12)(13)"]');
+    assert.ok((await inView(12)) && (await inView(14)), at + ': the new start');
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, at);
+    await done();
+  }
+});

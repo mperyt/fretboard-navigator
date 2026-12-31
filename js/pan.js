@@ -19,6 +19,7 @@ import { L } from './i18n.js';
 import { boxOn } from './box.js';
 import { fitHeader } from './header.js';
 import { arrange } from './prog-phone.js';
+import { flowRoute } from './neck.js';
 
 // The neck's drawing, in SVG units: width, height, the nut's x, a fret's width, the first string's y, the spacing.
 export const GEO = { W: 1240, H: 240, NUT: 70, FW: 52, Y0: 30, SP: 30 };
@@ -189,6 +190,12 @@ function plan(m) {
   const v = st.view,
     B = boxes(m),
     bk = B ? B.all.join() + '|' + (B.two ? 2 : 1) : 'off';
+  // Smooth transitions, box off: the grip the route starts on is brought into view when it changes
+  const R = B ? null : flowRoute(st);
+  if (R && R.first >= 0) {
+    const g = R.grips[R.first];
+    return { key: 'flow' + g.tab, go: () => reveal(...span(g.n)) };
+  }
   if (v === 'map' || v === 'prog') return { key: bk, go: B ? () => showBoxes(B) : null };
   if (v === 'run') {
     if (rt.picking) return { key: 'pick', go: () => framePick() };

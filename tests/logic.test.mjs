@@ -1543,3 +1543,114 @@ test('golden bend: when it shows', () => {
   assert.ok(Math.abs(F.goldenBeats(8, 200) - 4) < 1e-9, '1.2 s at a fast tempo');
   assert.equal(F.goldenBeats(3, 240), 3);
 });
+
+// ---------- Smooth transitions ----------
+const NIGHT = F.chipEvents(F.chartChips(ACCEPT_CHART, 4, 9, 'min'), 9, 'min', 4).events,
+  tabs = r => r.grips.map(g => g && g.tab),
+  flow = (events, s = {}, box = null) => F.smoothRoute(events, { pvoice: 'flow', ploop: true, ...s }, box);
+
+test('smooth transitions: every grip holds every tone of its chord, one note per string, within a hand', () => {
+  for (const root of ['C', 'Db', 'E', 'F#', 'A', 'Bb'])
+    for (const q of [
+      '',
+      'm',
+      'dim',
+      'aug',
+      'sus2',
+      'sus4',
+      '6',
+      'm6',
+      '7',
+      'maj7',
+      'm7',
+      'm7b5',
+      'dim7',
+      'mmaj7',
+      '7sus4',
+      'add9',
+    ]) {
+      const c = chord(root + q),
+        all = F.smoothGrips(c);
+      assert.ok(all.length > 5, root + q);
+      assert.equal(new Set(all.map(g => g.tab)).size, all.length);
+      for (const g of all) {
+        const at = root + q + ' ' + g.tab,
+          held = g.n.map(n => n[1]).filter(f => f > 0);
+        assert.deepEqual([...new Set(g.n.map(([s, f]) => (OPEN[s] + f) % 12))].sort(), [...c.pcs].sort(), at);
+        assert.equal(new Set(g.n.map(n => n[0])).size, g.n.length, at);
+        assert.ok(
+          g.n.every(([, f]) => f >= 0 && f <= 22),
+          at,
+        );
+        assert.ok(Math.max(...held) - Math.min(...held) <= 3 && g.fingers <= 4, at);
+      }
+    }
+  for (const s of ['C9', 'C5']) assert.deepEqual(F.smoothGrips(chord(s)), [], s);
+  const am7 = F.smoothGrips(chord('Am7')).map(g => g.tab);
+  for (const t of ['x05555', 'xx5555', '575555', 'x02010']) assert.ok(am7.includes(t), t);
+});
+
+test('smooth transitions: the route starts on the chosen grip and keeps near it (the musical check of the brief)', () => {
+  const r = flow(NIGHT, { pstart: 'xx7767' });
+  assert.deepEqual(tabs(r).slice(0, 3), ['xx7767', 'xx6757', 'xx5555']);
+  // no start chosen: the lowest CAGED form of the first chord; one the chord does not have counts as none
+  assert.equal(tabs(flow(NIGHT))[0], 'x2323x');
+  assert.deepEqual(tabs(flow(NIGHT, { pstart: 'x02010' })), tabs(flow(NIGHT)));
+  // the same again, whatever was computed in between
+  assert.deepEqual(tabs(flow(NIGHT, { pstart: 'xx7767' })), tabs(r));
+  assert.ok(r.grips.every((g, i) => g && F.smoothGrips(NIGHT[i].c).includes(g)));
+});
+
+test('smooth transitions: the least total effort, the way back to the first chord counted with loop only', () => {
+  const ev = F.parseChart('Dm7 | G7 | Cmaj7', 4).events,
+    total = (G, loop) =>
+      G.reduce((a, g, i) => a + (i ? F.gripMove(G[i - 1], g) + F.gripHard(g) : 0), 0) +
+      (loop ? F.gripMove(G[2], G[0]) : 0);
+  for (const ploop of [true, false])
+    for (const pstart of ['xx0211', 'x5756x', 'xx(12)(14)(13)(13)']) {
+      const G = flow(ev, { ploop, pstart }).grips;
+      assert.equal(G[0].tab, pstart);
+      let best = Infinity;
+      for (const b of F.smoothGrips(ev[1].c))
+        for (const c of F.smoothGrips(ev[2].c)) best = Math.min(best, total([G[0], b, c], ploop));
+      assert.ok(Math.abs(total(G, ploop) - best) < 1e-6, pstart + ' ' + ploop);
+    }
+});
+
+test('smooth transitions: a repeated chord keeps its grip, a chord with none is skipped, a box is respected', () => {
+  const held = flow(F.parseChart('Am7 | Am7 | D7 | D7 | Am7', 4).events).grips;
+  assert.equal(held[0], held[1]);
+  assert.equal(held[2], held[3]);
+  assert.equal(held[4], held[0], 'looped, the last chord is held into the first');
+  const gap = flow(F.parseChart('C9 | Am7 | C9 | D7', 4).events);
+  assert.deepEqual([gap.first, gap.grips.map(Boolean)], [1, [false, true, false, true]]);
+  const st = { t: 9, sc: 'min' },
+    m = F.model(st);
+  for (const w of F.cagedWindows(9, 'min')) {
+    const box = F.boxSel(st, m, w),
+      r = flow(NIGHT, { pstart: 'xx7767' }, box);
+    r.grips.forEach(
+      g =>
+        g &&
+        assert.ok(
+          g.n.every(([s, f]) => F.inBoxAt(box, s, f)),
+          w.shape + ' ' + g.tab,
+        ),
+    );
+  }
+  // nowhere to play: no route, the chords show their tones, and it comes back with the box off
+  const none = flow(NIGHT, {}, { lo: 23, hi: 24 });
+  assert.deepEqual([none.first, none.starts, none.grips.some(Boolean)], [-1, [], false]);
+  assert.equal(F.shapeGap(NIGHT[0].c, { pvoice: 'flow' }, { lo: 23, hi: 24 }), 'empty');
+  assert.equal(F.shapeGap(chord('C9'), { pvoice: 'flow' }, null), 'none');
+  assert.ok(flow(NIGHT).grips.every(Boolean));
+  assert.deepEqual(F.smoothRoute([], { pvoice: 'flow' }, null).grips, []);
+});
+
+test('smooth transitions: the starting grip a tapped note chooses has it in the bass when one does', () => {
+  const S = F.smoothGrips(NIGHT[0].c);
+  assert.equal(F.startAt(S, 3, 7).tab, 'xx7767');
+  assert.equal(F.startAt(S, 4, 2).tab, 'x2323x');
+  assert.ok(F.startAt(S, 0, 7).n.some(([s, f]) => s === 0 && f === 7));
+  assert.equal(F.startAt(S, 0, 8), null);
+});
