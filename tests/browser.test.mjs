@@ -5053,6 +5053,11 @@ test('Tonic and Transpose do the same; Original key goes back, in Edit and in Pr
   assert.equal(viaTonic, 'B♭ F Gm Dm E♭ B♭ E♭ F');
   assert.equal(await page.innerText('#ptrans .mk-mval'), 'Transpose: B♭ major (+1)');
   await page.click('#ptrans button');
+  // the list counts from the original key, in its middle, as the button does; the key in use is selected
+  const rows = await page.$$eval('#ptrans [role=option]', o => o.map(x => x.innerText.trim()));
+  assert.equal(rows.length, 12);
+  assert.deepEqual(rows.slice(4, 7), ['−1 semitones: A♭', 'Original key: A major', '+1 semitones: B♭']);
+  assert.equal(await page.getAttribute('#ptrans [aria-selected=true]', 'data-v'), '1');
   await page.click('#ptrans [role=option]:has-text("Original key: A major")');
   assert.equal(await symsOf(page), a);
   await page.click('#ptrans button');
