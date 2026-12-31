@@ -302,12 +302,20 @@ export const STR = {
     t_box_map:
       'Show the scale in one CAGED shape at a time: about four frets, the notes you reach without moving the hand. Notes outside the shape are dimmed, and Play plays the shape. Use ◀ and ▶ to move to the next shape, and see how each shape shares notes with the next one.',
     t_box_prog:
-      'Voice every chord inside one CAGED shape of the key, so you play the whole progression without moving the hand. Notes outside the shape are dimmed. Use ◀ and ▶ to move to another shape.',
+      'Keep to one CAGED shape of the key while the chords change: the box stays where you put it. Notes outside the shape are dimmed. Use ◀ and ▶ to move to another shape.',
     ptones: 'Chord tones only',
     t_ptones: 'Show only the notes of the chord. Off: the scale too, with the chord tones ringed',
     pvoice: 'Chord shape',
     t_pvoice:
-      'Which notes of each chord to show. No shape: every chord tone. CAGED forms: the chord’s movable shapes (E, A, C, G and D forms; E and A forms only for seventh chords). Triads: root, 3rd and 5th on three strings. Box off: every one along the neck, with the key’s boxes that hold one outlined. Box on: only what fits in the box.',
+      'Which notes of each chord to show. No shape: every chord tone. CAGED forms: the chord’s movable shapes (E, A, C, G and D forms; E and A forms only for seventh chords). Triads: root, 3rd and 5th on three strings. Box off: every one along the neck. Box on: only those that fit whole in the box, or in one of the two boxes. A chord with none there shows its chord tones, and a line under the neck says so. To outline the scale boxes that contain a CAGED form, see Preferences.',
+    scbox: 'Show containing scale boxes',
+    scbox_note: 'Only applies to CAGED forms when Box is off.',
+    t_scbox:
+      'Outline the boxes of the scale that contain a whole CAGED form of the current chord. A form is named after the chord’s grip, a box after the scale’s shape, so the letters can differ: in A natural minor, the A form of Cmaj7 (x35453) fits inside the G box.',
+    scbox_leg: 'Scale boxes:',
+    shape_none: '{c} · No shape available. Showing chord tones.',
+    shape_fit: 'No complete shape fits here. Showing chord tones in this area.',
+    shape_empty: '{c} · No shape and no chord tones in this area.',
     pv_all: 'No shape',
     pv_caged: 'CAGED forms',
     pv_triad: 'Triads',
@@ -847,12 +855,20 @@ export const STR = {
     t_box_map:
       'Afficher la gamme dans une forme CAGED à la fois : environ quatre cases, les notes que la main atteint sans se déplacer. Les notes hors de la forme sont estompées, et le bouton Jouer fait entendre la forme. Utilisez ◀ et ▶ pour passer à la forme suivante et voyez comment chaque forme partage des notes avec la suivante.',
     t_box_prog:
-      'Placer chaque accord dans une seule forme CAGED de la tonalité, pour jouer toute la grille sans déplacer la main. Les notes hors de la forme sont estompées. Utilisez ◀ et ▶ pour passer à une autre forme.',
+      'Rester dans une seule forme CAGED de la tonalité pendant que les accords changent : la position reste où vous l’avez mise. Les notes hors de la forme sont estompées. Utilisez ◀ et ▶ pour passer à une autre forme.',
     ptones: 'Notes de l’accord seules',
     t_ptones: 'N’afficher que les notes de l’accord. Désactivé : la gamme aussi, avec les notes de l’accord entourées',
     pvoice: 'Forme d’accord',
     t_pvoice:
-      'Quelles notes de chaque accord afficher. Sans forme : toutes les notes de l’accord. Formes CAGED : les formes mobiles de l’accord (formes de mi, la, do, sol et ré ; seulement mi et la pour les accords de septième). Triades : fondamentale, tierce et quinte sur trois cordes. Position désactivée : toutes le long du manche, avec les positions de la gamme qui en contiennent une entourées. Position activée : seulement ce qui tient dans la position.',
+      'Quelles notes de chaque accord afficher. Sans forme : toutes les notes de l’accord. Formes CAGED : les formes mobiles de l’accord (formes de mi, la, do, sol et ré ; seulement mi et la pour les accords de septième). Triades : fondamentale, tierce et quinte sur trois cordes. Position désactivée : toutes le long du manche. Position activée : seulement celles qui tiennent entières dans la position, ou dans l’une des deux. Un accord qui n’en a pas montre ses notes, et une ligne sous le manche le dit. Pour entourer les positions de gamme qui contiennent une forme CAGED, voir Préférences.',
+    scbox: 'Afficher les positions de gamme qui contiennent l’accord',
+    scbox_note: 'Uniquement pour les formes CAGED quand les positions manuelles sont désactivées.',
+    t_scbox:
+      'Entourer les positions de la gamme qui contiennent une forme CAGED entière de l’accord en cours. Une forme porte le nom du doigté de l’accord, une position celui de la forme de la gamme : les noms peuvent donc différer. En la mineur naturel, la forme de la de Cmaj7 (x35453) tient dans la position de sol.',
+    scbox_leg: 'Positions de gamme :',
+    shape_none: '{c} · Aucune forme disponible. Affichage des notes de l’accord.',
+    shape_fit: 'Aucune forme complète dans cette zone. Affichage des notes de l’accord dans cette zone.',
+    shape_empty: '{c} · Aucune forme ni note de l’accord dans cette zone.',
     pv_all: 'Sans forme',
     pv_caged: 'Formes CAGED',
     pv_triad: 'Triades',

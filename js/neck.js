@@ -20,6 +20,8 @@ import {
   guideMoves,
   progVoicings,
   tonesIn,
+  chordVoicings,
+  shapeGap,
   voicingBoxes,
   bendTargets,
   goldenBends,
@@ -28,7 +30,7 @@ import {
 } from './music.js';
 import { pluck } from './audio.js';
 import { $, esc } from './ui-kit.js';
-import { st as app, rt } from './state.js';
+import { rt } from './state.js';
 import { L, strLab } from './i18n.js';
 import { boxOn } from './box.js';
 import { bendsOn, bendMode, bendPick } from './bends.js';
@@ -41,15 +43,27 @@ export const LUP = '#ff6b4a',
 // Draws the neck for the state passed in, which hides the app state of the same name.
 // One colour per CAGED shape, for the box outlines and fills: C blue, A green, G amber, E orange, D violet.
 export const SHAPECOL = { C: '#4fb3ff', A: '#4cc38a', G: '#f5b83d', E: '#ff7a45', D: '#b48cff' };
-// The boxes drawn in Progression with the box off (CAGED forms or Triads): those of the key that hold a whole
-// voicing of the current chord, lowest first.
-export function shownBoxes(st) {
-  if (st.view !== 'prog' || st.pbox || (st.pvoice !== 'caged' && st.pvoice !== 'triad')) return [];
-  const E = rt.PROG && rt.PROG.events.length ? rt.PROG.events : [],
-    ci = rt.P ? rt.P.idx : Math.min(rt.progSel, E.length - 1),
-    wins = cagedWindows(st.t, st.sc);
-  return ci >= 0 && E[ci] ? voicingBoxes(E[ci].c, st, wins).map(k => wins[k]) : [];
+// Progression with CAGED forms or Triads, for the state passed in and its box BX (or null): what the drawing, the legend
+// and the line above it share (rt.shapes, js/state.js). The scale boxes that hold a whole form of the current chord are
+// outlined only when asked for (Show containing scale boxes), with CAGED forms and the box off; never for the next chord.
+function chordShapes(st, m, BX) {
+  const E = (rt.PROG && rt.PROG.events) || [];
+  if (st.view !== 'prog' || (st.pvoice || 'all') === 'all' || !E.length) return null;
+  const wins = cagedWindows(st.t, st.sc),
+    auto = st.pscbox && st.pvoice === 'caged' && !st.pbox,
+    boxes = c => (auto && c ? voicingBoxes(c, st, wins).map(k => wins[k]) : []),
+    // in the count-in, the chord Play starts on (its notes show, dashed) says why it has no shape
+    c = curChord(st, m) || (rt.P && E[rt.P.first] ? E[rt.P.first].c : null);
+  return {
+    boxes: boxes(curChord(st, m)),
+    slots: Math.max(0, ...E.map(e => letters(boxes(e.c)).length)),
+    gap: c ? shapeGap(c, st, BX) : '',
+    c,
+    gaps: E.map(e => [shapeGap(e.c, st, BX), e.c]).filter(([g]) => g),
+  };
 }
+// The letters of a list of windows, each once.
+const letters = W => [...new Set(W.map(w => w.shape))];
 // The chord whose tones are ringed as the current chord, in the state passed in: in Progression the chord playing
 // (or, stopped, the selected chip; none during the count-in), elsewhere the chord chosen under the neck, or null.
 export function curChord(st, m) {
@@ -227,8 +241,8 @@ export function drawNeck(st) {
     }
   }
   let boxAll = '';
-  // Progression with the box off, CAGED forms or Triads: the boxes of the key that hold a whole voicing of the
-  // current chord, so each voicing is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light fill
+  // Show containing scale boxes (Progression, CAGED forms, the box off): the boxes of the key that hold a whole form
+  // of the current chord, so each form is seen inside its box. Each box has its shape's colour (SHAPECOL), as a light fill
   // under the frets and an outline drawn over the frets and strings, as its edges lie on the fret wires. Where two
   // outlines run along the same edge, the later one (drawn on top) is dashed with the earlier one's colour, so the
   // shared edge shows both colours in turn.
@@ -262,7 +276,8 @@ export function drawNeck(st) {
     );
     drawn.push({ segs, col });
   };
-  shownBoxes(st).forEach(w => outline(boxPts(w), w.shape, 'boxall'));
+  rt.shapes = chordShapes(st, m, BX);
+  if (rt.shapes) rt.shapes.boxes.forEach(w => outline(boxPts(w), w.shape, 'boxall'));
   [3, 5, 7, 9, 15, 17, 19, 21].forEach(
     f => (h += `<circle cx="${fx(f)}" cy="${Y0 + 2.5 * SP}" r="6" fill="#e9e2d4" fill-opacity=".8"/>`),
   );
@@ -330,7 +345,7 @@ export function drawNeck(st) {
         if (E.length > 1 && i >= 0 && ni >= 0) {
           const gn = E[ni].c,
             to = V[ni] || (BX ? tonesInBox(gn, BX, 1) : tonesIn(gn, 0, FMAX));
-          guideMoves(ch, gn, cp, to, !V[i]).forEach(
+          guideMoves(ch, gn, cp, to, !chordVoicings(ch, st, BX)).forEach(
             ([s1, f1, s2, f2]) =>
               (h += `<line class="gmove" x1="${fx(f1)}" y1="${sy(s1)}" x2="${fx(f2)}" y2="${sy(s2)}" stroke="${GUIDE}" stroke-width="4" stroke-linecap="round"/>`),
           );
@@ -557,9 +572,12 @@ export function dualLines(D, fx, sy) {
   return `<g id="dualrun"${neutral ? ' data-same="1"' : ''}>${out}${arr}</g>`;
 }
 // The legend under the neck.
-export function legend(m, seven) {
-  // while a box's ear is dragged, the legend names the boxes being previewed (rt.pairp)
-  const st = rt.pairp ? { ...app, ...rt.pairp } : app,
+// Called by draw() right after drawNeck(), with the same state (while a box's ear is dragged, the boxes previewed), so it
+// always names what is on the neck. The page is touched only when a text or a mark changes.
+let legShown = '';
+export function legend(st) {
+  const m = model(st),
+    seven = m.s.idx.length === 7,
     R = labRef(st, m);
   // measured from a chord's root, the scale tonic has no colour of its own (it is a scale note like the others)
   const leg = R.ref ? [] : [['root', L('root')]];
@@ -587,14 +605,7 @@ export function legend(m, seven) {
   } else if (st.view === 'run')
     lh += `<span><span class="lsw" style="background:${st.rdir === 'down' ? LDN : LUP}"></span>${esc(L(st.rdir === 'down' ? 'goingdown' : 'goingup'))}</span><span>${esc(L('dashed'))}</span>`;
   if (st.view === 'prog')
-    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>${[
-      ...new Set(shownBoxes(st).map(w => w.shape)),
-    ]
-      .map(
-        k =>
-          `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cgshape', { s: L('cg_' + k) }))}</span>`,
-      )
-      .join('')}`;
+    lh += `<span><span class="dot ring"></span>${esc(L('curchord'))}</span>${st.pguide ? `<span><span class="dot ring guide"></span>${esc(L('guidetones'))}</span>` : ''}<span><span class="dot ring next"></span>${esc(L('nextchord'))}</span><span><span class="dot grey"></span>${esc(L('outscale'))}</span>`;
   else if (st.chord >= 0) {
     lh += `<span><span class="dot ring"></span>${esc(L('chordtone'))}</span>`;
     // a chord from the parent key over a pentatonic: its tones outside the scale
@@ -636,7 +647,35 @@ export function legend(m, seven) {
       if (P.fell) lh += `<span class="dualmsg" role="status">${esc(L('bx_fell'))}</span>`;
     }
   }
-  $('legend').innerHTML = lh;
+  // the scale boxes outlined by themselves, one letter each; the group keeps the room of the chord with the most, so the
+  // legend does not change height between chords
+  if (rt.shapes && rt.shapes.slots)
+    lh += `<span class="legauto">${esc(L('scbox_leg'))}<span class="legslots" style="--n:${rt.shapes.slots}">${letters(
+      rt.shapes.boxes,
+    )
+      .map(
+        k =>
+          `<span><span class="lbox" style="border-color:${SHAPECOL[k]};background:${SHAPECOL[k]}24"></span>${esc(L('cg_' + k))}</span>`,
+      )
+      .join('')}</span></span>`;
+  if (lh !== legShown) $('legend').innerHTML = legShown = lh;
+  shapeLine();
+}
+// The line above the legend: why the chord shows its tones instead of a shape. It is there as soon as one chord of the
+// chart needs it, as tall as its longest text (the unseen copies), so nothing moves when the chord changes. It is not
+// announced: it changes with the music.
+let lineShown = '';
+function shapeLine() {
+  const S = rt.shapes,
+    say = ([g, c]) => esc(L('shape_' + g, { c: c.sym || c.name })),
+    all = S ? [...new Set(S.gaps.map(say))] : [],
+    h = all.map(t => `<span class="gh" aria-hidden="true">${t}</span>`).join(''),
+    now = S && S.gap ? say([S.gap, S.c]) : '',
+    key = h + '|' + now;
+  if (key === lineShown) return;
+  lineShown = key;
+  $('shapeinfo').hidden = !all.length;
+  $('shapeinfo').innerHTML = h + `<span id="shapetext">${now}</span>`;
 }
 $('neck').addEventListener('click', e => {
   if (rt.picking) {

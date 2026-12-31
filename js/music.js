@@ -1195,12 +1195,11 @@ export function tonesIn(c, lo, hi) {
 // Every tone of chord c inside box b (a window or a box from boxSel), pad frets wider on each side.
 export const tonesInBox = (c, b, pad = 0) =>
   tonesIn(c, b.lo - pad, b.hi + pad).filter(([s, f]) => inBoxAt(b, s, f, pad));
-const meanFret = n => n.reduce((a, x) => a + x[1], 0) / n.length;
 // The voicing of every chord of a progression, in order: [[string, fret], ...] each, or null for "all chord tones".
 // st.pvoice: all, caged, triad; st.pset: triad string set; box: the box window {lo, hi}, a box from boxSel, or null.
-// CAGED shapes and triads: every one, all along the neck; with the box on, every one inside the box, or if none
-// fits, the one with the fewest notes outside it (then the one nearest its middle). A chord with no voicing of that
-// kind (CAGED: sus, aug, 6th, 9th chords...; triad: power chords) shows all its tones (inside the box when it is on).
+// CAGED shapes and triads: every one, all along the neck; with the box on, every one that fits whole in the box (with
+// two boxes, in one of them). A chord with none (no voicing of that kind: CAGED sus, aug, 6th, 9th chords...; triad:
+// power chords; or none that fits, see shapeGap) shows all its tones, inside the box when it is on.
 export function progVoicings(events, st, box) {
   return events.map(({ c }) => {
     if ((st.pvoice || 'all') === 'all') return null;
@@ -1209,21 +1208,22 @@ export function progVoicings(events, st, box) {
   });
 }
 // The voicings of chord c that progVoicings shows, each whole ({shape, n} for CAGED forms, {n} for triads), or null
-// when it shows no voicing (All chord tones, or a chord with no voicing of the kind).
+// when it shows no voicing (All chord tones, a chord with no voicing of the kind, or none that fits the box).
 export function chordVoicings(c, st, box) {
   const v = st.pvoice || 'all';
   if (v === 'all') return null;
-  const cand = v === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
-  if (!cand.length) return null;
-  const out = n => (box ? n.filter(([s, f]) => !inBoxAt(box, s, f)).length : 0),
-    mid = box && (box.lo + box.hi) / 2;
-  if (!box || cand.some(x => !out(x.n))) return cand.filter(x => !out(x.n));
-  return [
-    cand.reduce((b, x) => {
-      const d = out(x.n) - out(b.n) || Math.abs(meanFret(x.n) - mid) - Math.abs(meanFret(b.n) - mid);
-      return d < 0 ? x : b;
-    }),
-  ];
+  const parts = box ? box.parts || [box] : null,
+    fit = shapesOf(c, st).filter(x => !parts || parts.some(p => x.n.every(([s, f]) => inBoxAt(p, s, f))));
+  return fit.length ? fit : null;
+}
+const shapesOf = (c, st) => (st.pvoice === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0));
+// Why chord c shows its tones instead of the CAGED forms or triads asked for: '' (it shows them, or No shape is
+// chosen), 'none' (it has no shape of the kind), 'fit' (none fits whole in the box or boxes), or 'empty' (no shape
+// there, and no chord tone either).
+export function shapeGap(c, st, box) {
+  if ((st.pvoice || 'all') === 'all' || chordVoicings(c, st, box)) return '';
+  if (box && !tonesInBox(c, box).length) return 'empty';
+  return shapesOf(c, st).length ? 'fit' : 'none';
 }
 // How the guide tones move from one chord to the next: from each guide tone of c at a position of cur to the
 // guide tone of the next chord n, at a position of nxt, nearest in pitch (one or two semitones away, nearest on the
@@ -1268,9 +1268,9 @@ export function arpNotes(c, n) {
   return Array.from({ length: n }, (_, i) => cyc[i % cyc.length]);
 }
 // The boxes (from cagedWindows) that hold at least one whole voicing of chord c (st.pvoice caged or triad, st.pset):
-// with the box off, only these are outlined. Indexes in wins.
+// Show containing scale boxes outlines these for CAGED forms, with the box off. Indexes in wins.
 export function voicingBoxes(c, st, wins) {
-  const cand = st.pvoice === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0);
+  const cand = shapesOf(c, st);
   return wins.map((w, i) => i).filter(i => cand.some(x => x.n.every(([, f]) => f >= wins[i].lo && f <= wins[i].hi)));
 }
 // Progression playback starts on chip i (the selected one): the beat where it starts, 0 when there is no such chip.

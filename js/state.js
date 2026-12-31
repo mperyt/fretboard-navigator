@@ -38,6 +38,7 @@ export const DEF = {
   ptones: false, // Progression: only the chord's notes (true) or the scale with the chord tones ringed
   pvoice: 'all', // voicing of the chords: all (every chord tone), caged, triad
   pset: 0, // triad strings: 0 = strings 1-3, 1 = 2-4, 2 = 3-5, 3 = 4-6
+  pscbox: false, // Show containing scale boxes: with CAGED forms and the box off, outline the key's boxes that hold one
   pguide: false, // guide tones (3rd and 7th) and how they move to the next chord
   pnext: true, // the next chord's tones during the whole chord (false: on its last beat only)
   // Bend targets: off, cur (bends to the current chord), gold (Golden bend: the one bend into the next chord), both.
@@ -102,6 +103,7 @@ if (st.labn !== 'b') st.labn = 'd';
 if (st.bends === true) st.bends = 'cur';
 if (!['off', 'cur', 'gold', 'both'].includes(st.bends)) st.bends = 'off';
 if (!['cur', 'gold', 'both'].includes(st.bendm)) st.bendm = 'cur';
+if (st.pscbox !== true) st.pscbox = false;
 if (st.ref !== 'chord') st.ref = 'scale';
 if (st.b3dn !== null && st.b3dn !== 'root' && st.b3dn !== 'next') st.b3dn = null;
 // the box's extensions (December 2026) were replaced by a second box (Add box) on 19 Dec 2026: their settings go
@@ -143,6 +145,10 @@ export const rt = {
   // Bend targets as last drawn: {c: the chord, list: the cues, filter: Chord tones only hides them all, gold: null or
   // the Golden bend: {c, next: the two chords, same, list: candidates, box, key, due: its time has come, pick}}
   bends: null,
+  // Progression, as last drawn, for the legend and the line above it: {boxes: the scale boxes outlined with the box off,
+  // slots: the most box letters any chord of the chart needs, gap: why the chord shows its tones instead of a shape
+  // ('' or shapeGap), c: that chord, gaps: [gap, chord] of every chord of the chart with one}
+  shapes: null,
   gold: null, // the Golden bend's winner {key, k}: kept until the change of chord while it stays in view
   pairp: null, // a box's ear being dragged: the boxes shown {cg, cgd}, not saved yet
 };

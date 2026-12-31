@@ -7,7 +7,7 @@ import { $, esc, seg, picker, popover } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { soundChip, hushChip } from './prog-play.js';
 import { L, H, LANGS } from './i18n.js';
-import { labRef, legend, dotMark, dotCol } from './neck.js';
+import { labRef, dotMark, dotCol } from './neck.js';
 import { set, draw } from './app.js';
 import { icon } from './icons.js';
 
@@ -35,13 +35,19 @@ $('view').addEventListener('keydown', e => {
   const j = k === 'Home' ? 0 : k === 'End' ? T.length - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + T.length) % T.length;
   T[j].focus();
 });
-// Preferences: the gear opens a small panel with the language and the note names.
+// Preferences: the gear opens a small panel with the language, the note names and, in Progression, the scale boxes.
 // In Progression's short landscape column the header scrolls: the panel is placed over it.
 popover($('prefsbtn'), $('prefs'), $('prefwrap'), {
   focus: () => $('prefs').querySelector('[aria-pressed=true]'),
   anchor: () => document.documentElement.classList.contains('pside'),
 });
 
+// Show containing scale boxes (Progression only): redraws only, playback goes on.
+$('scbox').onchange = e => {
+  st.pscbox = e.target.checked;
+  save();
+  draw();
+};
 // The note the two label menus show as an example: the current chord's third (else its second tone), with no chord
 // the scale's third. name: as drawn on the neck.
 function sample(m, ch) {
@@ -61,6 +67,8 @@ const optHtml = (dot, t, d) =>
 const keyName = m => pretty(m.names[0]) + ' ' + L('scl_' + st.sc);
 
 export function headerUi(m) {
+  $('scboxrow').hidden = st.view !== 'prog';
+  $('scbox').checked = st.pscbox;
   $('view').setAttribute('aria-label', L('view'));
   $('view').innerHTML = VIEWS.map(
     v =>
@@ -238,7 +246,6 @@ function relabel(p) {
   save();
   const m = model(st);
   labUi(m);
-  legend(m, m.s.idx.length === 7);
   draw();
 }
 // D: from Notes to the last numeric mode (Intervals or Both) and back.
@@ -275,12 +282,11 @@ export function labUi(m) {
   refUi(m);
   fitHeader();
 }
-let shownRef = null;
 // Measure intervals from: hidden with note names only (the choice is kept). Its value is the reference in use: the
 // scale tonic, or the root of the chord whose rings are drawn (never the dashed next chord); with no chord, Chord
 // root is shown but cannot be chosen, and a choice of it made before is kept until a chord comes back.
 // Called on every draw, so it follows the chord while a progression plays; the field keeps room for its longest
-// value, so its width does not change between beats; the legend is redrawn only when the reference changes.
+// value, so its width does not change between beats.
 export function refUi(m = model(st)) {
   const host = $('refsel'),
     R = labRef(st, m),
@@ -338,19 +344,13 @@ export function refUi(m = model(st)) {
       if (v !== st.ref) relabel({ ref: v });
     },
   });
-  const k = R.num + '|' + value + '|' + !!R.ref + '|' + R.fb;
-  if (shownRef !== null && k !== shownRef && $('legref')) {
-    shownRef = k;
-    legend(m, m.s.idx.length === 7);
-    return;
-  }
-  shownRef = k;
 }
 // The (i) buttons of Preferences and the strip: their tooltips.
 export function headerTips(m) {
   const TT = {
     nn: L('t_nn'),
     chart: L('t_chart'),
+    scbox: L('t_scbox'),
   };
   Object.entries(TT).forEach(([k, t]) => {
     const el = $('tip-' + k);

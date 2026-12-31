@@ -114,7 +114,9 @@ function sndMsg(on) {
 }
 setOnBlocked(sndMsg);
 export function draw() {
-  drawNeck(rt.pairp ? { ...st, ...rt.pairp } : st); // while an ear is dragged: the boxes it would give
+  const S = rt.pairp ? { ...st, ...rt.pairp } : st; // while an ear is dragged: the boxes it would give
+  drawNeck(S);
+  legend(S); // from the same state, so it never names what is no longer drawn
   earsUi();
   refUi(); // the reference of the intervals follows the current chord
   bendInfo(); // so does the explanation of the bends
@@ -134,7 +136,6 @@ export function ui() {
   if (!rt.P) $('pstat').textContent = idleText();
   syncPlay();
   headerTips(m);
-  legend(m, seven);
   scaleInfo(m, seven);
   bendUi();
   draw();

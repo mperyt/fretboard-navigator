@@ -5,7 +5,7 @@ import { model, pretty } from './music.js';
 import { $, esc, menu } from './ui-kit.js';
 import { st, save, rt } from './state.js';
 import { L, strLab } from './i18n.js';
-import { legend, bendMark, goldMark } from './neck.js';
+import { bendMark, goldMark } from './neck.js';
 import { draw } from './app.js';
 // What shows in the state's view: off, cur, gold or both. Neck map has no next chord: on (any mode) is cur.
 export const bendMode = S => (S.view === 'prog' ? S.bends : S.view === 'map' && S.bends !== 'off' ? 'cur' : 'off');
@@ -50,9 +50,7 @@ function setMode(v) {
   if (v !== 'off') st.bendm = v;
   save();
   sel = null;
-  const m = model(st);
   bendUi();
-  legend(m, m.s.idx.length === 7);
   draw();
 }
 // One cue in words: "G → G♯ · ½ step up · major third of E7 (same pitch as fret 9)", each bend after its badge.
