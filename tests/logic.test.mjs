@@ -1604,7 +1604,7 @@ test('smooth transitions: the route starts on the chosen grip and keeps near it 
 test('smooth transitions: the least total effort, the way back to the first chord counted with loop only', () => {
   const ev = F.parseChart('Dm7 | G7 | Cmaj7', 4).events,
     total = (G, loop) =>
-      G.reduce((a, g, i) => a + (i ? F.gripMove(G[i - 1], g) + F.gripHard(g) : 0), 0) +
+      G.reduce((a, g, i) => a + (i ? F.gripMove(G[i - 1], g) + F.gripHard(g) + F.gripAway(g, G[0]) : 0), 0) +
       (loop ? F.gripMove(G[2], G[0]) : 0);
   for (const ploop of [true, false])
     for (const pstart of ['xx0211', 'x5756x', 'xx(12)(14)(13)(13)']) {
@@ -1617,6 +1617,52 @@ test('smooth transitions: the least total effort, the way back to the first chor
     }
 });
 
+// The changes of a looped route: the largest jump of register (average pitch, semitones), the largest move across the
+// strings (their average), and how far the hand goes from its first place.
+const feel = (G, from = 0) => {
+  const at = (g, v) => g.n.reduce((a, [s, f]) => a + v(s, f), 0) / g.n.length,
+    reg = g => at(g, (s, f) => OPEN[s] + f),
+    mid = g => at(g, s => s),
+    most = v => Math.max(...G.map((g, i) => (i < from ? 0 : Math.abs(v(g) - v(G[(i + 1) % G.length])))));
+  return { jump: most(reg), across: most(mid), drift: Math.max(...G.map(g => Math.abs(g.pos - G[0].pos))) };
+};
+test('smooth transitions: no avoidable jump of register or strings, the turn included, in two keys', () => {
+  const up = F.chipEvents(F.chartChips(ACCEPT_CHART, 4, 9, 'min'), 0, 'min', 4).events;
+  for (const [ev, pstart] of [
+    [NIGHT, ''],
+    [NIGHT, 'xx7767'],
+    [NIGHT, '7x776x'],
+    [up, ''],
+    [up, 'xx(10)(10)9(10)'],
+  ])
+    for (const ploop of [true, false]) {
+      const r = flow(ev, { pstart, ploop }),
+        m = feel(r.grips);
+      if (pstart) assert.equal(r.grips[0].tab, pstart);
+      if (ploop) assert.ok(m.jump <= 3.5 && m.across < 1, pstart + ' ' + JSON.stringify(m));
+      if (pstart) assert.ok(m.drift <= 3, pstart + ' stays near its first grip: ' + m.drift);
+    }
+  // open position stays available, and the first change keeps B and D
+  const [a, b] = flow(NIGHT).grips;
+  assert.equal(a.pos <= 2 && b.pos <= 2, true);
+  assert.equal(a.n.filter(([s, f]) => b.n.some(x => x[0] === s && x[1] === f)).length, 2);
+});
+test('smooth transitions: the last chord leads back to the chosen first grip, in the box too', () => {
+  const grip = (c, tab) => F.smoothGrips(chord(c)).find(g => g.tab === tab),
+    am = grip('Am7', 'xx5555'),
+    home = grip('Bm7b5', 'xx7767'),
+    way = g => F.gripMove(am, g) + F.gripHard(g) + F.gripMove(g, home);
+  assert.ok(way(grip('Bbdim7', 'xx5656')) < way(grip('Bbdim7', '6756xx')));
+  const st = { t: 9, sc: 'min' },
+    box = F.boxSel(st, F.model(st), F.cagedWindows(9, 'min')[2]);
+  for (const pstart of ['xx7767', '7877xx']) {
+    const G = flow(NIGHT, { pstart }, box).grips,
+      // (it was 10.3 on the way back: Esus4 has one grip in this box, on the low strings)
+      m = feel(G, 12);
+    assert.equal(G[0].tab, pstart, 'the chosen grip is never replaced');
+    assert.ok(m.jump < 5 && m.across <= 1, pstart + ' ' + JSON.stringify(m));
+  }
+});
 test('smooth transitions: a repeated chord keeps its grip, a chord with none is skipped, a box is respected', () => {
   const held = flow(F.parseChart('Am7 | Am7 | D7 | D7 | Am7', 4).events).grips;
   assert.equal(held[0], held[1]);

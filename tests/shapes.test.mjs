@@ -83,7 +83,12 @@ const LOOK = () => {
     dashed: q('#neck > circle[stroke-dasharray="4 3"]')
       .map(c => Math.round((c.getAttribute('cy') - sy) / sp) + '-' + fx(+c.getAttribute('cx')))
       .sort(),
-    line: q('#shapetext').map(x => x.textContent)[0] || '',
+    line:
+      q('#shapetext').map(x => {
+        const c = x.cloneNode(true);
+        c.querySelectorAll('.gh').forEach(g => g.remove());
+        return c.textContent.replace(/\s+/g, ' ').trim();
+      })[0] || '',
     legend: document.getElementById('legend').textContent,
   };
 };
@@ -304,6 +309,8 @@ test('phone and small windows: the line does not move the neck', async () => {
 // ---------- Smooth transitions ----------
 const FLOW = { pvoice: 'flow' },
   ROUTE = (s = {}) => M.smoothRoute(EV, { pvoice: 'flow', ploop: true, ...s }, null).grips;
+// the line under the neck: the grip of chord i, then chord j's (-1: none)
+const grips = (R, i, j) => `Now ${EV[i].c.sym} ${R[i].tab}` + (j < 0 ? '' : ` → Next ${EV[j].c.sym} ${R[j].tab}`);
 const muted = page => page.$$eval('#mutes .mute', q => q.map(g => +g.dataset.s));
 const stays = page =>
   page.$$eval('#neck .stay', q => q.map(c => c.parentNode.dataset.s + '-' + c.parentNode.dataset.f).sort());
@@ -318,7 +325,7 @@ test('smooth transitions: one grip, the next one dashed, the notes that stay mar
     assert.deepEqual(l.ringed, a, 'chord ' + i);
     assert.deepEqual(l.dashed, b.filter(k => !a.includes(k)), 'next of ' + i); // prettier-ignore
     assert.deepEqual(await stays(page), b.filter(k => a.includes(k)), 'stay ' + i); // prettier-ignore
-    assert.ok(l.line.startsWith(EV[i].c.sym + ' · ' + R[i].tab), l.line);
+    assert.equal(l.line, grips(R, i, (i + 1) % 16));
     assert.deepEqual(await muted(page), [0, 1, 2, 3, 4, 5].filter(s => !R[i].n.some(n => n[0] === s)), 'not played ' + i); // prettier-ignore
     assert.deepEqual([l.outlines, l.swatches], [0, []]);
   };
@@ -344,6 +351,23 @@ test('smooth transitions: one grip, the next one dashed, the notes that stay mar
   // without loop nothing follows the last chord
   await page.click('#loop');
   assert.deepEqual([(await look(page)).dashed, await stays(page)], [[], []]);
+  assert.equal((await look(page)).line, grips(ROUTE({ ploop: false }), 15, -1));
+  // the first grip is the first chord's, wherever playback starts: bar 3 stays selected, both grips follow
+  await page.click('#loop');
+  await pick(page, 2);
+  assert.ok(await page.isHidden('#griphint span:not(.gh)'));
+  const name = () => page.getAttribute('#pstart button', 'aria-label');
+  assert.equal(await name(), 'First grip · Bm7♭5 · x2323x (Automatic)');
+  await page.click('#pstart button');
+  assert.match(await page.innerText('#pstart .mk-help'), /Playback can start at any chord/);
+  assert.equal(await page.getAttribute('#pstart [role=option][data-v=""]', 'aria-selected'), 'true');
+  await page.click('#pstart [role=option][data-v="x(14)(15)(14)(15)x"]');
+  assert.equal(await name(), 'First grip · Bm7♭5 · x(14)(15)(14)(15)x');
+  await check(ROUTE({ pstart: 'x(14)(15)(14)(15)x' }), 2);
+  assert.equal((await look(page)).idx, 2);
+  // without Next chord only the grip to play now
+  await page.click('#pnext');
+  assert.equal((await look(page)).line, grips(ROUTE({ pstart: 'x(14)(15)(14)(15)x' }), 2, -1));
   // the other modes have no start menu
   await choose(page, 'caged');
   assert.ok(await page.isHidden('#pstart'));
@@ -363,6 +387,7 @@ test('smooth transitions: played from the middle over the turn, each preview bec
   assert.deepEqual(uniq(rec.map(r => r.idx)), [12, 13, 14, 15, 0, 1, 2]);
   rec.forEach((r, n) => {
     assert.deepEqual(r.ringed, keys(R[r.idx].n), EV[r.idx].c.sym);
+    assert.equal(r.line, grips(R, r.idx, (r.idx + 1) % 16));
     const p = rec[n - 1];
     if (p && p.idx !== r.idx) assert.deepEqual(r.ringed.filter(k => !p.ringed.includes(k)), p.dashed); // prettier-ignore
   });
@@ -420,6 +445,21 @@ test('smooth transitions on phones, in both languages: the start is in view and 
       marks.every(([a, b]) => a >= wl && b <= width),
       at + ' ' + marks,
     );
+    // the strings, both grips and Play on the screen together once it plays; two rows, each grip whole
+    const row = await page.$$eval('#shapetext .grow', q => q.map(x => [x.getBoundingClientRect().top, x.scrollWidth - x.clientWidth])); // prettier-ignore
+    assert.equal(row.length, 2, at);
+    assert.ok(width < 700 ? row[1][0] > row[0][0] + 15 : Math.abs(row[1][0] - row[0][0]) < 6, at + ' ' + row);
+    await page.tap('#play');
+    await page.waitForFunction(() => window.__fn.rt.P && window.__fn.rt.P.idx >= 0);
+    await page.waitForTimeout(500);
+    const seen = await page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect(),
+        dock = innerWidth < 600 ? r('#tbdock').top : innerHeight;
+      return [r('#neck').top >= -1, r('#shapetext').bottom <= dock + 1, r('#play').bottom <= innerHeight];
+    });
+    assert.deepEqual(seen, [true, true, true], at);
+    await page.tap('#play');
+    await page.tap('#pprow .pc[data-k="0"]');
     const y = await where();
     await page.tap('#pprow .pc[data-k="1"]');
     assert.deepEqual(await where(), y, at);
