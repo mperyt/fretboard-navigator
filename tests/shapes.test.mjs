@@ -471,3 +471,68 @@ test('smooth transitions on phones, in both languages: the start is in view and 
     await done();
   }
 });
+// The grip to play now: how many of its notes are out of the neck's window; and where both lines of grips end, from
+// the bar with Play (px under its top edge: 0 or less is clear of it).
+const PLACE = () => {
+  const r = s => document.querySelector(s).getBoundingClientRect(),
+    w = r('.neckwrap');
+  return {
+    cut: [...document.querySelectorAll('#neck g[data-s]')]
+      .filter(g => [...g.querySelectorAll('circle[r="17.5"]')].some(c => !c.getAttribute('stroke-dasharray')))
+      .map(g => g.querySelector('circle').getBoundingClientRect())
+      .filter(q => q.left < w.left || q.right > w.right).length,
+    under: Math.max(...[...document.querySelectorAll('#shapetext .grow')].map(x => x.getBoundingClientRect().bottom)) - r('#tbdock').top, // prettier-ignore
+    chords: r('#pprow').top >= 0,
+    y: scrollY,
+  };
+};
+test('smooth transitions on low phones: both grips clear of the playback bar when stopped, the player can scroll', async () => {
+  for (const [width, height, lang] of [
+    [343, 550, 'en'],
+    [343, 550, 'fr'],
+    [375, 598, 'fr'],
+  ]) {
+    const at = `${width}×${height} ${lang}`;
+    const { page, done } = await open(
+      { ...FLOW, lang, pstart: 'xx7767' },
+      { viewport: { width, height }, hasTouch: true, isMobile: true },
+    );
+    await page.waitForTimeout(500);
+    for (const k of [0, 2, 11]) {
+      await page.tap(`#pprow .pc[data-k="${k}"]`);
+      const p = await page.evaluate(PLACE);
+      assert.ok(p.under <= 1 && p.chords && p.cut === 0, `${at} chord ${k} ${JSON.stringify(p)}`);
+    }
+    // the player's own scroll stays
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(400);
+    await page.evaluate(() => scrollTo(0, 5));
+    await page.waitForTimeout(100);
+    await page.tap('#pprow .pc[data-k="1"]');
+    await page.waitForTimeout(100);
+    assert.equal((await page.evaluate(PLACE)).y, 5, at);
+    await done();
+  }
+});
+test('smooth transitions: from a desktop back to a phone the neck shows the grip chosen meanwhile, and Play finds it', async () => {
+  const phone = { width: 390, height: 650 },
+    { page, done } = await open({ ...FLOW, pstart: 'xx7767' }, { viewport: phone });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(500);
+  await page.click('#pstart button');
+  await page.click('#pstart [role=option][data-v="x(14)(15)(14)(15)x"]');
+  await page.setViewportSize(phone);
+  await page.waitForTimeout(600);
+  assert.equal((await page.evaluate(PLACE)).cut, 0);
+  // panned away: a tap on a chord leaves the neck there, Play brings the grip back
+  await page.hover('#neck', { position: { x: 700, y: 100 } });
+  await page.mouse.wheel(-900, 0);
+  await page.waitForTimeout(300);
+  assert.equal((await page.evaluate(PLACE)).cut, 4);
+  await pick(page, 1);
+  assert.equal((await page.evaluate(PLACE)).cut, 4);
+  await page.click('#play');
+  await page.waitForFunction(() => window.__fn.rt.P && window.__fn.rt.P.idx >= 0);
+  assert.equal((await page.evaluate(PLACE)).cut, 0);
+  await done();
+});

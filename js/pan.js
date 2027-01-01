@@ -195,10 +195,7 @@ function plan(m) {
   // Smooth transitions, box off: the grip the route starts on is brought into view when it changes
   const R = B ? null : flowRoute(st);
   if (R && R.first >= 0) {
-    const g = R.grips[R.first];
-    // (the grip shown: the first chord's, or the one of the chord selected or playing)
-    const at = rt.shapes && rt.shapes.flow ? rt.shapes.flow.i : R.first;
-    return { key: 'flow' + g.tab, go: () => reveal(...span((R.grips[at] || g).n)) };
+    return { key: 'flow' + R.grips[R.first].tab, go: showGrip };
   }
   if (v === 'map' || v === 'prog') return { key: bk, go: B ? () => showBoxes(B) : null };
   if (v === 'run') {
@@ -211,6 +208,26 @@ function plan(m) {
     };
   }
   return { key: '', go: null };
+}
+// Smooth transitions: the grip to play now (the chord selected or playing), or the first one.
+function gripNow() {
+  const F = rt.shapes && rt.shapes.flow;
+  return F && F.route.first >= 0 ? F.route.grips[F.i] || F.route.grips[F.route.first] : null;
+}
+// Brings it into view, with the whole route when that fits, so that no later grip is cut off.
+function showGrip() {
+  const g = gripNow();
+  if (!g) return;
+  const all = span(rt.shapes.flow.route.grips.flatMap(x => (x ? x.n : [])));
+  reveal(...(fits(...all) ? all : span(g.n)));
+}
+// The same, only when one of its notes is out of view: after a new window size and on Play.
+function findGrip() {
+  const n = gripNow(),
+    g = G();
+  if (!n || !g.over) return;
+  const [a, b] = span(n.n).map(x => g.off + x * g.k - g.w.scrollLeft);
+  if (a < 0 || b > g.cw) showGrip();
 }
 function showBoxes(B) {
   if (fits(...B.all)) frame(...B.all);
@@ -302,8 +319,22 @@ if (typeof ResizeObserver === 'function')
   new ResizeObserver(() => {
     html.style.setProperty('--dockh', $('tbdock').offsetHeight + 'px');
     reaim();
+    restGrips();
   }).observe($('tbdock'));
 if (document.fonts) document.fonts.addEventListener('loadingdone', () => requestAnimationFrame(reaim));
+// Portrait, Practice with Smooth transitions, stopped: when the bar at the bottom would cover the grips to play now
+// and next (a low window), the page moves up just enough, the chords still in view. Not once the player has scrolled
+// it, nor over an open list. Looked at again after every ui() and tap, and when a height or the window changes.
+let resting = false;
+function restGrips() {
+  const on = LAY === 'p' && html.classList.contains('pprac') && gripRow() > 0;
+  if (on && !resting) paged = false; // just turned on
+  resting = on;
+  if (!on || rt.P || paged || busy() || document.querySelector('.sums [aria-expanded=true]')) return;
+  const low = $('shapeinfo').getBoundingClientRect().bottom - dockTop();
+  if (low > 0) scrollPage(Math.min(low, Math.max(0, $('stripwrap').getBoundingClientRect().top)));
+}
+addEventListener('click', () => LAY === 'p' && requestAnimationFrame(restGrips));
 
 // After every ui(): the neck's size, then where it is (see plan), then the buttons that depend on it.
 export function anchor() {
@@ -322,7 +353,8 @@ export function anchor() {
     if (changed && p.go) p.go();
     else if (first) pan[v] != null ? centreOn(pan[v], true) : scrollToPx(0);
     else if (subChanged && p.subgo) p.subgo();
-  }
+  } else if (changed && p.go) delete pan[v]; // the whole neck shows: a narrower window then starts from the new place
+  requestAnimationFrame(restGrips);
   wideUi(m);
 }
 // Rotation or a new window size: the layout, the neck's width, and each view's region kept. A new width is a new
@@ -348,6 +380,7 @@ function resized() {
   }
   keepPan();
   if (wNew) reaim();
+  restGrips();
 }
 function settle() {
   if (sizeNeck(true)) keepPan();
@@ -356,6 +389,7 @@ function settle() {
 }
 // The chords above the neck changed height (the fonts, the layout of Practice): in short landscape the neck fits again.
 export function refit() {
+  restGrips();
   if (view !== null && side() && sizeNeck(true)) keepPan();
 }
 function keepPan() {
@@ -368,6 +402,7 @@ function keepPan() {
       const p = plan(model(st));
       if (p.go) p.go();
     }
+    findGrip();
   }
   wideUi(model(st));
 }
@@ -447,6 +482,7 @@ const showProg = () => {
   else if (top < 0) scrollPage(top);
 };
 export function progStart() {
+  findGrip();
   if (compact() && html.classList.contains('pprac')) aim(showProg);
 }
 
