@@ -56,7 +56,10 @@ export function arrange() {
   if (!pr && chart.open) openChart(false, false);
   if (!ph) for (const s of Object.values(sheets)) s.close(false);
   // portrait: the tools under the neck, near the thumb; the preset notice under them, so it never moves the neck
-  parkAfter('tbar', ph && !land ? document.querySelector('.neckwrap') : null);
+  // (with Smooth transitions the grips to play now and next stay between the neck and the tools)
+  const grips = ph && !land && st.pvoice === 'flow';
+  parkAfter('shapeinfo', grips ? document.querySelector('.neckwrap') : null);
+  parkAfter('tbar', ph && !land ? (grips ? $('shapeinfo') : document.querySelector('.neckwrap')) : null);
   parkAfter('pnote', pr ? (land ? document.querySelector('.neckwrap') : $('tbar')) : null);
   // the name row, in both modes: the name, then the switch; the position and Follow go beside the number of bars
   park($('pppick'), el => el.nextElementSibling === $('pmsw'), ph && (el => $('pmsw').before(el)));
@@ -78,7 +81,7 @@ if (typeof ResizeObserver === 'function') {
     html.style.setProperty('--hdh', $('hd').offsetHeight + 'px');
     refit();
   });
-  for (const id of ['stripwrap', 'tbar', 'hd']) ro.observe($(id), { box: 'border-box' });
+  for (const id of ['stripwrap', 'tbar', 'hd', 'shapeinfo']) ro.observe($(id), { box: 'border-box' });
 }
 
 // ---------- The Fretboard and Sound popups ----------

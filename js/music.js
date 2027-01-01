@@ -1208,19 +1208,22 @@ export function tonesIn(c, lo, hi) {
 export const tonesInBox = (c, b, pad = 0) =>
   tonesIn(c, b.lo - pad, b.hi + pad).filter(([s, f]) => inBoxAt(b, s, f, pad));
 // The voicing of every chord of a progression, in order: [[string, fret], ...] each, or null for "all chord tones".
-// st.pvoice: all, caged, triad; st.pset: triad string set; box: the box window {lo, hi}, a box from boxSel, or null.
+// st.pvoice: all, caged, triad, flow (Smooth transitions: the one grip of smoothRoute); st.pset: triad string set; box:
+// the box window {lo, hi}, a box from boxSel, or null.
 // CAGED shapes and triads: every one, all along the neck; with the box on, every one that fits whole in the box (with
 // two boxes, in one of them). A chord with none (no voicing of that kind: CAGED aug, 7sus4, 6th, 9th chords...; triad:
 // power chords; or none that fits, see shapeGap) shows all its tones, inside the box when it is on.
 export function progVoicings(events, st, box) {
-  return events.map(({ c }) => {
+  const route = st.pvoice === 'flow' ? smoothRoute(events, st, box) : null;
+  return events.map(({ c }, i) => {
     if ((st.pvoice || 'all') === 'all') return null;
-    const g = chordVoicings(c, st, box);
+    const g = route ? route.grips[i] && [route.grips[i]] : chordVoicings(c, st, box);
     return g ? g.flatMap(x => x.n) : box ? tonesInBox(c, box) : tonesIn(c, 0, FMAX);
   });
 }
 // The voicings of chord c that progVoicings shows, each whole ({shape, n} for CAGED forms, {n} for triads), or null
-// when it shows no voicing (All chord tones, a chord with no voicing of the kind, or none that fits the box).
+// when it shows no voicing (All chord tones, a chord with no voicing of the kind, or none that fits the box). Smooth
+// transitions: every grip the route can choose from.
 export function chordVoicings(c, st, box) {
   const v = st.pvoice || 'all';
   if (v === 'all') return null;
@@ -1228,7 +1231,8 @@ export function chordVoicings(c, st, box) {
     fit = shapesOf(c, st).filter(x => !parts || parts.some(p => x.n.every(([s, f]) => inBoxAt(p, s, f))));
   return fit.length ? fit : null;
 }
-const shapesOf = (c, st) => (st.pvoice === 'caged' ? cagedVoicings(c) : triadVoicings(c, st.pset | 0));
+const shapesOf = (c, st) =>
+  st.pvoice === 'caged' ? cagedVoicings(c) : st.pvoice === 'flow' ? smoothGrips(c) : triadVoicings(c, st.pset | 0);
 // Why chord c shows its tones instead of the CAGED forms or triads asked for: '' (it shows them, or No shape is
 // chosen), 'none' (it has no shape of the kind), 'fit' (none fits whole in the box or boxes), or 'empty' (no shape
 // there, and no chord tone either).
@@ -1440,4 +1444,171 @@ export function shareRead(code) {
       sc,
     },
   };
+}
+// ---------- Smooth transitions (Progression, st.pvoice 'flow') ----------
+// One playable grip per chord, chosen over the whole chart so that the hand moves little from chord to chord.
+// A grip: {n: [[string, fret], ...], tab: '', pos, span, fingers, caged, rooted}: tab as guitarists write it, string 6 to
+// string 1 ('x2323x', a fret from 10 in parentheses), pos the lowest fretted fret (where the hand is: open strings do not
+// count), reg its register (the average of its pitches, MIDI), mid the middle of its strings (their average).
+export function gripTab(n) {
+  const at = [];
+  n.forEach(([s, f]) => (at[5 - s] = f > 9 ? `(${f})` : String(f)));
+  return Array.from({ length: 6 }, (_, i) => at[i] ?? 'x').join('');
+}
+function gripOf(n, c, caged) {
+  const fr = n.map(x => x[1]).filter(f => f > 0),
+    pos = fr.length ? Math.min(...fr) : 1,
+    low = n.reduce((a, b) => (a[0] > b[0] ? a : b)),
+    atPos = fr.filter(f => f === pos).length,
+    // the first finger can lie across the strings at the lowest fret, unless an open string sounds among them
+    under = n.filter(x => x[1] === pos).map(x => x[0]),
+    barre = !n.some(([s, f]) => f === 0 && s > Math.min(...under) && s < Math.max(...under));
+  return {
+    n,
+    tab: gripTab(n),
+    pos,
+    reg: n.reduce((a, [s, f]) => a + OPEN[s] + f, 0) / n.length,
+    mid: n.reduce((a, x) => a + x[0], 0) / n.length,
+    span: fr.length ? Math.max(...fr) - pos : 0,
+    fingers: fr.length - (barre && atPos > 1 ? atPos - 1 : 0),
+    caged,
+    rooted: (OPEN[low[0]] + low[1]) % 12 === c.root,
+  };
+}
+// Every grip of chord c the route can use, lowest first: its CAGED forms, and compact ones on neighbouring strings, all
+// their inversions: for a chord of four tones the "drop 2" voicings (the close chord with its second highest note an
+// octave lower) on strings 1-4, 2-5 and 3-6, also with the open string beside them when that is the root (x05555); for
+// one of three tones the close triads. Each tone of the chord is in every grip. None for chords of two or five tones.
+const gripsOf = new Map(); // by root and tones: the same few chords come back at every drawing
+export function smoothGrips(c) {
+  const t = [...new Set(ownPcs(c))],
+    id = [c.root, ...t].join();
+  if (gripsOf.has(id)) return gripsOf.get(id);
+  const seen = new Map(),
+    add = (n, caged) => {
+      const g = gripOf(n, c, caged);
+      if (g.span <= REACH && g.fingers <= 4 && !seen.has(g.tab)) seen.set(g.tab, g);
+    };
+  // (the A form of a diminished seventh has no seventh: left out here)
+  const whole = n => new Set(n.map(([s, f]) => (OPEN[s] + f) % 12)).size === t.length;
+  cagedVoicings(c).forEach(x => whole(x.n) && add(x.n, true));
+  if (t.length === 3) for (let set = 0; set < 4; set++) triadVoicings(c, set).forEach(x => add(x.n, false));
+  if (t.length === 4) {
+    const up = t.map(pc => (pc - c.root + 12) % 12).sort((a, b) => a - b);
+    for (let set = 0; set < 3; set++)
+      for (let i = 0; i < 4; i++) {
+        // the close chord from its tone i up, then its second highest note down an octave: low to high
+        const close = [0, 1, 2, 3].map(k => up[(i + k) % 4] + (i + k > 3 ? 12 : 0)),
+          v = [close[2] - 12, close[0], close[1], close[3]];
+        for (let o = 24; o <= 96; o += 12) {
+          const n = v.map((p, k) => [set + 3 - k, c.root + o + p - OPEN[set + 3 - k]]),
+            fr = n.map(x => x[1]);
+          if (Math.min(...fr) < 0 || Math.max(...fr) > FMAX) continue;
+          // an open string goes with frets near the nut only
+          if (Math.min(...fr) === 0 && Math.max(...fr) > REACH + 1) continue;
+          add(n, false);
+          if (set < 2 && OPEN[set + 4] % 12 === c.root && n[0][1] > 0) add([...n, [set + 4, 0]], false);
+        }
+      }
+  }
+  const all = [...seen.values()].sort((a, b) => a.pos - b.pos || a.span - b.span || (a.tab < b.tab ? -1 : 1));
+  gripsOf.set(id, all);
+  return all;
+}
+// How hard it is to go from grip a to grip b: nothing for a note that stays on its string and fret, more for one that
+// moves, for a string that starts or stops sounding, for a shift of the hand (large ones most), for the whole chord
+// sounding higher or lower (beyond two semitones) and for a move across the neck to other strings.
+const W = { reg: 0.5, mid: 3, pos: 1, far: 0.5 };
+export function gripMove(a, b) {
+  const A = new Map(a.n),
+    B = new Map(b.n);
+  let k = 0;
+  for (let s = 0; s < 6; s++) {
+    const x = A.get(s),
+      y = B.get(s);
+    if (x === y) continue;
+    if (x == null || y == null) k += 1.5;
+    else k += 1 + 0.5 * (x && y ? Math.abs(x - y) : 1);
+  }
+  const d = Math.abs(a.pos - b.pos);
+  return (
+    k +
+    d +
+    2 * Math.max(0, d - 2) +
+    W.reg * Math.max(0, Math.abs(a.reg - b.reg) - 2) ** 2 +
+    W.mid * (a.mid - b.mid) ** 2
+  );
+}
+// How far grip g is from the grip chosen to start on, home: a soft pull towards its place on the neck and its register,
+// free within three frets and five semitones.
+export const gripAway = (g, home) =>
+  W.pos * Math.max(0, Math.abs(g.pos - home.pos) - 3) + W.far * Math.max(0, Math.abs(g.reg - home.reg) - 5);
+// How hard a grip is by itself: a stretch, four fingers; the root elsewhere than in the bass counts a little too.
+export const gripHard = g => 0.5 * Math.max(0, g.span - 1) + (g.fingers > 3 ? 0.5 : 0) + (g.rooted ? 0 : 0.5);
+const inBox = (g, box) => !box || (box.parts || [box]).some(p => g.n.every(([s, f]) => inBoxAt(p, s, f)));
+// The route through events: {grips: one grip per event (null: the chord has none, or none whole in the box), first: the
+// first event with a grip (-1: none), starts: the grips it can start on}. st.pstart: the tab of the starting grip; when the
+// first chord has no such grip (another chart, key or box), the lowest CAGED form, else the lowest grip. st.ploop: the
+// change from the last chord back to the first counts too. A chord repeated keeps its grip, and a chord without
+// one is skipped. The least total effort wins; the lowest grip when two routes are equal.
+let routed = { key: '' };
+export function smoothRoute(events, st, box) {
+  const key = JSON.stringify([
+    events.map(e => [e.c.root, ownPcs(e.c)]),
+    st.pstart || '',
+    !!st.ploop,
+    box && (box.parts || [box]).map(p => p.phys || [p.lo, p.hi]),
+  ]);
+  if (routed.key === key) return routed.route;
+  const grips = events.map(() => null),
+    // the changes of chord: {c, G: its grips, at: the events that hold it}
+    runs = [];
+  events.forEach((e, i) => {
+    const G = smoothGrips(e.c).filter(g => inBox(g, box)),
+      was = runs[runs.length - 1];
+    if (!G.length) return;
+    if (was && sameHarmony(was.c, e.c)) was.at.push(i);
+    else runs.push({ c: e.c, G, at: [i] });
+  });
+  const route = { grips, first: runs.length ? runs[0].at[0] : -1, starts: runs.length ? runs[0].G : [] };
+  if (runs.length) {
+    const S = route.starts,
+      mine = S.find(g => g.tab === st.pstart),
+      start = mine || S.find(g => g.caged) || S[0],
+      last = runs.length - 1;
+    runs[0].G = [start];
+    // looped, a last chord that is the first one again is held over the turn
+    if (st.ploop && last > 0 && sameHarmony(runs[last].c, runs[0].c)) runs[last].G = [start];
+    let cost = [0];
+    for (let r = 1; r <= last; r++) {
+      const from = [],
+        now = runs[r].G.map((g, j) => {
+          let best = Infinity;
+          runs[r - 1].G.forEach((p, i) => {
+            const x = cost[i] + gripMove(p, g);
+            if (x < best - 1e-9) [best, from[j]] = [x, i];
+          });
+          return (
+            best + gripHard(g) + (mine ? gripAway(g, mine) : 0) + (r === last && st.ploop ? gripMove(g, start) : 0)
+          );
+        });
+      runs[r].from = from;
+      cost = now;
+    }
+    let j = cost.reduce((b, x, i) => (x < cost[b] - 1e-9 ? i : b), 0);
+    for (let r = last; r >= 0; r--) {
+      runs[r].at.forEach(i => (grips[i] = runs[r].G[j]));
+      if (r) j = runs[r].from[j];
+    }
+  }
+  routed = { key, route };
+  return route;
+}
+// The starting grip a tap on string s, fret f chooses among starts: one that has this note as its lowest, else one that
+// has it at all; the easiest of them. null: none has it.
+export function startAt(starts, s, f) {
+  const rank = g => (g.n.some(x => x[0] > s) ? 10 : 0) + gripHard(g);
+  return starts
+    .filter(g => g.n.some(x => x[0] === s && x[1] === f))
+    .reduce((a, b) => (a && rank(a) <= rank(b) ? a : b), null);
 }

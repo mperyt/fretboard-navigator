@@ -280,7 +280,7 @@ export function progUi() {
   practiceUi();
   // Progression: how the chords show on the neck. These change the drawing only, so playback goes on (look()).
   menu($('pvoice'), {
-    items: ['all', 'caged', 'triad'].map(v => [v, L('pv_' + v)]),
+    items: ['all', 'caged', 'triad', 'flow'].map(v => [v, L('pv_' + v)]),
     value: st.pvoice,
     label: L('pvoice'),
     tip: L('t_pvoice'),
@@ -331,7 +331,7 @@ $('pbpm').oninput = e => {
   filesUi();
 };
 // Settings of the Progression drawing: saved and drawn again without stopping what plays.
-function look(p) {
+export function look(p) {
   Object.assign(st, p);
   save();
   ui();

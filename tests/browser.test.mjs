@@ -1539,7 +1539,8 @@ test('a tap on a chord chip selects it; editing is a separate step', async () =>
   assert.notEqual(await neck(), before, 'the neck shows the selected chord');
   assert.equal(await pressed(), 'false false true false false false false false');
   assert.equal(await page.isVisible('#chipedit'), false);
-  assert.equal(await pencil(2), true);
+  // (the chips were drawn again under the mouse: the browser finds the hovered one at its next frame)
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#bars .ced[data-ci="2"]')).opacity === '1');
   assert.equal(await pencil(0), false);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.ci), '2', 'focus stays on the chip');
   // a second tap on the same chip leaves it selected and the editor closed
@@ -1858,7 +1859,7 @@ test('progression: chord tones only, voicings, guide tones, next chord and the b
   await page.click('#pvoice .mk-mbtn');
   assert.deepEqual(
     await page.$$eval('#pvoice [role=option]', o => o.map(x => x.dataset.v)),
-    ['all', 'caged', 'triad'],
+    ['all', 'caged', 'triad', 'flow'],
     'no Arpeggio voicing',
   );
   await page.click('#pvoice [role=option][data-v=caged]');

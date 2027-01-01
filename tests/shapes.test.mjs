@@ -83,7 +83,12 @@ const LOOK = () => {
     dashed: q('#neck > circle[stroke-dasharray="4 3"]')
       .map(c => Math.round((c.getAttribute('cy') - sy) / sp) + '-' + fx(+c.getAttribute('cx')))
       .sort(),
-    line: q('#shapetext').map(x => x.textContent)[0] || '',
+    line:
+      q('#shapetext').map(x => {
+        const c = x.cloneNode(true);
+        c.querySelectorAll('.gh').forEach(g => g.remove());
+        return c.textContent.replace(/\s+/g, ' ').trim();
+      })[0] || '',
     legend: document.getElementById('legend').textContent,
   };
 };
@@ -299,4 +304,235 @@ test('phone and small windows: the line does not move the neck', async () => {
       assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, at);
       await done();
     }
+});
+
+// ---------- Smooth transitions ----------
+const FLOW = { pvoice: 'flow' },
+  ROUTE = (s = {}) => M.smoothRoute(EV, { pvoice: 'flow', ploop: true, ...s }, null).grips;
+// the line under the neck: the grip of chord i, then chord j's (-1: none)
+const grips = (R, i, j) => `Now ${EV[i].c.sym} ${R[i].tab}` + (j < 0 ? '' : ` → Next ${EV[j].c.sym} ${R[j].tab}`);
+const muted = page => page.$$eval('#mutes .mute', q => q.map(g => +g.dataset.s));
+const stays = page =>
+  page.$$eval('#neck .stay', q => q.map(c => c.parentNode.dataset.s + '-' + c.parentNode.dataset.f).sort());
+
+test('smooth transitions: one grip, the next one dashed, the notes that stay marked; the start by menu and by tap', async () => {
+  const { page, done } = await open();
+  await choose(page, 'flow');
+  const check = async (R, i) => {
+    const l = await look(page),
+      a = keys(R[i].n),
+      b = keys(R[(i + 1) % 16].n);
+    assert.deepEqual(l.ringed, a, 'chord ' + i);
+    assert.deepEqual(l.dashed, b.filter(k => !a.includes(k)), 'next of ' + i); // prettier-ignore
+    assert.deepEqual(await stays(page), b.filter(k => a.includes(k)), 'stay ' + i); // prettier-ignore
+    assert.equal(l.line, grips(R, i, (i + 1) % 16));
+    assert.deepEqual(await muted(page), [0, 1, 2, 3, 4, 5].filter(s => !R[i].n.some(n => n[0] === s)), 'not played ' + i); // prettier-ignore
+    assert.deepEqual([l.outlines, l.swatches], [0, []]);
+  };
+  let R = ROUTE();
+  await check(R, 0);
+  // a tap on another note of the first chord
+  await page.click('#neck g[data-s="3"][data-f="7"]');
+  assert.equal((await saved(page)).pstart, 'xx7767');
+  R = ROUTE({ pstart: 'xx7767' });
+  for (const i of [0, 1, 2, 12, 15]) {
+    if (i) await pick(page, i);
+    await check(R, i);
+  }
+  // on another chord a tap only sounds the note
+  assert.equal(await page.locator('#neck [data-start]').count(), 0);
+  // the menu; Automatic goes back
+  await page.click('#pstart button');
+  await page.click('#pstart [role=option][data-v="7x776x"]');
+  await check(ROUTE({ pstart: '7x776x' }), 15);
+  await page.click('#pstart button');
+  await page.click('#pstart [role=option][data-v=""]');
+  await check(ROUTE(), 15);
+  // without loop nothing follows the last chord
+  await page.click('#loop');
+  assert.deepEqual([(await look(page)).dashed, await stays(page)], [[], []]);
+  assert.equal((await look(page)).line, grips(ROUTE({ ploop: false }), 15, -1));
+  // the first grip is the first chord's, wherever playback starts: bar 3 stays selected, both grips follow
+  await page.click('#loop');
+  await pick(page, 2);
+  assert.ok(await page.isHidden('#griphint span:not(.gh)'));
+  const name = () => page.getAttribute('#pstart button', 'aria-label');
+  assert.equal(await name(), 'First grip · Bm7♭5 · x2323x (Automatic)');
+  await page.click('#pstart button');
+  assert.match(await page.innerText('#pstart .mk-help'), /Playback can start at any chord/);
+  assert.equal(await page.getAttribute('#pstart [role=option][data-v=""]', 'aria-selected'), 'true');
+  await page.click('#pstart [role=option][data-v="x(14)(15)(14)(15)x"]');
+  assert.equal(await name(), 'First grip · Bm7♭5 · x(14)(15)(14)(15)x');
+  await check(ROUTE({ pstart: 'x(14)(15)(14)(15)x' }), 2);
+  assert.equal((await look(page)).idx, 2);
+  // without Next chord only the grip to play now
+  await page.click('#pnext');
+  assert.equal((await look(page)).line, grips(ROUTE({ pstart: 'x(14)(15)(14)(15)x' }), 2, -1));
+  // the other modes have no start menu
+  await choose(page, 'caged');
+  assert.ok(await page.isHidden('#pstart'));
+  assert.deepEqual(await muted(page), []);
+  await done();
+});
+
+test('smooth transitions: played from the middle over the turn, each preview becomes the next grip, nothing shifts', async () => {
+  const { page, done } = await open({ ...FLOW, pstart: 'xx7767', pbpm: 220, pback: false, pclick: false });
+  await pick(page, 12);
+  await page.evaluate(RECORD, LOOK.toString());
+  await page.click('#play');
+  await page.waitForFunction(() => window.__fn.rt.P.idx === 2, null, { timeout: 20000 });
+  const rec = (await page.evaluate(() => window.__rec)).filter(r => r.idx >= 0);
+  await page.click('#play');
+  const R = ROUTE({ pstart: 'xx7767' });
+  assert.deepEqual(uniq(rec.map(r => r.idx)), [12, 13, 14, 15, 0, 1, 2]);
+  rec.forEach((r, n) => {
+    assert.deepEqual(r.ringed, keys(R[r.idx].n), EV[r.idx].c.sym);
+    assert.equal(r.line, grips(R, r.idx, (r.idx + 1) % 16));
+    const p = rec[n - 1];
+    if (p && p.idx !== r.idx) assert.deepEqual(r.ringed.filter(k => !p.ringed.includes(k)), p.dashed); // prettier-ignore
+  });
+  assert.equal(uniq(rec.map(r => String(r.tops))).length, 1, 'nothing on the page moves');
+  await done();
+});
+
+test('smooth transitions: a chord with no grip shows its tones and says so, the route goes on; the box holds it', async () => {
+  const chips = M.chartChips(ACCEPT_CHART.replace('Esus4', 'E9'), 4, 9, 'min'),
+    ev = M.chipEvents(chips, 9, 'min', 4).events;
+  const { page, done } = await open({ ...FLOW, chips });
+  await pick(page, ESUS);
+  let l = await look(page);
+  assert.equal(l.line, 'E9 · No shape available. Showing chord tones.');
+  assert.deepEqual(await muted(page), [], 'no grip, no ×');
+  assert.deepEqual(l.ringed, keys(M.tonesIn(ev[ESUS].c, 0, 22)));
+  await pick(page, E7);
+  const g = M.smoothRoute(ev, { ...FLOW, ploop: true }, null).grips[E7];
+  assert.deepEqual((await look(page)).ringed, keys(g.n));
+  await page.click('#boxsw');
+  const { cg } = await saved(page);
+  l = await look(page);
+  assert.equal(l.manual.length, 1);
+  assert.deepEqual(l.ringed, keys(M.smoothRoute(ev, { ...FLOW, ploop: true }, sel(cg)).grips[E7].n));
+  await done();
+});
+
+test('smooth transitions on phones, in both languages: the start is in view and in reach, the neck stays put', async () => {
+  for (const [width, height, lang] of [
+    [390, 650, 'en'],
+    [343, 550, 'fr'],
+    [844, 390, 'fr'],
+  ]) {
+    const at = `${width}×${height} ${lang}`;
+    const { page, done } = await open(
+      { ...FLOW, lang, pstart: 'xx7767' },
+      { viewport: { width, height }, hasTouch: true, isMobile: true },
+    );
+    const where = () =>
+      page.evaluate(() => {
+        const r = document.getElementById('neck').getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top + scrollY)];
+      });
+    const inView = f =>
+      page.evaluate(f => {
+        const r = document.querySelector(`#neck g[data-f="${f}"] circle`).getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth;
+      }, f);
+    assert.ok((await inView(6)) && (await inView(7)), at);
+    // the nut is out of the window: the × of the strings not played stay in it
+    const marks = await page.$$eval('#mutes circle', q => q.map(c => c.getBoundingClientRect()).map(r => [r.left, r.right])); // prettier-ignore
+    const wl = await page.$eval('.neckwrap', w => w.getBoundingClientRect().left);
+    assert.equal(marks.length, 2, at);
+    assert.ok(
+      marks.every(([a, b]) => a >= wl && b <= width),
+      at + ' ' + marks,
+    );
+    // the strings, both grips and Play on the screen together once it plays; two rows, each grip whole
+    const row = await page.$$eval('#shapetext .grow', q => q.map(x => [x.getBoundingClientRect().top, x.scrollWidth - x.clientWidth])); // prettier-ignore
+    assert.equal(row.length, 2, at);
+    assert.ok(width < 700 ? row[1][0] > row[0][0] + 15 : Math.abs(row[1][0] - row[0][0]) < 6, at + ' ' + row);
+    await page.tap('#play');
+    await page.waitForFunction(() => window.__fn.rt.P && window.__fn.rt.P.idx >= 0);
+    await page.waitForTimeout(500);
+    const seen = await page.evaluate(() => {
+      const r = s => document.querySelector(s).getBoundingClientRect(),
+        dock = innerWidth < 600 ? r('#tbdock').top : innerHeight;
+      return [r('#neck').top >= -1, r('#shapetext').bottom <= dock + 1, r('#play').bottom <= innerHeight];
+    });
+    assert.deepEqual(seen, [true, true, true], at);
+    await page.tap('#play');
+    await page.tap('#pprow .pc[data-k="0"]');
+    const y = await where();
+    await page.tap('#pprow .pc[data-k="1"]');
+    assert.deepEqual(await where(), y, at);
+    await page.tap('#pfretbtn');
+    await page.tap('#pstart button');
+    await page.tap('#pstart [role=option][data-v="xx(12)(14)(12)(13)"]');
+    assert.ok((await inView(12)) && (await inView(14)), at + ': the new start');
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= width, at);
+    await done();
+  }
+});
+// The grip to play now: how many of its notes are out of the neck's window; and where both lines of grips end, from
+// the bar with Play (px under its top edge: 0 or less is clear of it).
+const PLACE = () => {
+  const r = s => document.querySelector(s).getBoundingClientRect(),
+    w = r('.neckwrap');
+  return {
+    cut: [...document.querySelectorAll('#neck g[data-s]')]
+      .filter(g => [...g.querySelectorAll('circle[r="17.5"]')].some(c => !c.getAttribute('stroke-dasharray')))
+      .map(g => g.querySelector('circle').getBoundingClientRect())
+      .filter(q => q.left < w.left || q.right > w.right).length,
+    under: Math.max(...[...document.querySelectorAll('#shapetext .grow')].map(x => x.getBoundingClientRect().bottom)) - r('#tbdock').top, // prettier-ignore
+    chords: r('#pprow').top >= 0,
+    y: scrollY,
+  };
+};
+test('smooth transitions on low phones: both grips clear of the playback bar when stopped, the player can scroll', async () => {
+  for (const [width, height, lang] of [
+    [343, 550, 'en'],
+    [343, 550, 'fr'],
+    [375, 598, 'fr'],
+  ]) {
+    const at = `${width}×${height} ${lang}`;
+    const { page, done } = await open(
+      { ...FLOW, lang, pstart: 'xx7767' },
+      { viewport: { width, height }, hasTouch: true, isMobile: true },
+    );
+    await page.waitForTimeout(500);
+    for (const k of [0, 2, 11]) {
+      await page.tap(`#pprow .pc[data-k="${k}"]`);
+      const p = await page.evaluate(PLACE);
+      assert.ok(p.under <= 1 && p.chords && p.cut === 0, `${at} chord ${k} ${JSON.stringify(p)}`);
+    }
+    // the player's own scroll stays
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(400);
+    await page.evaluate(() => scrollTo(0, 5));
+    await page.waitForTimeout(100);
+    await page.tap('#pprow .pc[data-k="1"]');
+    await page.waitForTimeout(100);
+    assert.equal((await page.evaluate(PLACE)).y, 5, at);
+    await done();
+  }
+});
+test('smooth transitions: from a desktop back to a phone the neck shows the grip chosen meanwhile, and Play finds it', async () => {
+  const phone = { width: 390, height: 650 },
+    { page, done } = await open({ ...FLOW, pstart: 'xx7767' }, { viewport: phone });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(500);
+  await page.click('#pstart button');
+  await page.click('#pstart [role=option][data-v="x(14)(15)(14)(15)x"]');
+  await page.setViewportSize(phone);
+  await page.waitForTimeout(600);
+  assert.equal((await page.evaluate(PLACE)).cut, 0);
+  // panned away: a tap on a chord leaves the neck there, Play brings the grip back
+  await page.hover('#neck', { position: { x: 700, y: 100 } });
+  await page.mouse.wheel(-900, 0);
+  await page.waitForTimeout(300);
+  assert.equal((await page.evaluate(PLACE)).cut, 4);
+  await pick(page, 1);
+  assert.equal((await page.evaluate(PLACE)).cut, 4);
+  await page.click('#play');
+  await page.waitForFunction(() => window.__fn.rt.P && window.__fn.rt.P.idx >= 0);
+  assert.equal((await page.evaluate(PLACE)).cut, 0);
+  await done();
 });

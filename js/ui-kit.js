@@ -47,8 +47,10 @@ function makeMenu(host) {
   const isOpen = () => !list.hidden;
   const render = () => {
     list.setAttribute('aria-label', o.label || '');
+    if (o.help) list.setAttribute('aria-describedby', id + '-h');
     list.setAttribute('role', o.actions ? 'menu' : 'listbox');
     list.innerHTML =
+      (o.help ? `<li role="presentation" class="mk-help" id="${id}-h">${esc(o.help)}</li>` : '') +
       (o.title ? `<li role="presentation" class="mk-title">${esc(o.title)}</li>` : '') +
       o.items
         .map(
@@ -80,6 +82,8 @@ function makeMenu(host) {
     }
     const it = opts();
     const f = at === 'last' ? it[it.length - 1] : it.find(x => x.getAttribute('aria-selected') === 'true') || it[0];
+    // the arrows must not leave a choice under the help, which stays at the top
+    list.style.scrollPaddingTop = (list.querySelector('.mk-help')?.offsetHeight || 0) + 'px';
     f.focus({ preventScroll: phone() });
     if (phone()) showIn(list, f);
   };
@@ -161,7 +165,7 @@ function makeMenu(host) {
             ? `<span class="mk-long">${esc(text)}</span><span class="mk-short">${esc(o.short)}</span>`
             : esc(text));
       const name = o.mark ? `${text} (${o.mark.label})` : text;
-      btn.setAttribute('aria-label', o.label ? `${o.label}: ${name}` : name);
+      btn.setAttribute('aria-label', o.name || (o.label ? `${o.label}: ${name}` : name));
       if (o.tip) btn.dataset.tip = o.tip;
       else delete btn.dataset.tip;
       if (isOpen()) {
@@ -219,7 +223,8 @@ function anchored(panel, btn, whole) {
 function showIn(box, el) {
   const b = box.getBoundingClientRect(),
     r = el.getBoundingClientRect();
-  if (r.top < b.top + 4) box.scrollTop -= b.top + 4 - r.top;
+  const top = b.top + 4 + (box.querySelector('.mk-help')?.offsetHeight || 0);
+  if (r.top < top) box.scrollTop -= top - r.top;
   else if (r.bottom > b.bottom - 4) box.scrollTop += r.bottom - b.bottom + 4;
 }
 // btn opens panel; wrap holds both (a click outside it closes the panel). opts.onOpen() before showing,
