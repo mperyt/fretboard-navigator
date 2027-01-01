@@ -114,8 +114,11 @@ function startMenu() {
   menu($('pstart'), {
     items: [['', L('fl_auto')]].concat(R.starts.map(g => [g.tab, item(g)])),
     value: mine ? st.pstart : '',
-    text: L('fl_start_is', { g: on }),
+    text: L('fl_start_is', { c: rt.PROG.events[R.first].c.sym, g: on }),
+    short: L('fl_start_s', { g: on }),
     label: L('fl_start'),
+    name: L('fl_start_is', { c: rt.PROG.events[R.first].c.sym, g: on }) + (mine ? '' : ` (${L('fl_auto')})`),
+    help: L('fl_help'),
     tip: L('t_fl_start'),
     chip: true,
     onSelect: v => look({ pstart: v }),

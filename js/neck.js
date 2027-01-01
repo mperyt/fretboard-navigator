@@ -58,11 +58,13 @@ function chordShapes(st, m, BX) {
   // in the count-in, the chord Play starts on (its notes show, dashed) says why it has no shape
   const c = curChord(st, m) || (rt.P && E[rt.P.first] ? E[rt.P.first].c : null);
   const route = flowRoute(st),
-    i = !rt.P ? Math.min(rt.progSel, E.length - 1) : rt.P.idx < 0 ? rt.P.first : rt.P.idx;
+    i = !rt.P ? Math.min(rt.progSel, E.length - 1) : rt.P.idx < 0 ? rt.P.first : rt.P.idx,
+    // the chord named as the next one: none in the count-in, without Next chord, or after the last chord without loop
+    next = !st.pnext || E.length < 2 || (rt.P && rt.P.idx < 0) ? -1 : i + 1 < E.length ? i + 1 : st.ploop ? 0 : -1;
   return {
     gap: c ? shapeGap(c, st, BX) : '',
     c,
-    flow: route && { route, i, pick: !rt.P && i === route.first },
+    flow: route && { route, i, next, pick: !rt.P && i === route.first },
     gaps: E.map(e => [shapeGap(e.c, st, BX), e.c]).filter(([g]) => g),
   };
 }
@@ -642,25 +644,42 @@ export function legend(st) {
 }
 // The line above the legend: why the chord shows its tones instead of a shape. It is there as soon as one chord of the
 // chart needs it, as tall as its longest text (the unseen copies), so nothing moves when the chord changes. It is not
-// announced: it changes with the music. With Smooth transitions it also names the grip shown, as guitarists write it.
+// announced: it changes with the music. With Smooth transitions it names the grip shown and the next one, as guitarists
+// write them, from the route the rings are drawn from; the next one while Next chord is on and a chord follows.
 let lineShown = '';
 function shapeLine() {
   const S = rt.shapes,
     say = ([g, c]) => esc(L('shape_' + g, { c: c.sym || c.name })),
     F = S && S.flow,
-    grip = (i, pick) => esc(L(pick ? 'fl_first' : 'fl_grip', { c: rt.PROG.events[i].c.sym, g: F.route.grips[i].tab })),
+    on = F && F.route.first >= 0,
+    E = on ? rt.PROG.events : [],
+    grip = i => `<b>${esc(E[i].c.sym)}</b> <span class="gtab">${F.route.grips[i].tab}</span>`,
+    // the longest grip of the chart keeps the next one in its place
+    wide = E.map((e, i) => (F.route.grips[i] ? i : -1))
+      .filter(i => i >= 0)
+      .reduce((a, i) => (a < 0 || len(E[i], F.route.grips[i]) > len(E[a], F.route.grips[a]) ? i : a), -1),
+    row = (cls, lab, i, arrow) =>
+      `<span class="grow ${cls}">${arrow ? '<span class="garr" aria-hidden="true">→</span> ' : ''}<span class="glab">${esc(L(lab))}</span> <span class="gcell"><span class="gh" aria-hidden="true">${grip(wide)}</span><span class="gtxt">${grip(i)}</span></span></span>`,
+    line = (i, j) => row('gnow', 'fl_now', i) + (j >= 0 ? ' ' + row('gnext', 'fl_next', j, true) : ''),
+    unseen = t => `<div class="gh" aria-hidden="true">${t}</div>`,
     all = S ? [...new Set(S.gaps.map(say))] : [],
-    // with a route, the longest text of the chart by far: the first chord's, with how to change the start
-    h = (F && F.route.first >= 0 ? all.concat(grip(F.route.first, true)) : all)
-      .map(t => `<span class="gh" aria-hidden="true">${t}</span>`)
-      .join(''),
-    now = S && S.gap ? say([S.gap, S.c]) : F && F.route.grips[F.i] ? grip(F.i, F.pick) : '',
+    h = (on ? all.concat(line(wide, wide)) : all).map(unseen).join(''),
+    now =
+      S && S.gap
+        ? say([S.gap, S.c])
+        : on && F.route.grips[F.i]
+          ? line(F.i, F.next >= 0 && F.route.grips[F.next] ? F.next : -1)
+          : '',
     key = h + '|' + now;
+  // how to change the first grip, while it can be done; its room stays, so nothing moves
+  $('griphint').hidden = !on;
+  $('griphint').innerHTML = `<span${F && F.pick ? '' : ' class="gh"'}>${esc(L('fl_first'))}</span>`;
   if (key === lineShown) return;
   lineShown = key;
   $('shapeinfo').hidden = !h;
-  $('shapeinfo').innerHTML = h + `<span id="shapetext">${now}</span>`;
+  $('shapeinfo').innerHTML = h + `<div id="shapetext">${now}</div>`;
 }
+const len = (e, g) => e.c.sym.length + g.tab.length;
 $('neck').addEventListener('click', e => {
   if (rt.picking) {
     // pick mode: only a highlighted root does something, it sets the run start

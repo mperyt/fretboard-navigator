@@ -686,6 +686,21 @@ input[type='range'] {
 .mk-short {
   display: none;
 }
+/* the first grip, a long text: its short one sooner, so the toolbar keeps its two rows */
+@media (max-width: 1100px) {
+  .tb #pstart {
+    margin: 0;
+  }
+  #pstart .mk-mbtn {
+    padding: 0 6px 0 10px;
+  }
+  #pstart .mk-long {
+    display: none;
+  }
+  #pstart .mk-short {
+    display: inline;
+  }
+}
 @media (max-width: 700px) {
   .mk-long {
     display: none;
@@ -786,6 +801,19 @@ input[type='range'] {
 }
 .mk-title {
   padding: 8px 16px 4px;
+  color: var(--mute);
+  font-size: 14px;
+}
+.mk-help {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  background: var(--bg);
+  width: 0;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  white-space: normal;
   color: var(--mute);
   font-size: 14px;
 }
@@ -1378,9 +1406,90 @@ kbd {
 .shapeinfo[hidden] {
   display: none;
 }
-.shapeinfo > span {
+.shapeinfo > div {
   grid-area: 1 / 1;
 }
+/* Smooth transitions: the grip to play now, then the next one, always in the same place (the unseen longest grip) */
+.grow,
+.gcell {
+  white-space: nowrap;
+}
+.gcell {
+  display: inline-grid;
+}
+.gcell > span {
+  grid-area: 1 / 1;
+}
+.gtab,
+#pstart .mk-mval,
+#pstart .mk-list {
+  font-kerning: none; /* the parentheses of (14)(15) stay apart */
+  letter-spacing: 0.03em;
+}
+.gtab {
+  font-variant-numeric: tabular-nums;
+}
+.gnow {
+  font-size: 18px;
+}
+.gnow .gtab {
+  font-weight: 600;
+}
+.gnext {
+  font-size: 16px;
+}
+.gnext b {
+  font-weight: 500;
+}
+.garr {
+  margin: 0 8px 0 4px;
+  color: var(--mute);
+}
+.glab {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ghint {
+  padding: 2px max(4vw, 16px) 0;
+  font-size: 14px;
+  color: var(--mute);
+}
+/* a phone: close under the neck; in short landscape in the neck's column, its room taken from the neck's */
+.pgph .shapeinfo:has(.grow) {
+  padding-top: 4px;
+}
+.pside.pprac body > .shapeinfo:has(.grow) {
+  grid-area: 4 / 2;
+  padding: 0 8px;
+  line-height: 1.3;
+}
+/* narrow: two rows, one grip each, with their labels instead of the arrow */
+@media (max-width: 700px) {
+  .grow {
+    display: flex;
+    align-items: baseline;
+    line-height: 1.4;
+  }
+  .garr {
+    display: none;
+  }
+  .glab {
+    position: static;
+    width: 68px;
+    height: auto;
+    flex: none;
+    clip-path: none;
+    font-size: 14px;
+    color: var(--mute);
+  }
+}
+.ghint[hidden] {
+  display: none;
+}
+.ghint .gh,
 .shapeinfo .gh {
   visibility: hidden;
 }

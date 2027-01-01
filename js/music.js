@@ -1448,7 +1448,8 @@ export function shareRead(code) {
 // ---------- Smooth transitions (Progression, st.pvoice 'flow') ----------
 // One playable grip per chord, chosen over the whole chart so that the hand moves little from chord to chord.
 // A grip: {n: [[string, fret], ...], tab: '', pos, span, fingers, caged, rooted}: tab as guitarists write it, string 6 to
-// string 1 ('x2323x', a fret from 10 in parentheses), pos the lowest fretted fret (where the hand is).
+// string 1 ('x2323x', a fret from 10 in parentheses), pos the lowest fretted fret (where the hand is: open strings do not
+// count), reg its register (the average of its pitches, MIDI), mid the middle of its strings (their average).
 export function gripTab(n) {
   const at = [];
   n.forEach(([s, f]) => (at[5 - s] = f > 9 ? `(${f})` : String(f)));
@@ -1466,6 +1467,8 @@ function gripOf(n, c, caged) {
     n,
     tab: gripTab(n),
     pos,
+    reg: n.reduce((a, [s, f]) => a + OPEN[s] + f, 0) / n.length,
+    mid: n.reduce((a, x) => a + x[0], 0) / n.length,
     span: fr.length ? Math.max(...fr) - pos : 0,
     fingers: fr.length - (barre && atPos > 1 ? atPos - 1 : 0),
     caged,
@@ -1513,7 +1516,9 @@ export function smoothGrips(c) {
   return all;
 }
 // How hard it is to go from grip a to grip b: nothing for a note that stays on its string and fret, more for one that
-// moves, for a string that starts or stops sounding, and for a shift of the hand (large ones most).
+// moves, for a string that starts or stops sounding, for a shift of the hand (large ones most), for the whole chord
+// sounding higher or lower (beyond two semitones) and for a move across the neck to other strings.
+const W = { reg: 0.5, mid: 3, pos: 1, far: 0.5 };
 export function gripMove(a, b) {
   const A = new Map(a.n),
     B = new Map(b.n);
@@ -1526,8 +1531,18 @@ export function gripMove(a, b) {
     else k += 1 + 0.5 * (x && y ? Math.abs(x - y) : 1);
   }
   const d = Math.abs(a.pos - b.pos);
-  return k + d + 2 * Math.max(0, d - 2);
+  return (
+    k +
+    d +
+    2 * Math.max(0, d - 2) +
+    W.reg * Math.max(0, Math.abs(a.reg - b.reg) - 2) ** 2 +
+    W.mid * (a.mid - b.mid) ** 2
+  );
 }
+// How far grip g is from the grip chosen to start on, home: a soft pull towards its place on the neck and its register,
+// free within three frets and five semitones.
+export const gripAway = (g, home) =>
+  W.pos * Math.max(0, Math.abs(g.pos - home.pos) - 3) + W.far * Math.max(0, Math.abs(g.reg - home.reg) - 5);
 // How hard a grip is by itself: a stretch, four fingers; the root elsewhere than in the bass counts a little too.
 export const gripHard = g => 0.5 * Math.max(0, g.span - 1) + (g.fingers > 3 ? 0.5 : 0) + (g.rooted ? 0 : 0.5);
 const inBox = (g, box) => !box || (box.parts || [box]).some(p => g.n.every(([s, f]) => inBoxAt(p, s, f)));
@@ -1558,7 +1573,8 @@ export function smoothRoute(events, st, box) {
   const route = { grips, first: runs.length ? runs[0].at[0] : -1, starts: runs.length ? runs[0].G : [] };
   if (runs.length) {
     const S = route.starts,
-      start = S.find(g => g.tab === st.pstart) || S.find(g => g.caged) || S[0],
+      mine = S.find(g => g.tab === st.pstart),
+      start = mine || S.find(g => g.caged) || S[0],
       last = runs.length - 1;
     runs[0].G = [start];
     // looped, a last chord that is the first one again is held over the turn
@@ -1572,7 +1588,9 @@ export function smoothRoute(events, st, box) {
             const x = cost[i] + gripMove(p, g);
             if (x < best - 1e-9) [best, from[j]] = [x, i];
           });
-          return best + gripHard(g) + (r === last && st.ploop ? gripMove(g, start) : 0);
+          return (
+            best + gripHard(g) + (mine ? gripAway(g, mine) : 0) + (r === last && st.ploop ? gripMove(g, start) : 0)
+          );
         });
       runs[r].from = from;
       cost = now;

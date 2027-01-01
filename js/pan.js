@@ -74,6 +74,8 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // (settle(), below), so the neck does not chase the bars while they move.
 let sizedW = '',
   sizedPx = -1;
+// The height of the line of grips under the neck (Smooth transitions), kept in view with it.
+const gripRow = () => (st.view === 'prog' && st.pvoice === 'flow' ? $('shapeinfo').offsetHeight : 0);
 function sizeNeck(force) {
   const w = wrap(),
     cw = html.clientWidth;
@@ -84,7 +86,7 @@ function sizeNeck(force) {
   else if (side()) {
     // only the chords are above it: up to a desktop's size
     const under = w.getBoundingClientRect().top - $('hd').getBoundingClientRect().top + 10;
-    px = Math.round(Math.max(640, Math.min(GEO.W, ((innerHeight - under) * GEO.W) / GEO.H)));
+    px = Math.round(Math.max(640, Math.min(GEO.W, ((innerHeight - under - gripRow()) * GEO.W) / GEO.H)));
   } else if (LAY === 'l') {
     const tb = $('tbar').getBoundingClientRect(),
       under = Math.max(w.getBoundingClientRect().top - tb.top, 112) + 6,
@@ -194,7 +196,9 @@ function plan(m) {
   const R = B ? null : flowRoute(st);
   if (R && R.first >= 0) {
     const g = R.grips[R.first];
-    return { key: 'flow' + g.tab, go: () => reveal(...span(g.n)) };
+    // (the grip shown: the first chord's, or the one of the chord selected or playing)
+    const at = rt.shapes && rt.shapes.flow ? rt.shapes.flow.i : R.first;
+    return { key: 'flow' + g.tab, go: () => reveal(...span((R.grips[at] || g).n)) };
   }
   if (v === 'map' || v === 'prog') return { key: bk, go: B ? () => showBoxes(B) : null };
   if (v === 'run') {
@@ -437,8 +441,9 @@ const showProg = () => {
   const d = dockTop(),
     n = $('neck').getBoundingClientRect(),
     s = (side() ? $('hd') : $('stripwrap')).getBoundingClientRect().top,
-    top = n.bottom - s <= d ? s : n.top;
-  if (n.bottom > d) scrollPage(Math.min(n.bottom - d, Math.max(0, top)));
+    low = n.bottom + gripRow(), // with the grips to play now and next
+    top = low - s <= d ? s : n.top;
+  if (low > d) scrollPage(Math.min(low - d, Math.max(0, top)));
   else if (top < 0) scrollPage(top);
 };
 export function progStart() {
